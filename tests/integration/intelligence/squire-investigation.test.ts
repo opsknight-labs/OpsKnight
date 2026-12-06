@@ -104,6 +104,7 @@ async function world(investigation: boolean) {
       maxOutputTokens: 512,
       requestTimeoutMs: 10_000,
       squireHistoryEnabled: false,
+      squireInvestigationMaxSteps: 12,
       expectedRevision: 0,
     },
     audit
@@ -436,9 +437,7 @@ describe('Squire investigation mode (scripted model)', () => {
       events.some(event => event.type === 'notice' && /could not start/.test(event.text))
     ).toBe(true);
     expect(
-      events
-        .flatMap(event => (event.type === 'delta' ? [event.text] : []))
-        .join('')
+      events.flatMap(event => (event.type === 'delta' ? [event.text] : [])).join('')
     ).toContain('recur after each nightly deploy');
     expect(events.at(-1)).toEqual({ type: 'done' });
   });

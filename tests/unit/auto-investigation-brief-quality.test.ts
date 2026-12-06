@@ -239,6 +239,7 @@ describe('citations', () => {
     });
     const pack = {
       sections: [section('Error logs (base14 Scout)'), section('Error logs (Datadog)')],
+      missing: [],
     } as unknown as EvidencePack;
     const { answer } = renderSummary(
       {
@@ -250,11 +251,29 @@ describe('citations', () => {
       pack
     );
     expect(answer).toContain('Evidence: Error logs (base14 Scout)');
-    expect(answer).not.toContain('Datadog');
+    expect(answer).not.toContain('Evidence: Error logs (Datadog)');
   });
   it('names a section the model mentions by id in its prose', () => {
     const pack = {
-      sections: [{ label: 'Targets up (Prometheus)' }, { label: 'Changes' }],
+      sections: [
+        {
+          recipeId: 'targets',
+          label: 'Targets up (Prometheus)',
+          status: 'empty',
+          summary: 'No targets',
+          signal: 'golden',
+          connection: null,
+        },
+        {
+          recipeId: 'changes',
+          label: 'Changes',
+          status: 'empty',
+          summary: 'No changes',
+          signal: 'changes',
+          connection: null,
+        },
+      ],
+      missing: [],
     } as unknown as EvidencePack;
     const { answer } = renderSummary(
       {
@@ -559,6 +578,7 @@ describe('gaps', () => {
       'Targets up (Prometheus): empty. No data in the window.',
       'Dependencies (Scout): error. No data in the window.',
       'Changes: empty. No data in the window.',
+      'Availability (Prometheus): skipped (UNRESOLVED). No data in the window.',
       'Scout: nothing for this service in 1 read; it is not bound to this service, so it most likely does not monitor it.',
       'Datadog: nothing for this service in 1 read; it is bound to this service, so the data is missing there.',
     ]);

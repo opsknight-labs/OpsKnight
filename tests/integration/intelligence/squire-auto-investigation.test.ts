@@ -826,6 +826,36 @@ describe('squire auto-investigation', () => {
     );
   });
 
+  it('pins saved-section follow-ups to the evidence generation the planner read', async () => {
+    const { audit, high, member } = await setup();
+    await policy(audit, 'ON', [rule('all', {}, { depth: 'EVIDENCE' })]);
+    await run(high.id);
+    const actor = (await resolveUserActor(member.id))!;
+    const { buildSquireTools } = await import('@/lib/intelligence/squire/tools');
+    const tool = buildSquireTools(actor, { personal: true, evidence: true }).find(
+      t => t.name === 'get_telemetry_evidence'
+    )!;
+    const overview = (await tool.execute!({ id: high.id })) as {
+      generatedAt: string;
+      sections: unknown[];
+    };
+    expect(overview.sections.length).toBeGreaterThan(0);
+    const detail = (await tool.execute!({
+      id: high.id,
+      section: 1,
+      generatedAt: overview.generatedAt,
+    })) as { sections: Array<{ ref: string }> };
+    expect(detail.sections[0].ref).toBe('s1');
+    const stale = (await tool.execute!({
+      id: high.id,
+      section: 1,
+      generatedAt: '2001-01-01T00:00:00.000Z',
+    })) as { error: string };
+    expect(stale.error).toContain('current evidence overview');
+    const missing = (await tool.execute!({ id: high.id, section: 1 })) as { error: string };
+    expect(missing.error).toContain('current evidence overview');
+  });
+
   it('summarises the pack in one model call and stores it with the rule that ran', async () => {
     const { audit, high } = await setup({ ai: true });
     await policy(audit, 'ON', [rule('all', {}, { depth: 'SUMMARY', delivery: { targets: [] } })]);
@@ -836,7 +866,7 @@ describe('squire auto-investigation', () => {
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });
     const content = note.content as { answer: string; auto: { depth: string; ruleId: string } };
-    expect(content.answer).toContain('Payment dependency timeouts** — confidence 75%');
+    expect(content.answer).toContain('Payment dependency timeouts** — confidence 69%');
     expect(content.auto).toMatchObject({ depth: 'SUMMARY', ruleId: 'all' });
     const decision = await db.autoInvestigationDecision.findFirstOrThrow({
       where: { incidentId: high.id },
@@ -854,9 +884,9 @@ describe('squire auto-investigation', () => {
     expect(await run(high.id)).toBe('ran');
     const prompts = model.requests.map(request => allText(request.body as Body)).join('\n');
     expect(prompts).toContain('get_telemetry_evidence');
-    // Compact: read sections by label and summary, empty reads in one gap list (the read is cut at ~2,500 chars).
+    // Structured identities, units and aggregate baselines survive the bounded handoff.
     expect(prompts).toContain('Request errors (Datadog)');
-    expect(prompts).not.toContain('baselineMean');
+    expect(prompts).toContain('baselineMean');
     const note = await db.squireProactiveNote.findUniqueOrThrow({
       where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
     });
@@ -1092,7 +1122,9 @@ describe('squire auto-investigation', () => {
     expect(content.revision).toBe(2);
     expect(content.readScope).toBe('WORKSPACE');
     // A real multi-step run over the incident's reads, not the brief.
-    expect(content.answer).toContain('The payment timeouts follow release 42.');
+    expect(content.answer).not.toContain('The payment timeouts follow release 42.');
+    expect(content.answer).toContain('Cause not established');
+    expect(content.answer).toContain('### Observed evidence');
     expect(content.answer).toMatch(/Investigated in \d+ steps? with [1-9]\d* reads/);
   });
 
@@ -1262,7 +1294,7 @@ describe('squire auto-investigation', () => {
     expect(JSON.stringify(jira.requestPayload)).not.toContain('timeout calling payments');
   });
 
-  it('learns from feedback: helpful raises the confidence of the bindings that fed the evidence', async () => {
+  it('records answer feedback without changing telemetry mapping confidence', async () => {
     const { audit, high, member, service, connection } = await setup();
     const binding = await saveBinding(
       {
@@ -1281,7 +1313,7 @@ describe('squire auto-investigation', () => {
     await recordAutoInvestigationFeedback((await resolveUserActor(member.id))!, high.id, 'HELPFUL');
     expect(
       (await db.telemetryBinding.findUniqueOrThrow({ where: { id: binding.id } })).confidence
-    ).toBe(0.55);
+    ).toBe(0.5);
     const { autoInvestigationQuality } =
       await import('@/lib/intelligence/auto-investigation/quality');
     const quality = await autoInvestigationQuality({ days: 1 });

@@ -112,7 +112,7 @@ export const DEFAULT_EXTRACTION: readonly ExtractionRule[] = [
   { source: 'SENTRY', variable: 'entity', paths: ['payload.project', 'payload.project_slug'] },
 ];
 
-function atPath(value: unknown, path: string): string | null {
+function atPath(value: unknown, path: string, max = 128): string | null {
   let current: unknown = value;
   for (const part of path.split('.')) {
     if (current === null || current === undefined) return null;
@@ -121,7 +121,10 @@ function atPath(value: unknown, path: string): string | null {
       current = Reflect.get(current, part);
     else return null;
   }
-  if (typeof current === 'string') return current.trim().slice(0, 128) || null;
+  if (typeof current === 'string') {
+    const value = current.trim();
+    return value && value.length <= max ? value : null;
+  }
   if (typeof current === 'number' && Number.isFinite(current)) return String(current);
   return null;
 }
@@ -133,7 +136,7 @@ function tagValue(tags: unknown, name: string): string | null {
     if (typeof tag !== 'string') continue;
     const [key, ...rest] = tag.trim().split(':');
     if (key?.toLowerCase() === name.toLowerCase() && rest.length)
-      return rest.join(':').trim().slice(0, 128) || null;
+      return rest.join(':').trim() || null;
   }
   return null;
 }
@@ -149,7 +152,7 @@ function dimensionValue(details: unknown, name: string): string | null {
     if (!dimension || typeof dimension !== 'object') continue;
     if (Reflect.get(dimension, 'name') === name || Reflect.get(dimension, 'Name') === name) {
       const value = Reflect.get(dimension, 'value') ?? Reflect.get(dimension, 'Value');
-      return typeof value === 'string' && value.trim() ? value.trim().slice(0, 128) : null;
+      return typeof value === 'string' && value.trim() ? value.trim() : null;
     }
   }
   return null;
@@ -175,7 +178,7 @@ export function extractVariable(
     if (rule.variable !== variable || (rule.source && rule.source !== source)) continue;
     for (const path of rule.paths) {
       const value = path.startsWith('payload.')
-        ? atPath(alert.details, path.slice('payload.'.length))
+        ? atPath(alert.details, path.slice('payload.'.length), variable === 'entity' ? 512 : 128)
         : path.startsWith('cwdim:')
           ? dimensionValue(alert.details, path.slice('cwdim:'.length))
           : path.startsWith('tag:')
@@ -190,7 +193,8 @@ export function extractVariable(
                 alert.labels[path]
               : null;
       // "all", "*", "default": a catch-all label names no service or environment; keep looking.
-      if (value && !PLACEHOLDER.test(value)) return value;
+      if (value && value.length <= (variable === 'entity' ? 512 : 128) && !PLACEHOLDER.test(value))
+        return value;
     }
   }
   return null;
@@ -204,8 +208,10 @@ const RAW_SEVERITY_PATHS = [
   'payload.level',
 ];
 
-const severityRank = (severity: string | null) =>
-  severity ? SEVERITIES.indexOf(severity as (typeof SEVERITIES)[number]) : 99;
+const severityRank = (severity: string | null) => {
+  const rank = severity ? SEVERITIES.indexOf(severity as (typeof SEVERITIES)[number]) : -1;
+  return rank < 0 ? 99 : rank;
+};
 
 export interface IncidentForFacts {
   id: string;
@@ -241,6 +247,11 @@ const asLabels = (value: unknown): Record<string, string> =>
 const detailsOf = (payload: unknown) =>
   payload && typeof payload === 'object' ? Reflect.get(payload, 'custom_details') : undefined;
 
+/** One stable lead selection shared by policy facts and evidence collection. */
+export function leadAlert<T extends { severity: string | null }>(alerts: readonly T[]): T | null {
+  return [...alerts].sort((a, b) => severityRank(a.severity) - severityRank(b.severity))[0] ?? null;
+}
+
 /** Pure: the facts the rules match on, from one incident and its first alerts. */
 export function buildFacts(
   incident: IncidentForFacts,
@@ -248,10 +259,7 @@ export function buildFacts(
   extraction: readonly ExtractionRule[]
 ): AutoInvestigationFacts & { entity: string | null; serviceName: string | null } {
   // The highest-severity alert speaks for the incident; ties go to the earliest.
-  const alerts = [...incident.alerts].sort(
-    (a, b) => severityRank(a.severity) - severityRank(b.severity)
-  );
-  const lead = alerts[0];
+  const lead = leadAlert(incident.alerts);
   const labels = asLabels(lead?.labels);
   const source = inferAlertSource(
     lead?.payload && typeof lead.payload === 'object' ? Reflect.get(lead.payload, 'source') : null

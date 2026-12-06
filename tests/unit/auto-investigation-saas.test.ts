@@ -136,25 +136,22 @@ describe('summary parsing', () => {
 });
 
 describe('brief headline', () => {
-  it('cuts a long headline at a word, never mid-word', () => {
+  it('does not render an unsupported causal headline even when it fits the display limit', () => {
     const headline = `${'Checkout returns 503s after the deploy '.repeat(7)}or likely a dependency`;
     const { answer } = renderSummary(
       { headline, hypotheses: [], nextChecks: [], inconclusive: true },
       { ...pack, sections: [] }
     );
-    const line = answer.split('\n\n').find(part => part.startsWith('Checkout'))!;
-    expect(line.length).toBeLessThanOrEqual(240);
-    expect(line.endsWith('…')).toBe(true);
-    expect(line).not.toMatch(/\b(?:or l|li)…$/);
+    expect(answer).toContain('Cause not established');
+    expect(answer).not.toContain('Checkout returns 503s after the deploy');
   });
-  it('a stored brief still shows where its headline was cut', () => {
+  it('does not restore an unsupported headline from a stored clipped brief', () => {
     // Staging: the stored headline was sliced at 240 characters, so it ended mid-sentence with no ellipsis.
     const headline = `Checkout 5xx error ratio is 14.2% in the last reading, above the 10% alert threshold, with p95 latency at 2.204 s, but cause not established; ${'the most likely lead is missing configmaps blocking pod volume mounts, '.repeat(2)}which needs verification`;
     const stored = clipSummary({ headline, hypotheses: [], nextChecks: [], inconclusive: true });
     const { answer } = renderSummary(stored, { ...pack, sections: [] });
-    const line = answer.split('\n\n').find(part => part.startsWith('Checkout'))!;
-    expect(line.length).toBeLessThanOrEqual(240);
-    expect(line.endsWith('…')).toBe(true);
+    expect(answer).toContain('Cause not established');
+    expect(answer).not.toContain('Checkout 5xx error ratio is 14.2%');
   });
 });
 

@@ -23,7 +23,12 @@ import { AiGatewayError } from '@/lib/intelligence/ai/gateway';
 import { outputTokensFor } from '@/lib/intelligence/ai/output-limits';
 import type { SquireInvestigationStep } from '@/lib/intelligence/squire/contract';
 
-type Plan = { thought: string; calls: Array<{ tool: string; input: string }>; done: boolean };
+type Plan = {
+  thought: string;
+  calls: Array<{ tool: string; input: string }>;
+  done: boolean;
+  test?: { hypothesis: string; alternative: string; expectedResult: string };
+};
 type Diagnosis = {
   summary: string;
   hypotheses: Array<{
@@ -200,9 +205,9 @@ describe('investigation loop', () => {
       })
     );
     const { steps, outcome } = await drain(run);
-    expect(h.calls).toHaveLength(4);
+    expect(h.calls).toHaveLength(5);
     expect(h.maxInFlight).toBe(4);
-    expect(h.calls.map(c => c.tool)).not.toContain('list_alerts');
+    expect(h.calls.map(c => c.tool)).toContain('list_alerts');
     expect(planner.requests[0].context.capability).toBe('CLASSIFY');
     // Running then done for step 1, then the conclusion step.
     expect(steps.map(step => `${step.index}:${step.status}`)).toEqual([
@@ -210,18 +215,132 @@ describe('investigation loop', () => {
       '1:done',
       '2:running',
       '2:done',
+      '3:running',
+      '3:done',
     ]);
     expect(outcome.partial).toBe(false);
     expect(outcome.stop).toBe('concluded');
-    expect(outcome.reads).toBe(4);
+    expect(outcome.reads).toBe(5);
     const text = outcome.answer;
-    expect(text.indexOf('Bad deploy')).toBeLessThan(text.indexOf('Pool exhausted'));
-    expect(text).toContain('confidence 80% (high)');
+    expect(text.indexOf('Pool exhausted')).toBeLessThan(text.indexOf('Bad deploy'));
+    expect(text).toContain('confidence 39% (low, speculation)');
     expect(text).not.toContain('Cosmic rays');
     expect(text).toContain('1 suggested explanation was left out');
     expect(text).toContain(`(${h.entries[1].href})`);
     expect(text).not.toContain('ffffffff-ffff');
     expect(text).toContain('Roll back the deploy in staging');
+  });
+
+  it.each([undefined, INVESTIGATION_LIMITS.conclusionMs - 1])(
+    'does not ask AI to diagnose failed reads even at deadline %s',
+    async deadlineMs => {
+      const h = harness({ fail: new Set(['get_service']) });
+      const planner = scriptedPort([
+        { thought: 'read', calls: [call('get_service')], done: false },
+        { thought: 'done', calls: [], done: true },
+      ]);
+      const diagnoser = scriptedPort([]);
+      const { outcome } = await drain(
+        runInvestigation(inputFor(h, planner, diagnoser, { deadlineMs }))
+      );
+      expect(outcome).toMatchObject({ partial: true, stop: 'no_evidence', reads: 1 });
+      expect(diagnoser.requests).toHaveLength(0);
+      expect(outcome.answer).toContain('no usable evidence could be read');
+    }
+  );
+
+  it('can inspect a saved section after reading the overview without rerunning it', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      {
+        thought: 'inspect omitted trace',
+        calls: [call('get_telemetry_evidence', { id: 'i1', section: 5 })],
+        done: false,
+      },
+      { thought: 'done', calls: [], done: true },
+    ]);
+    const { outcome } = await drain(
+      runInvestigation(
+        inputFor(h, planner, scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]), {
+          firstReads: [{ tool: 'get_telemetry_evidence', input: { id: 'i1' } }],
+        })
+      )
+    );
+    expect(h.calls).toEqual([
+      { tool: 'get_telemetry_evidence', input: { id: 'i1' } },
+      { tool: 'get_telemetry_evidence', input: { id: 'i1', section: 5 } },
+    ]);
+    expect(outcome.reads).toBe(2);
+  });
+
+  it('retains a proposed discriminating test as an expectation beside its actual result', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      {
+        thought: 'check saturation',
+        test: {
+          hypothesis: 'Pool exhaustion',
+          alternative: 'Dependency failure',
+          expectedResult: 'Pool wait rises while dependency latency stays flat',
+        },
+        calls: [call('get_service')],
+        done: false,
+      },
+      { thought: 'done', calls: [], done: true },
+    ]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    await drain(runInvestigation(inputFor(h, planner, diagnoser)));
+    const context = JSON.stringify(diagnoser.requests[0].messages);
+    expect(context).toContain('Proposed test (expectation, not evidence)');
+    expect(context).toContain('Dependency failure');
+    expect(context).toContain('Pool wait rises');
+  });
+
+  it('deduplicates equivalent inputs with different object-key order', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      {
+        thought: 'same query twice',
+        calls: [
+          call('get_service', { id: 's', filters: { a: 1, b: 2 } }),
+          call('get_service', { filters: { b: 2, a: 1 }, id: 's' }),
+        ],
+        done: false,
+      },
+      { thought: 'done', calls: [], done: true },
+    ]);
+    await drain(
+      runInvestigation(
+        inputFor(h, planner, scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]))
+      )
+    );
+    expect(h.calls).toHaveLength(1);
+  });
+
+  it('names deferred reads when the deadline prevents dispatching them', async () => {
+    const h = harness();
+    const planner = scriptedPort([]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    const { outcome } = await drain(
+      runInvestigation(
+        inputFor(h, planner, diagnoser, {
+          deadlineMs: INVESTIGATION_LIMITS.conclusionMs - 1,
+          firstReads: [
+            'get_alert_payload',
+            'get_recent_changes',
+            'get_service',
+            'get_slo_status',
+            'list_alerts',
+          ].map(tool => ({ tool, input: { id: 'queued' } })),
+        })
+      )
+    );
+    expect(outcome.reads).toBe(4);
+    expect(outcome.answer).toContain('### Reads not completed');
+    expect(outcome.answer).toContain('list_alerts');
+    expect(JSON.stringify(diagnoser.requests[0].messages)).toContain(
+      'Reads not executed (not evidence)'
+    );
   });
 
   it('uses the DIAGNOSE capability for the conclusion and passes evidence handles to it', async () => {
@@ -358,9 +477,9 @@ describe('investigation loop', () => {
     const { outcome } = await drain(runInvestigation(inputFor(h, planner, diagnoser)));
     expect(h.calls.filter(item => item.tool === 'get_telemetry_evidence')).toHaveLength(1);
     // The repeat leaves nothing new to read, so the run concludes.
-    expect(outcome).toMatchObject({ stop: 'concluded', reads: 1 });
+    expect(outcome).toMatchObject({ stop: 'no_useful_reads', reads: 1 });
     const planned = JSON.stringify(planner.requests[1].messages);
-    expect(planned).toContain('never repeat one');
+    expect(planned).toContain('Never repeat an identical dispatched read');
   });
 
   it("counts cache reads against the ceiling at the daily budgets' weight", () => {
@@ -401,8 +520,8 @@ describe('investigation loop', () => {
     const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
     const { outcome } = await drain(runInvestigation(inputFor(h, planner, diagnoser)));
     expect(h.calls).toEqual([{ tool: 'get_service', input: { id: 'a' } }]);
-    // The second plan only repeats a read, so the loop concludes.
-    expect(outcome.stop).toBe('concluded');
+    // The second plan only repeats a read: preserve the actual stopping reason.
+    expect(outcome.stop).toBe('no_useful_reads');
   });
 
   it('records failed reads and still concludes', async () => {
@@ -505,7 +624,7 @@ describe('investigation loop', () => {
     ]);
     const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
     const { outcome } = await drain(runInvestigation(inputFor(h, planner, diagnoser)));
-    expect(outcome).toMatchObject({ partial: false, stop: 'concluded' });
+    expect(outcome).toMatchObject({ partial: false, stop: 'planner_unusable' });
     expect(diagnoser.requests).toHaveLength(1);
 
     // A provider that is down is not an unusable answer: partial, no extra diagnosis call.
@@ -670,7 +789,7 @@ describe('rendering', () => {
     );
     expect(shown).toBe(1);
     expect(text).toContain('Evidence: A b(c) (person)');
-    expect(text).toContain('confidence 20% (low)');
+    expect(text).toContain('confidence 20% (low, speculation)');
   });
 
   it('keeps ruled-out hypotheses apart, labels evidence strength and says when nothing is established', () => {
@@ -703,10 +822,10 @@ describe('rendering', () => {
       ledger,
       { steps: 2, reads: 2 }
     );
-    expect(text).toContain('confidence 80% (high, validated by system state)');
-    expect(text).toContain('### Ruled out');
-    expect(text).toContain('~~Database saturation~~');
-    expect(text).not.toContain('inconclusive');
+    expect(text).toContain('confidence 39% (low, speculation)');
+    expect(text).toContain('### Weaker alternatives (not independently excluded)');
+    expect(text).toContain('- **Database saturation**');
+    expect(text).toContain('inconclusive');
     const weak = renderDiagnosis(
       {
         summary: 'Unclear.',
@@ -835,7 +954,7 @@ describe('review fixes', () => {
     evidence,
   });
 
-  it('downgrades "validated" unless a live-state read is cited, and returns the checked diagnosis', () => {
+  it('does not grant validation from a change, catalog or live-source handle alone', () => {
     const { text, diagnosis } = renderDiagnosis(
       {
         summary: 's',
@@ -850,13 +969,13 @@ describe('review fixes', () => {
       { steps: 1, reads: 3 }
     );
     expect(diagnosis.hypotheses.map(h => h.support)).toEqual([
-      'supported',
-      'supported',
-      'validated',
+      'speculation',
+      'speculation',
+      'speculation',
     ]);
     // Only handles that were read survive in the structured result.
     expect(diagnosis.hypotheses[0].evidence).toEqual(['h1']);
-    expect(text).toContain('confidence 70% (high, validated by system state)');
+    expect(text).toContain('confidence 39% (low, speculation)');
     expect(text).not.toContain('alternatives ruled out');
   });
 
@@ -905,8 +1024,8 @@ describe('review fixes', () => {
       )
     );
     expect(planner.requests).toHaveLength(1);
-    expect(outcome).toMatchObject({ partial: false, stop: 'concluded', reads: 1 });
-    expect(outcome.diagnosis?.summary).toBe('Done in time.');
+    expect(outcome).toMatchObject({ partial: false, stop: 'deadline', reads: 1 });
+    expect(outcome.diagnosis?.summary).toContain('Cause not established');
   });
 
   it('throws a typed start error only when nothing was read', async () => {

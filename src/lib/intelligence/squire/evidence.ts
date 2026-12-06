@@ -1,4 +1,5 @@
 import 'server-only';
+import { evidenceSectionSchema, type EvidenceSection } from '../auto-investigation/evidence';
 import { randomUUID } from 'node:crypto';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { sha256 } from '../ai/digest';
@@ -9,7 +10,11 @@ import { readSourceStates, sourceKey, type SourceIdentity } from './evidence-acc
 import type { IncidentBriefing } from './prompt';
 import { catchUpEvidence, type SquireCatchUp } from './catch-up';
 
-export type EvidenceSnapshot = SourceIdentity & { data: unknown; label?: string };
+export type EvidenceSnapshot = SourceIdentity & {
+  data: unknown;
+  label?: string;
+  sections?: EvidenceSection[];
+};
 type Row = Record<string, unknown>;
 const row = (value: unknown): Row =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Row) : {};
@@ -177,7 +182,13 @@ const prefixes = new Map<SourceReference['kind'], string>([
 export class SquireEvidenceRegistry {
   private readonly captured = new Map<
     string,
-    { source: SourceReference; label: string; ref: string; tools: Set<string> }
+    {
+      source: SourceReference;
+      label: string;
+      ref: string;
+      tools: Set<string>;
+      sections?: EvidenceSection[];
+    }
   >();
   private complete = true;
   private readonly coverageNotices = new Set<string>();
@@ -243,6 +254,16 @@ export class SquireEvidenceRegistry {
         // The model sees this short handle; the uuid, digest and read time stay on the server.
         ref: existing?.ref ?? `E${this.captured.size + 1}`,
         tools: new Set([...(existing?.tools ?? []), ...(via ? [via] : [])]),
+        sections: snapshot.sections
+          ? [
+              ...new Map(
+                [...(existing?.sections ?? []), ...snapshot.sections].map(section => [
+                  `${section.connection?.id ?? 'builtin'}:${section.recipeId}`,
+                  section,
+                ])
+              ).values(),
+            ]
+          : existing?.sections,
       });
       result.push(source);
     }
@@ -329,6 +350,21 @@ export class SquireEvidenceRegistry {
         id,
         data,
         label: String(data.title ?? data.name ?? data.summary ?? id),
+        ...(name === 'get_telemetry_evidence'
+          ? {
+              sections: rows(object.sections).flatMap(section => {
+                if (kind === 'observability' && section.connectionId !== id) return [];
+                const {
+                  ref: _ref,
+                  connectionId: _connectionId,
+                  connectionName: _connectionName,
+                  ...raw
+                } = section;
+                const checked = evidenceSectionSchema.safeParse(raw);
+                return checked.success ? [checked.data] : [];
+              }),
+            }
+          : {}),
       });
     };
     const subject = (kind: SourceReference['kind']) =>
@@ -429,7 +465,11 @@ export class SquireEvidenceRegistry {
         add('incident', { id: row(input).id, snapshot: result });
         rows(object.sections).forEach(data => {
           if (typeof data.connectionId === 'string')
-            add('observability', { id: data.connectionId, name: data.connectionName });
+            add('observability', {
+              id: data.connectionId,
+              name: data.connectionName,
+              snapshot: data,
+            });
         });
         break;
       // Saved metric queries are read from the services they belong to.
@@ -545,8 +585,9 @@ export class SquireEvidenceRegistry {
     label: string;
     href: string | null;
     tools: string[];
+    sections?: EvidenceSection[];
   }> {
-    return [...this.captured.values()].map(({ source, label, ref, tools }) => {
+    return [...this.captured.values()].map(({ source, label, ref, tools, sections }) => {
       const prefix = prefixes.get(source.kind);
       return {
         // The short handle the model saw; it is only ever resolved back through this turn's ledger.
@@ -556,6 +597,7 @@ export class SquireEvidenceRegistry {
         label,
         href: prefix ? `${prefix}${encodeURIComponent(source.id)}` : null,
         tools: [...tools],
+        ...(sections ? { sections } : {}),
       };
     });
   }

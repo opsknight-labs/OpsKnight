@@ -18,7 +18,7 @@ export const AI_OUTPUT_TOKENS = {
   // mid-JSON, failed to parse, and the run fell back to the one-call brief.
   'squire.diagnose': 3_500,
   // The one-call auto-investigation summary: a headline, up to four hypotheses and next checks.
-  'squire.auto-summary': 900,
+  'squire.auto-summary': 1_800,
   // One plain-language sentence or two for each insight of one scope, in a single call.
   'insights.phrasing': 900,
   // Two sentences under an analytics card.

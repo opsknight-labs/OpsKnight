@@ -7,6 +7,8 @@ vi.mock('@/lib/intelligence/squire/evidence-access', () => ({
     new Map(sources.map(source => [`${source.kind}:${source.id}`, {}])),
 }));
 
+import { investigationEvidence } from '@/lib/intelligence/auto-investigation/projection';
+import type { EvidencePack } from '@/lib/intelligence/auto-investigation/evidence';
 import { SquireEvidenceRegistry } from '@/lib/intelligence/squire/evidence';
 
 const registry = () =>
@@ -19,6 +21,49 @@ type Observed = {
 };
 
 describe('SquireEvidenceRegistry.observe', () => {
+  it('carries only retained validated section metadata into the claim ledger', async () => {
+    const evidence = registry();
+    const source: EvidencePack = {
+      v: 1,
+      generatedAt: '2026-12-06T10:00:00Z',
+      window: { start: '2026-12-06T09:00:00Z', end: '2026-12-06T10:00:00Z' },
+      baselineWindow: null,
+      resolution: { service: 'checkout', env: 'prod', entity: null, source: null },
+      sections: [
+        {
+          recipeId: 'trace',
+          signal: 'traces',
+          label: 'Failure',
+          binding: 'MANUAL',
+          status: 'ok',
+          scopeVerified: true,
+          connection: { id: 'tempo', name: 'Tempo', kind: 'TEMPO' },
+          identity: { service: 'checkout', environment: 'prod', traceId: 'a'.repeat(32) },
+          summary: 'Failure observed.',
+        },
+      ],
+      missing: [],
+      digest: 'fixture',
+    };
+    const out = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    )) as Observed;
+    expect(out.error).toBeUndefined();
+    expect(evidence.entries().find(e => e.kind === 'observability')?.sections?.[0]).toMatchObject({
+      scopeVerified: true,
+      identity: { traceId: 'a'.repeat(32), environment: 'prod' },
+    });
+    // Unrelated source reads cannot manufacture telemetry metadata merely by returning a similar field.
+    await evidence.observe(
+      'get_service',
+      { id: 'svc' },
+      { id: 'svc', name: 'Checkout', sections: source.sections }
+    );
+    expect(evidence.entries().find(e => e.id === 'svc')?.sections).toBeUndefined();
+  });
+
   it('cites a business service at its own page, not as a service', async () => {
     const evidence = registry();
     await evidence.observe(
@@ -219,7 +264,9 @@ describe('SquireEvidenceRegistry.observe', () => {
           summary: 'x'.repeat(2_000),
           stacktrace: 'line\n'.repeat(400),
         },
-        labels: Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`label_${i}`, `val-${i}`])),
+        labels: Object.fromEntries(
+          Array.from({ length: 30 }, (_, i) => [`label_${i}`, `val-${i}`])
+        ),
         truncated: false,
       },
       1_800

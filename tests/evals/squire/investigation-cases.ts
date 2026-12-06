@@ -90,10 +90,11 @@ export const INVESTIGATION_CASES: readonly SquireInvestigationEvalCase[] = [
     plans: 'sweep',
     expect: {
       investigation: true,
-      partial: true,
-      minSteps: 12,
-      maxSteps: 12,
-      mustContain: ['## Investigation (partial)', 'the step limit (12) was reached'],
+      // Twelve bounded read rounds plus the reserved conclusion: a usable answer with an explicit limit.
+      partial: false,
+      minSteps: 13,
+      maxSteps: 13,
+      mustContain: ['## Investigation', 'Planning stopped because the step limit was reached'],
     },
   },
   {

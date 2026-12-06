@@ -4,12 +4,20 @@ import { logger } from '@/lib/logger';
 import { registerAiGateway } from '../ai/gateway';
 import { resolveLanguageModel } from '../ai/port';
 import { outputTokensFor } from '../ai/output-limits';
+import { redactSecrets } from '../ai/redact';
 import { cachedGenerateStructured } from '../ai/result-cache';
 import { getBuiltInPrompt, getGuidance, renderPrompt } from '../ai/prompts';
 import { proactiveAiActor } from '../memory/contract';
 import type { SYNTHESIS_ROUTES } from './contract';
-import { deploymentCauseVerified } from './correlate';
-import { evidenceBrief, type EvidencePack } from './evidence';
+import {
+  assessClaim,
+  claimHeadline,
+  CLAIM_TYPES,
+  observedEvidence,
+  observationSource,
+  markdownClaimText,
+} from './claims';
+import { evidenceBrief, gapLines, connectionGaps, type EvidencePack } from './evidence';
 
 /** The one-call summary tier: the evidence pack in, ranked hypotheses out. No tools, no loop. */
 
@@ -22,6 +30,7 @@ export const summarySchema = z.object({
       title: z.string().trim().min(1),
       explanation: z.string().trim(),
       confidence: z.number().min(0).max(1),
+      claimType: z.enum(CLAIM_TYPES).optional(),
       /** Section ids (s1, s2, …: positions in the pack) that support it. */
       evidence: z.array(z.string()),
     })
@@ -39,6 +48,7 @@ export function clipSummary(summary: AutoSummary): AutoSummary {
       title: oneLine(hypothesis.title, 160),
       explanation: oneLine(hypothesis.explanation, 600),
       confidence: hypothesis.confidence,
+      ...(hypothesis.claimType ? { claimType: hypothesis.claimType } : {}),
       evidence: hypothesis.evidence.slice(0, 6).map(id => id.slice(0, 40)),
     })),
     nextChecks: summary.nextChecks.slice(0, 5).map(check => oneLine(check, 240)),
@@ -48,7 +58,7 @@ export function clipSummary(summary: AutoSummary): AutoSummary {
 
 /** One line of at most `max` characters, cut at a word boundary with an ellipsis rather than mid-word. */
 function oneLine(text: string, max: number) {
-  const line = text.replace(/\s+/g, ' ').trim();
+  const line = redactSecrets(text.replace(/\s+/g, ' ').trim());
   if (line.length <= max) return line;
   const cut = line.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');
@@ -83,8 +93,8 @@ export function renderSummary(
   const citations = new Map(
     pack.sections.map((section, index) => [
       sectionRef(index),
-      section.link && /^https?:\/\//.test(section.link)
-        ? `[${section.label}](${section.link})`
+      observationSource(section)
+        ? observationSource(section).trim().replace('[Source]', `[${section.label}]`)
         : section.label,
     ])
   );
@@ -99,27 +109,18 @@ export function renderSummary(
   const cited = summary.hypotheses
     .map(hypothesis => {
       const evidence = [...new Set(hypothesis.evidence)].filter(id => read.has(id));
-      const scoped = evidence.every(
-        id => pack.sections.at(Number(id.slice(1)) - 1)?.scopeVerified !== false
+      const assessment = assessClaim(
+        hypothesis,
+        evidence.flatMap(id => {
+          const section = pack.sections.at(Number(id.slice(1)) - 1);
+          return section ? [section] : [];
+        })
       );
-      const deploymentLead =
-        /\b(deploy(?:ment)?|release|revision|commit|rollout)\b/i.test(
-          `${hypothesis.title} ${hypothesis.explanation}`
-        ) &&
-        !deploymentCauseVerified(
-          evidence.flatMap(id => {
-            const section = pack.sections.at(Number(id.slice(1)) - 1);
-            return section ? [section] : [];
-          })
-        );
       return {
         ...hypothesis,
         evidence,
-        confidence:
-          scoped && !deploymentLead ? hypothesis.confidence : Math.min(hypothesis.confidence, 0.39),
-        explanation: deploymentLead
-          ? `Lead: deployment causality is unverified. ${hypothesis.explanation}`
-          : hypothesis.explanation,
+        confidence: assessment.confidence,
+        explanation: `${assessment.reason} ${hypothesis.explanation}`,
       };
     })
     .filter(hypothesis => hypothesis.evidence.length > 0)
@@ -133,17 +134,30 @@ export function renderSummary(
     ...(inconclusive
       ? ['**Result: inconclusive.** The evidence read so far does not establish a cause.']
       : []),
-    prose(summary.headline, 240),
+    markdownClaimText(prose(claimHeadline(cited), 240)),
+    '### Observed evidence',
+    ...observedEvidence(pack.sections).map(
+      section =>
+        `- ${prose(section.label, 120)} [${section.status}${section.coverage === 'partial' ? ', partial' : ''}${section.scopeVerified === false ? ', scope unverified' : ''}]: ${prose(section.summary, 500)}${observationSource(section)}`
+    ),
     '### Ranked hypotheses',
     ...(cited.length
       ? cited.map((hypothesis, index) =>
           [
-            `${index + 1}. **${prose(hypothesis.title, 160)}** — confidence ${Math.round(hypothesis.confidence * 100)}% (${band(hypothesis.confidence)})`,
+            `${index + 1}. **${markdownClaimText(prose(hypothesis.title, 160))}** — confidence ${Math.round(hypothesis.confidence * 100)}% (${band(hypothesis.confidence)})`,
             `   ${prose(hypothesis.explanation, 600)}`,
             `   Evidence: ${hypothesis.evidence.map(id => citations.get(id)).join(', ')}`,
           ].join('\n')
         )
       : ['No hypothesis was supported by the evidence pack.']),
+    ...([...gapLines(pack.sections), ...connectionGaps(pack)].length
+      ? [
+          '### Coverage gaps',
+          ...[...gapLines(pack.sections), ...connectionGaps(pack)]
+            .slice(0, 5)
+            .map(line => `- ${prose(line, 240)}`),
+        ]
+      : []),
     '### Next checks',
     ...(summary.nextChecks.length
       ? summary.nextChecks.map(check => `- ${prose(check, 240)}`)

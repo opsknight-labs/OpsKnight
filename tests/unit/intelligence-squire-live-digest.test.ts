@@ -66,25 +66,47 @@ describe('parseDiagnosis', () => {
       )
     );
     expect(parsed).toEqual({
-      hypotheses: [{ title: 'Release 42 introduced the errors', confidence: 70 }],
+      hypotheses: [{ title: 'Release 42 introduced the errors', confidence: 39 }],
       ruledOut: ['Upstream DNS'],
       nextChecks: ['Roll back 42'],
     });
   });
 });
 
+it('still reads legacy stored investigations with struck-through excluded titles', () => {
+  expect(
+    parseDiagnosis(
+      '### Ranked hypotheses\n1. **Cache fault** — confidence 70%\n### Ruled out\n- ~~DNS~~ — old finding\n### Next checks\n- Inspect cache'
+    )
+  ).toEqual({
+    hypotheses: [{ title: 'Cache fault', confidence: 70 }],
+    ruledOut: ['DNS'],
+    nextChecks: ['Inspect cache'],
+  });
+});
+
 describe('diffDiagnoses', () => {
   it('reports the new leader, moves of 10 points or more, newly ruled out, dropped and new checks', () => {
-    const second = render(
-      [
-        { title: 'Cache eviction storm', confidence: 0.8, evidence: ['E2'] },
-        { title: 'release 42 introduced the errors', confidence: 0.4 },
-        { title: 'Database saturation', confidence: 0.5 },
-        { title: 'Upstream DNS', confidence: 0.1, support: 'contradicted' },
+    // Test change detection independently of the renderer's evidence support ceilings.
+    const previous = {
+      hypotheses: [
+        { title: 'Release 42 introduced the errors', confidence: 70 },
+        { title: 'Database saturation', confidence: 45 },
+        { title: 'Upstream DNS', confidence: 40 },
       ],
-      ['Compare error rates before and after release 42', 'Check the cache hit rate']
-    );
-    expect(diffDiagnoses(parseDiagnosis(first), parseDiagnosis(second))).toEqual({
+      ruledOut: [],
+      nextChecks: ['Compare error rates before and after release 42'],
+    };
+    const next = {
+      hypotheses: [
+        { title: 'Cache eviction storm', confidence: 80 },
+        { title: 'release 42 introduced the errors', confidence: 40 },
+        { title: 'Database saturation', confidence: 50 },
+      ],
+      ruledOut: ['Upstream DNS'],
+      nextChecks: ['Compare error rates before and after release 42', 'Check the cache hit rate'],
+    };
+    expect(diffDiagnoses(previous, next)).toEqual({
       leading: 'Cache eviction storm',
       added: ['Cache eviction storm (80%)'],
       up: [],

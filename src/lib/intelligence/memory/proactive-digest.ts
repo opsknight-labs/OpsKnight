@@ -22,6 +22,7 @@ export const investigationDigestSchema = z
     added: list,
     up: list,
     down: list,
+    /** Legacy storage key: discounted alternatives, not proof of exclusion. */
     ruledOut: list,
     dropped: list,
     nextChecks: list,
@@ -69,8 +70,8 @@ export function parseDiagnosis(answer: string): ParsedDiagnosis {
     if (section.startsWith('ranked')) {
       const match = /^\d+\.\s+\*\*(.+?)\*\*\s+—\s+confidence\s+(\d{1,3})%/.exec(raw.trim());
       if (match) parsed.hypotheses.push({ title: strip(match[1]), confidence: Number(match[2]) });
-    } else if (section.startsWith('ruled out')) {
-      const match = /^-\s+~~(.+?)~~/.exec(raw.trim());
+    } else if (section.startsWith('ruled out') || section.startsWith('weaker alternatives')) {
+      const match = /^-\s+~~(.+?)~~/.exec(raw.trim()) ?? /^-\s+\*\*(.+?)\*\*/.exec(raw.trim());
       if (match) parsed.ruledOut.push(strip(match[1]));
     } else if (section.startsWith('next checks')) {
       const match = /^-\s+(.+)$/.exec(raw.trim());
@@ -149,7 +150,7 @@ export function digestMarkdown(digest: InvestigationDigest): string {
     ...block('New hypotheses', digest.added),
     ...block('More likely', digest.up),
     ...block('Less likely', digest.down),
-    ...block('Ruled out', digest.ruledOut),
+    ...block('Weaker alternatives', digest.ruledOut),
     ...block('No longer supported', digest.dropped),
     // Evidence names other records; the channel gets a count, OpsKnight shows them to people who may read them.
     ...(digest.newEvidence.length
@@ -177,12 +178,20 @@ export function channelSafeInvestigation(answer: string, incidentId: string): st
   const hypotheses: string[] = [];
   const ruledOut: string[] = [];
   let conclusion = '';
+  let section = '';
   for (const raw of answer.split('\n')) {
     const line = raw.trim();
+    const heading = /^###\s+(.+)$/.exec(line);
+    if (heading) {
+      section = heading[1].toLowerCase();
+      continue;
+    }
     const hypothesis = /^\d+\.\s+\*\*(.+?)\*\*\s+—\s+confidence (\d{1,3})%(.*)$/.exec(line);
     // Confidence and support level only: the fixed wording renderDiagnosis writes, never free text.
-    const level = hypothesis ? /^ \(([a-z, ]{1,60})\)/.exec(hypothesis[3])?.[1] : undefined;
-    const ruled = /^-\s+~~(.+?)~~/.exec(line);
+    const level = hypothesis ? /^ \(([a-z,; ]{1,80})\)/.exec(hypothesis[3])?.[1] : undefined;
+    const ruled =
+      /^-\s+~~(.+?)~~/.exec(line) ??
+      (section.startsWith('weaker alternatives') ? /^-\s+\*\*(.+?)\*\*/.exec(line) : null);
     if (hypothesis)
       hypotheses.push(
         `${hypotheses.length + 1}. **${title(hypothesis[1])}** — confidence ${hypothesis[2]}%${level ? ` (${level})` : ''}`
@@ -197,7 +206,7 @@ export function channelSafeInvestigation(answer: string, incidentId: string): st
     '**Squire investigation**',
     ...(conclusion ? [conclusion] : []),
     ...(hypotheses.length ? ['**Hypotheses**', ...hypotheses.slice(0, 5)] : []),
-    ...(ruledOut.length ? ['**Ruled out**', ...ruledOut.slice(0, 5)] : []),
+    ...(ruledOut.length ? ['**Weaker alternatives**', ...ruledOut.slice(0, 5)] : []),
     `_Evidence and details: [open the incident in OpsKnight](/incidents/${encodeURIComponent(incidentId)}?insights=why)._`,
   ].join('\n');
 }

@@ -237,6 +237,7 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
 
   const condition = first(
     details.NewStateReason,
+    details.reason,
     annotations.condition,
     annotations.expression,
     annotations.expr,
@@ -251,7 +252,15 @@ export function alertContext(alert: { labels?: unknown; payload?: unknown } | nu
     record(Array.isArray(details.evalMatches) ? details.evalMatches[0] : null).value,
     annotations.value
   );
-  const startedText = first(nested.startsAt, details.startsAt, details.dateHappened);
+  const startedText = first(
+    nested.startsAt,
+    details.startsAt,
+    details.stateChangeTime,
+    details.StateChangeTime,
+    details.firedDateTime,
+    kuma?.at,
+    details.dateHappened
+  );
   const started = startedText
     ? new Date(/^\d+$/.test(startedText) ? Number(startedText) * 1000 : startedText)
     : null;

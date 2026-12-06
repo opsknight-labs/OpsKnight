@@ -88,7 +88,7 @@ export const evidenceSectionSchema = z
         max: z.number().nullable(),
         baselineMean: z.number().nullable().optional(),
         deltaPct: z.number().nullable().optional(),
-        /** Mean before the incident opened, the change since, and that change in pre-onset MAD units. */
+        /** Mean before investigation onset, the change since, and that change in pre-onset MAD units. */
         preMean: z.number().nullable().optional(),
         onsetDeltaPct: z.number().nullable().optional(),
         anomalyScore: z.number().nullable().optional(),
@@ -123,7 +123,7 @@ export const evidencePackSchema = z
       .object({ start: z.iso.datetime(), end: z.iso.datetime() })
       .strict()
       .nullable(),
-    /** When the incident opened, so the brief can place every change and metric move against it. */
+    /** Reported alert onset, falling back to incident opening, used to place changes and metric movement. */
     openedAt: z.iso.datetime().optional(),
     resolution: z
       .object({
@@ -385,7 +385,7 @@ const median = (values: number[]) => {
 
 /**
  * One metric read reduced to numbers. With raw points (adapters that expose `series`), it also compares the
- * minutes before the incident opened with the minutes since (onset delta) and scores the change against the
+ * minutes before investigation onset with the minutes since (onset delta) and scores the change against the
  * pre-onset spread (median absolute deviation, as metric-anomaly does): an anomaly score above ~3 is unusual.
  */
 export async function readMetric(
@@ -2017,9 +2017,9 @@ function changesSection(request: EvidenceRequest, changes: WindowChange[]): Evid
           .slice(0, 5)
           .map(
             change =>
-              // Relative to the incident opening, and said to be inside the window, so a model never reads a
+              // Relative to investigation onset, and said to be inside the window, so a model never reads a
               // deploy minutes before the incident as outside the evidence.
-              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before the incident opened (inside the window): ${change.kind.toLowerCase()} ${clip(change.summary, 120)}`
+              `${Math.max(0, Math.round((request.openedAt.getTime() - change.occurredAt.getTime()) / 60_000))} min before investigation onset (inside the window): ${change.kind.toLowerCase()} ${clip(change.summary, 120)}`
           )
           .join('\n')
       : 'No recorded changes.',
@@ -2039,6 +2039,7 @@ const moveClass = (value: number | null | undefined) =>
  */
 export function evidenceDigest(sections: readonly EvidenceSection[]): string {
   return createHash('sha256')
+    .update('claim-policy-v1:')
     .update(
       JSON.stringify(
         sections.map(section => [
@@ -2049,6 +2050,7 @@ export function evidenceDigest(sections: readonly EvidenceSection[]): string {
           section.unit ?? null,
           section.coverage ?? null,
           section.scopeVerified ?? null,
+          section.supportsDiagnosis ?? null,
           section.reason ?? null,
           moveClass(section.metric?.deltaPct),
           moveClass(section.metric?.onsetDeltaPct),
@@ -2206,10 +2208,14 @@ export async function collectEvidence(
       deadline: started + 45_000,
     },
   };
+  const fired = alertContext(request.leadAlert ?? null);
+  // Preserve delayed-alert onset within the provider window; never use an untrusted future timestamp.
+  const onset = fired.startsAt && fired.startsAt <= request.now ? fired.startsAt : request.openedAt;
+  request = { ...request, openedAt: onset };
   const end = request.now;
   const start = new Date(
     Math.max(
-      request.openedAt.getTime() - request.options.lookbackMinutes * 60_000,
+      onset.getTime() - request.options.lookbackMinutes * 60_000,
       end.getTime() - CONNECTOR_BOUNDS.maxWindowMs
     )
   );
@@ -2223,13 +2229,25 @@ export async function collectEvidence(
   const wanted = new Set(request.options.signals);
   const sections: EvidenceSection[] = [];
   const missing: Gap[] = [];
+  if (fired.startsAt && fired.startsAt > request.now)
+    missing.push({
+      reason: 'UNRESOLVED',
+      global: true,
+      detail: 'Alert onset is in the future; using the incident opening time.',
+    });
+  if (onset < start)
+    missing.push({
+      reason: 'UNRESOLVED',
+      global: true,
+      detail:
+        'Alert onset is outside the provider’s bounded lookback window; onset evidence was not collected.',
+    });
 
   if (wanted.has('uptime') && request.resolution.source === 'UPTIME_KUMA') {
     const section = uptimeSection(request.leadAlert?.payload);
     if (section) sections.push(section);
   }
   // What fired comes first: the condition, value and start time the alert itself reports.
-  const fired = alertContext(request.leadAlert ?? null);
   if (request.resolution.matchers === undefined && fired.matchers)
     request = { ...request, resolution: { ...request.resolution, matchers: fired.matchers } };
   if (fired.lines.length)
@@ -2624,7 +2642,7 @@ export async function collectEvidence(
     baselineWindow: baseline
       ? { start: baseline.start.toISOString(), end: baseline.end.toISOString() }
       : null,
-    openedAt: request.openedAt.toISOString(),
+    openedAt: onset.toISOString(),
     resolution: {
       service: request.resolution.service,
       env: request.resolution.env,
@@ -2689,8 +2707,7 @@ export function gapLines(sections: readonly EvidenceSection[]): string[] {
   const lines: string[] = [];
   const silent = new Map<string, { name: string; inferred: boolean; reads: number }>();
   for (const section of sections) {
-    // A default read the binding cannot fill (no matchers, no namespace) is setup, not evidence: it only invites "fix the tool".
-    if (section.status === 'ok' || section.reason === 'UNRESOLVED') continue;
+    if (section.status === 'ok') continue;
     if (
       section.status === 'empty' &&
       section.coverage !== 'partial' &&
@@ -2723,9 +2740,7 @@ export function gapLines(sections: readonly EvidenceSection[]): string[] {
 
 /** Gaps with no section of their own: a connection skipped before any read (rate limited, disabled, not allowed). */
 export const connectionGaps = (pack: EvidencePack): string[] =>
-  pack.missing
-    .filter(gap => gap.reason !== 'UNRESOLVED')
-    .map(gap => `${gap.reason}: ${gap.detail}`);
+  pack.missing.map(gap => `${gap.reason}: ${gap.detail}`);
 
 export function evidenceBrief(pack: EvidencePack): string {
   const coverage = {
@@ -2739,7 +2754,7 @@ export function evidenceBrief(pack: EvidencePack): string {
     .filter(section => section.status === 'ok')
     .map(
       section =>
-        `## ${section.label} [${section.status}${section.coverage === 'partial' ? ', partial coverage' : ''}${section.unit ? `, ${section.unit}` : ''}${section.scopeVerified === false ? ', environment not verified; treat as a lead only' : ''}]\n${unheaded(section.summary)}${section.structured ? `\nStructured tool result: ${unheaded(JSON.stringify(section.structured))}` : ''}${section.link ? `\nSource: ${section.link}` : ''}`
+        `## ${section.label} [${section.status}${section.coverage === 'partial' ? ', partial coverage' : ''}${section.unit ? `, ${section.unit}` : ''}${section.scopeVerified === false ? ', environment not verified; treat as a lead only' : ''}]\n${unheaded(section.summary)}${section.identity ? `\nIdentity: ${unheaded(JSON.stringify(section.identity))}` : ''}${section.structured ? `\nStructured tool result: ${unheaded(JSON.stringify(section.structured))}` : ''}${section.link ? `\nSource: ${section.link}` : ''}`
     );
   const gaps = [...gapLines(pack.sections), ...connectionGaps(pack)].map(
     line => `- ${unheaded(line)}`
@@ -2747,7 +2762,7 @@ export function evidenceBrief(pack: EvidencePack): string {
   return [
     `Window ${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ', baseline one week earlier' : ''}.`,
     `Coverage: ${coverage.read} read, ${coverage.empty} empty, ${coverage.failed} failed, ${coverage.skipped} skipped; ${coverage.partial} partial reads.`,
-    ...(pack.openedAt ? [`Incident opened ${pack.openedAt}.`] : []),
+    ...(pack.openedAt ? [`Investigation onset ${pack.openedAt}.`] : []),
     `Resolved service: ${pack.resolution.service ?? 'unknown'}; environment: ${pack.resolution.env ?? 'unknown'}.`,
     ...lines,
     'Interpretation: distinguish observations, likely explanations, and open questions. A nearby change or a failed build does not prove a deployment. Never infer a cause across environments or from a failed read.',

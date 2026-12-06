@@ -55,7 +55,7 @@ function DigestEntry({ digest }: { digest: Digest }) {
     ['New hypotheses', digest.added],
     ['More likely', digest.up],
     ['Less likely', digest.down],
-    ['Ruled out', digest.ruledOut],
+    ['Weaker alternatives', digest.ruledOut],
     ['No longer supported', digest.dropped],
     ['New next checks', digest.nextChecks],
   ];
@@ -137,10 +137,9 @@ export function ProactiveNotes({
   const { briefing, nudge, postmortemDraft, investigation, verification, autoInvestigation } =
     notes;
   const decision = autoInvestigation?.decisions[0];
-  const briefDelivery =
-    decision?.delivery.length
-      ? decision.delivery
-      : (autoInvestigation?.decisions.find(item => item.delivery.length > 0)?.delivery ?? []);
+  const briefDelivery = decision?.delivery.length
+    ? decision.delivery
+    : (autoInvestigation?.decisions.find(item => item.delivery.length > 0)?.delivery ?? []);
   // Unique per instance: the desktop inspector and the mobile sheet can both render the notes.
   const headingId = useId();
   return (
