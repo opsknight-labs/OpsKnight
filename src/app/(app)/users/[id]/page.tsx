@@ -204,7 +204,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
             <Badge
               variant="outline"
               size="xs"
-              className="bg-primary-foreground/15 text-primary-foreground border-primary-foreground/20 uppercase font-bold text-[10px]"
+              className="bg-primary-foreground/15 text-primary-foreground border-primary-foreground/20 uppercase font-bold text-2xs"
             >
               {user.role}
             </Badge>
@@ -212,7 +212,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
               <Badge
                 variant="outline"
                 size="xs"
-                className="bg-emerald-500/20 text-emerald-100 border-emerald-400/30 font-medium text-[10px]"
+                className="bg-emerald-500/20 text-emerald-100 border-emerald-400/30 font-medium text-2xs"
               >
                 Active
               </Badge>
@@ -220,7 +220,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
               <Badge
                 variant="outline"
                 size="xs"
-                className="bg-rose-500/20 text-rose-100 border-rose-400/30 font-medium text-[10px]"
+                className="bg-rose-500/20 text-rose-100 border-rose-400/30 font-medium text-2xs"
               >
                 {user.status}
               </Badge>
@@ -229,7 +229,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
               <Badge
                 variant="outline"
                 size="xs"
-                className="bg-primary-foreground/10 text-primary-foreground/80 border-primary-foreground/20 text-[10px]"
+                className="bg-primary-foreground/10 text-primary-foreground/80 border-primary-foreground/20 text-2xs"
               >
                 You
               </Badge>

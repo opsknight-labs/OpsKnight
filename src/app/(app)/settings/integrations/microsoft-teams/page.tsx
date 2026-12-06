@@ -15,7 +15,7 @@ import { getMicrosoftTeamsHealthChecklist } from '@/lib/microsoft-teams/health-c
 import { getTeamsSecretExpiryState } from '@/lib/microsoft-teams/secret-expiry';
 import { getWarRoomOperationalSnapshots } from '@/lib/war-room/operations/diagnostics';
 import { summarizeOperationalHealth } from '@/lib/war-room/operations/summary';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -23,7 +23,7 @@ export const revalidate = 0;
 export default async function MicrosoftTeamsIntegrationRoute() {
   await requirePageAccess('/settings/integrations/microsoft-teams');
   const permissions = await getUserPermissions();
-  if (!permissions) redirect('/login');
+  if (!permissions) redirect(await currentLoginRedirectUrl());
   if (!permissions.isAdmin) forbidden();
 
   const prismaAny = prisma as unknown as {

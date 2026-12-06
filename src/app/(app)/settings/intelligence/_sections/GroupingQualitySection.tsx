@@ -7,6 +7,7 @@ import { getAutoGate, getLatestQualityMeasurement } from '@/lib/intelligence/eva
 import { AUTO_QUALITY_THRESHOLDS } from '@/lib/intelligence/evaluation/quality-metrics';
 import QualityEvaluationForm from '@/components/settings/QualityEvaluationForm';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { SectionPane } from '@/components/settings/layout/SectionTabWorkspace';
 import { getFeedbackSummary } from '@/lib/intelligence/assistant/feedback';
 import {
@@ -139,26 +140,27 @@ export default async function GroupingQualitySection({
           >
             <input type="hidden" name="q" value={options.q} />
             {options.after && <input type="hidden" name="after" value={options.after} />}
-            <div className="min-w-0 max-w-full space-y-1">
+            <div className="min-w-0 max-w-full space-y-1 sm:w-[260px]">
               <label htmlFor="quality-service" className="block text-sm font-medium">
                 Service
               </label>
-              <select
+              <SettingsSelect
                 id="quality-service"
                 name="serviceId"
                 defaultValue={service?.id ?? ''}
-                className="min-h-10 w-full min-w-0 max-w-full rounded-md border border-border bg-background p-2 text-sm"
-              >
-                {!service && <option value="">Choose a service</option>}
-                {services.map(row => (
-                  <option key={row.id} value={row.id}>
-                    {row.name}
-                    {!options.services.some(match => match.id === row.id)
-                      ? ' (current selection)'
-                      : ''}
-                  </option>
-                ))}
-              </select>
+                placeholder="Choose a service"
+                options={[
+                  ...(!service ? [{ value: '', label: 'Choose a service' }] : []),
+                  ...services.map(row => ({
+                    value: row.id,
+                    label: `${row.name}${
+                      !options.services.some(match => match.id === row.id)
+                        ? ' (current selection)'
+                        : ''
+                    }`,
+                  })),
+                ]}
+              />
             </div>
             <button
               type="submit"

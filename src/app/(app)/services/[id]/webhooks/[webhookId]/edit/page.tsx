@@ -81,7 +81,7 @@ export default async function EditWebhookPage({
         ]}
       />
 
-      <div className="max-w-3xl">
+      <div className="w-full">
         {errorCode === 'duplicate-webhook' && (
           <Alert variant="destructive" className="mb-6">
             <AlertCircle className="h-4 w-4" />

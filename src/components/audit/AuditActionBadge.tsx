@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
+import { toneClasses, type ToneKey } from '@/components/patterns';
 import TruncatedText from '@/components/patterns/TruncatedText';
 
 export type AuditActionBadgeProps = {
@@ -56,53 +57,37 @@ export function getActionCategory(action: string): ActionCategory {
   return 'neutral';
 }
 
-function getCategoryTextClass(category: ActionCategory): string {
-  switch (category) {
-    case 'success':
-      return 'text-emerald-700 dark:text-emerald-200/95';
-    case 'info':
-      return 'text-blue-700 dark:text-blue-200/95';
-    case 'warning':
-      return 'text-amber-700 dark:text-amber-200/95';
-    case 'danger':
-      return 'text-rose-700 dark:text-rose-200/95';
-    case 'neutral':
-    default:
-      return 'text-foreground';
-  }
-}
+const CATEGORY_TO_TONE: Record<ActionCategory, ToneKey> = {
+  success: 'ok',
+  info: 'info',
+  warning: 'elevated',
+  danger: 'critical',
+  neutral: 'neutral',
+};
 
-function getCategoryStyle(category: ActionCategory): string {
-  switch (category) {
-    case 'success':
-      return 'bg-emerald-50 border-emerald-200/80 dark:bg-emerald-500/10 dark:border-emerald-500/22';
-    case 'info':
-      return 'bg-blue-50 border-blue-200/80 dark:bg-blue-500/10 dark:border-blue-500/22';
-    case 'warning':
-      return 'bg-amber-50 border-amber-200/80 dark:bg-amber-500/10 dark:border-amber-500/22';
-    case 'danger':
-      return 'bg-rose-50 border-rose-200/80 dark:bg-rose-500/10 dark:border-rose-500/22';
-    case 'neutral':
-    default:
-      return 'bg-muted border-border';
-  }
+function formatActionLabel(action: string): string {
+  const words = action.replace(/[._-]+/g, ' ').trim();
+  if (!words) return action;
+  const lower = words.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
 function AuditActionBadge({ action, className }: AuditActionBadgeProps) {
   const category = getActionCategory(action);
-  const styleClass = getCategoryStyle(category);
-  const textClass = getCategoryTextClass(category);
+  // eslint-disable-next-line security/detect-object-injection -- category is a closed union
+  const recipe = toneClasses(CATEGORY_TO_TONE[category]);
+  const label = formatActionLabel(action);
 
   return (
     <span
+      title={action}
       className={cn(
-        'inline-flex max-w-full items-center overflow-hidden rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tracking-tight',
-        styleClass,
-        textClass,
+        'inline-flex max-w-full items-center overflow-hidden rounded-md border px-2 py-0.5 text-xs font-medium tracking-tight',
+        recipe.soft,
         className
       )}
     >
-      <TruncatedText text={action} className={textClass} />
+      <TruncatedText text={label} />
     </span>
   );
 }

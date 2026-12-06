@@ -330,9 +330,9 @@ function Bindings({ runbook }: { runbook: RunbookCardData }) {
 function LastActivity({ runbook, timeZone }: { runbook: RunbookCardData; timeZone: string }) {
   const last = runbook.lastExecution;
   return (
-    <span className="flex min-w-0 flex-col">
+    <span className="flex min-w-0 flex-col whitespace-nowrap">
       {last ? (
-        <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 whitespace-nowrap">
           <span className="sr-only">Last run:</span>
           <RunbookStatusBadge status={last.status} size="sm" context="execution" />
           <RelativeTime date={last.createdAt} timeZone={timeZone} />
@@ -340,7 +340,7 @@ function LastActivity({ runbook, timeZone }: { runbook: RunbookCardData; timeZon
       ) : (
         <span className="text-muted-foreground">Never run</span>
       )}
-      <span className="text-xs text-muted-foreground">
+      <span className="text-xs text-muted-foreground whitespace-nowrap">
         {plural(runbook.executions, 'run')} · updated{' '}
         <RelativeTime date={runbook.updatedAt} timeZone={timeZone} />
       </span>
@@ -423,7 +423,7 @@ export default function RunbookLibrary({
       id: 'activity',
       hideable: true,
       header: 'Last run / updated',
-      className: 'hidden md:table-cell',
+      className: 'hidden md:table-cell whitespace-nowrap',
       cell: r => <LastActivity runbook={r} timeZone={userTimeZone} />,
     },
   ];

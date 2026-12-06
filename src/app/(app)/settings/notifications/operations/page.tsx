@@ -12,7 +12,7 @@ import { Prisma } from '@prisma/client';
 import { getEffectiveCapacity, getEffectiveWatermarks } from '@/lib/notification-capacity/resolver';
 import { getBulkQueueHealth } from '@/lib/notification-fanout';
 import NotificationOperationsPage from '@/components/settings/notifications/NotificationOperationsPage';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export default async function NotificationOperationsRoute() {
   await requirePageAccess('/settings/notifications/operations');
@@ -20,7 +20,7 @@ export default async function NotificationOperationsRoute() {
   try {
     user = await getCurrentUser();
   } catch {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   // Admins manage; auditors (audit.read) get a read-only view. Enforced by the page rule above.
@@ -147,12 +147,22 @@ export default async function NotificationOperationsRoute() {
     revision: c.revision,
   }));
 
+  const configuredSummary = {
+    email: configuredProviders
+      .filter(p => p.enabled && ['smtp', 'resend', 'sendgrid', 'ses'].includes(p.provider))
+      .map(p => p.provider),
+    sms: configuredProviders
+      .filter(p => p.enabled && ['twilio', 'aws-sns'].includes(p.provider))
+      .map(p => p.provider),
+    push: configuredProviders.some(p => p.enabled && p.provider === 'web-push'),
+  };
+
   return (
     <div className="space-y-6">
       <SettingsPageHeader
-        eyebrow="Delivery Control Plane"
+        eyebrow="Alert & Email Delivery"
         title="Notification Operations"
-        description="Real-time delivery telemetry, queue health, error diagnostics, and recovery engine for all alert channels."
+        description="Track delivery status, check channel readiness, and tune rate limits so urgent incident alerts never get delayed."
         icon={Activity}
         badges={
           <span className={pageHeaderBadgeClass}>
@@ -212,6 +222,7 @@ export default async function NotificationOperationsRoute() {
         }
         subscriptionStates={subscriptionStates}
         feedbackTypes={feedbackTypes}
+        configuredSummary={configuredSummary}
         userRole={canManageOperations ? 'ADMIN' : 'AUDITOR'}
       />
     </div>

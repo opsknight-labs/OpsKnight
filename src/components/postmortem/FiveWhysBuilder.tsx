@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
-import { Plus, Trash2, CheckCircle2, GitBranch, HelpCircle } from 'lucide-react';
+import { Plus, Trash2, CheckCircle2, GitBranch, HelpCircle, Target } from 'lucide-react';
 
 export type FiveWhysStep = {
   id: string;
@@ -170,10 +170,18 @@ export default function FiveWhysBuilder({
                     <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                       <span
                         className={cn(
+                          'inline-flex items-center gap-1.5',
                           isLast ? 'text-emerald-700 dark:text-emerald-300' : 'text-primary'
                         )}
                       >
-                        {isLast ? '🎯 Root Cause Finding' : `Why #${idx + 1}: ${step.question}`}
+                        {isLast ? (
+                          <>
+                            <Target className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Root Cause Finding</span>
+                          </>
+                        ) : (
+                          `Why #${idx + 1}: ${step.question}`
+                        )}
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">

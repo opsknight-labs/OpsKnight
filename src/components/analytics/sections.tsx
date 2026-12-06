@@ -205,7 +205,8 @@ export async function KpiSection({ context }: { context: AnalyticsContext }) {
               value={formatMetric(value, definition.unit)}
               empty={value === null}
               valueClassName={cn(
-                tile.drill && 'decoration-dotted underline-offset-4 group-hover:underline'
+                (tile.drill || tile.href) &&
+                  'decoration-dotted underline-offset-4 group-hover:underline'
               )}
               meta={
                 <>
@@ -222,7 +223,10 @@ export async function KpiSection({ context }: { context: AnalyticsContext }) {
             />
           );
           return (
-            <li key={tile.id} className={cn(KPI_CARD, tile.drill && 'group relative')}>
+            <li
+              key={tile.id}
+              className={cn(KPI_CARD, (tile.drill || tile.href) && 'group relative')}
+            >
               {tile.drill && (
                 <IncidentDrillSheet
                   drill={tile.drill.kind}
@@ -231,16 +235,14 @@ export async function KpiSection({ context }: { context: AnalyticsContext }) {
                   className="absolute inset-0 rounded-lg"
                 />
               )}
-              {tile.href ? (
+              {tile.href && (
                 <Link
                   href={tile.href}
-                  className="block rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {body}
-                </Link>
-              ) : (
-                body
+                  aria-label={definition.label}
+                  className="absolute inset-0 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                />
               )}
+              {body}
               {whyFooter(tile)}
             </li>
           );

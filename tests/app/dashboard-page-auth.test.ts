@@ -20,6 +20,7 @@ vi.mock('@/lib/prisma', () => ({
   default: {
     service: { findMany: vi.fn().mockResolvedValue([]) },
     team: { findMany: vi.fn().mockResolvedValue([]) },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
 

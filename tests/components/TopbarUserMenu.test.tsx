@@ -30,8 +30,10 @@ describe('TopbarUserMenu', () => {
     );
 
     // Find trigger button
-    const trigger = screen.getByRole('button');
+    const trigger = screen.getByRole('button', { name: 'Alex Mercer account menu' });
     expect(trigger).toBeInTheDocument();
+    expect(trigger).toHaveTextContent('Alex');
+    expect(trigger.querySelector('svg')).not.toBeNull();
 
     // Click to open dropdown (Radix DropdownMenu uses pointerDown)
     fireEvent.pointerDown(trigger, { button: 0 });
@@ -43,6 +45,8 @@ describe('TopbarUserMenu', () => {
 
     // Menu options
     expect(screen.getByText('My Profile')).toBeInTheDocument();
+    expect(screen.getByText('Security & Sessions')).toBeInTheDocument();
+    expect(screen.getByText('My Access')).toBeInTheDocument();
     expect(screen.getByText('Settings')).toBeInTheDocument();
     expect(screen.getByText('Keyboard Shortcuts')).toBeInTheDocument();
     expect(screen.getByText('Help & Documentation')).toBeInTheDocument();

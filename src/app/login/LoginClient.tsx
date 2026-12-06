@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { purgeBrowserAuthCaches } from '@/lib/auth-cache-purge';
-import { safeInternalCallbackUrl } from '@/lib/auth-redirect';
+import { clearStoredReturnTarget, resolvePostLoginTarget } from '@/lib/auth-return-target';
 import { detectResponderSessionPolicy } from '@/lib/pwa-session-policy';
 import { appRoutes } from '@/lib/app-routes';
 import { promiseWithTimeout } from '@/lib/client-timeout';
@@ -131,11 +131,18 @@ export default function LoginClient({
     }
   };
 
+  const allowStoredFallback = Boolean(errorCode || endedReason || sessionRevoked);
+
   const handleSSO = async () => {
     setIsSSOLoading(true);
     try {
       await promiseWithTimeout(purgeBrowserAuthCaches(), 5_000).catch(() => {});
-      const safeSsoTarget = safeInternalCallbackUrl(callbackUrl, effectiveFallback);
+      const safeSsoTarget = resolvePostLoginTarget(
+        callbackUrl,
+        effectiveFallback,
+        allowStoredFallback
+      );
+      clearStoredReturnTarget();
       await promiseWithTimeout(
         signIn('oidc', { callbackUrl: safeSsoTarget }),
         15_000,
@@ -185,7 +192,12 @@ export default function LoginClient({
         // is not authoritative for our validated callback. Use the shared
         // same-origin sanitizer and refresh the App Router after the session
         // cookie has been issued so authenticated RSC data is fetched anew.
-        const safeTarget = safeInternalCallbackUrl(callbackUrl, effectiveFallback);
+        const safeTarget = resolvePostLoginTarget(
+          callbackUrl,
+          effectiveFallback,
+          allowStoredFallback
+        );
+        clearStoredReturnTarget();
         await promiseWithTimeout(purgeBrowserAuthCaches(), 5_000).catch(() => {});
         if (typeof window !== 'undefined') {
           window.location.assign(safeTarget);

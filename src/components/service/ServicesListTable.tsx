@@ -129,7 +129,7 @@ function ServiceStatusBadge({ status }: { status: string }) {
   const dot = <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />;
   if (status === 'OPERATIONAL') {
     return (
-      <Badge variant="success" size="sm" className="gap-1.5">
+      <Badge variant="success" size="sm" className={cn('gap-1.5', toneClasses('ok').filled)}>
         {dot}
         Operational
       </Badge>
@@ -137,7 +137,7 @@ function ServiceStatusBadge({ status }: { status: string }) {
   }
   if (status === 'DEGRADED') {
     return (
-      <Badge variant="warning" size="sm" className="gap-1.5">
+      <Badge variant="warning" size="sm" className={cn('gap-1.5', toneClasses('elevated').filled)}>
         {dot}
         Degraded
       </Badge>
@@ -145,7 +145,7 @@ function ServiceStatusBadge({ status }: { status: string }) {
   }
   if (status === 'CRITICAL') {
     return (
-      <Badge variant="danger" size="sm" className="gap-1.5">
+      <Badge variant="danger" size="sm" className={cn('gap-1.5', toneClasses('critical').filled)}>
         {dot}
         Critical
       </Badge>

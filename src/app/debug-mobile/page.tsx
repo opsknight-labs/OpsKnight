@@ -93,16 +93,8 @@ export default function DebugPage() {
         </div>
       </div>
 
-      <div
-        style={{
-          marginTop: '2rem',
-          padding: '1rem',
-          background: '#e0f2fe',
-          borderRadius: '8px',
-          fontSize: '0.9rem',
-        }}
-      >
-        <strong>💡 Tip:</strong> If you&apos;re on mobile but it shows &quot;NO&quot;, try clearing
+      <div className="mt-8 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+        <strong>Tip:</strong> If you&apos;re on mobile but it shows &quot;NO&quot;, try clearing
         your browser cache and cookies, then revisit this page.
       </div>
     </div>

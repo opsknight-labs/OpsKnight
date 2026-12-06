@@ -254,7 +254,7 @@ const RUNBOOK_AVATAR: Record<ResponseTone, { bg: string; text: string }> = {
     bg: 'bg-violet-100 dark:bg-violet-950/40',
     text: 'text-violet-600 dark:text-violet-400',
   },
-  neutral: { bg: 'bg-gray-100', text: 'text-gray-600' },
+  neutral: { bg: 'bg-muted', text: 'text-muted-foreground' },
 };
 
 export type Event = {
@@ -880,8 +880,8 @@ export default function IncidentTimeline({
           variant: 'neutral' as const,
           icon: <Activity className="h-4 w-4" />,
           label: 'Event',
-          avatarBg: 'bg-gray-100',
-          avatarText: 'text-gray-600',
+          avatarBg: 'bg-muted',
+          avatarText: 'text-muted-foreground',
         };
     }
   };
@@ -1182,15 +1182,16 @@ export default function IncidentTimeline({
                     >
                       {config.label}
                     </span>
-                    {isLifecycleEvent && (
-                      <Badge
-                        variant={config.variant}
-                        size="xs"
-                        className="uppercase h-5 text-[10px]"
-                      >
-                        {event.type}
-                      </Badge>
-                    )}
+                    {isLifecycleEvent &&
+                      config.label.toUpperCase() !== event.type.toUpperCase() && (
+                        <Badge
+                          variant={config.variant}
+                          size="xs"
+                          className="uppercase h-5 text-[10px]"
+                        >
+                          {event.type}
+                        </Badge>
+                      )}
                     {event.channel?.startsWith('mcp:') && (
                       <Badge
                         variant="outline"

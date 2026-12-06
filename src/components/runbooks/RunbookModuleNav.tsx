@@ -4,6 +4,11 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Activity, BookOpen, Bot, Play } from 'lucide-react';
+import {
+  underlineTabItemClass,
+  underlineTabListClass,
+  underlineTabNavClass,
+} from '@/components/ui/underline-tab-styles';
 import { cn } from '@/lib/utils';
 
 export type RunbookModuleNavProps = {
@@ -47,8 +52,11 @@ export function RunbookModuleNav({ summary, className, actions: _actions }: Runb
   ];
 
   return (
-    <nav aria-label="Runbook navigation" className={cn('w-full border-b border-border', className)}>
-      <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+    <nav
+      aria-label="Runbook navigation"
+      className={cn('min-w-0 w-full', underlineTabNavClass, className)}
+    >
+      <div className={underlineTabListClass}>
         {items.map(item => {
           const isActive = isRunbookSectionActive(pathname, item.href);
           const Icon = item.icon;
@@ -58,12 +66,7 @@ export function RunbookModuleNav({ summary, className, actions: _actions }: Runb
               key={item.href}
               href={item.href}
               aria-current={isActive ? 'page' : undefined}
-              className={cn(
-                'group -mb-px flex min-h-11 sm:min-h-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors select-none cursor-pointer whitespace-nowrap shrink-0',
-                isActive
-                  ? 'border-primary text-foreground font-semibold'
-                  : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'
-              )}
+              className={cn(underlineTabItemClass(isActive), 'min-h-11 rounded-none md:min-h-10')}
             >
               <Icon
                 aria-hidden="true"

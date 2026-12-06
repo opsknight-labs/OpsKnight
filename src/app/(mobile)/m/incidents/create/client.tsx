@@ -683,7 +683,7 @@ function VisibilityRadio({
         className="sr-only"
       />
       <span>{label}</span>
-      {isDefault ? <span className="text-[9px] font-medium opacity-70">default</span> : null}
+      {isDefault ? <span className="text-2xs font-medium opacity-70">default</span> : null}
     </label>
   );
 }

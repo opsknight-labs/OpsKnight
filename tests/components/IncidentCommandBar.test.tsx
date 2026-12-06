@@ -404,3 +404,21 @@ it('says an in-app-only page reached nobody by phone or email', async () => {
     )
   );
 });
+
+it('shows both Acknowledge and Resolve on the mobile bottom sticky bar for OPEN incidents', () => {
+  const { container } = renderBar({
+    currentStatus: 'OPEN',
+    canAcknowledge: true,
+    canResolve: true,
+  });
+
+  const mobileBar = container.querySelector('[data-mobile-command-bar]') as HTMLElement;
+  expect(mobileBar).not.toBeNull();
+  const mobileAck = within(mobileBar).getByRole('button', { name: 'Acknowledge' });
+  expect(mobileAck).toBeDefined();
+  expect(mobileAck.className).toContain('bg-amber-700');
+  expect(within(mobileBar).getByRole('button', { name: 'Resolve' })).toBeDefined();
+
+  const desktopAck = container.querySelector('[data-incident-action="acknowledge"]') as HTMLElement;
+  expect(desktopAck.className).toContain('bg-amber-700');
+});

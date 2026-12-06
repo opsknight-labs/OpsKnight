@@ -35,7 +35,7 @@ export default function LegalSourceNotice({ className }: LegalSourceNoticeProps 
     <aside
       aria-label="OpsKnight license and source code"
       className={cn(
-        'flex items-center gap-1.5 text-[10px] text-ink-500 font-normal truncate',
+        'flex items-center gap-1.5 text-[10px] text-muted-foreground font-normal truncate',
         className
       )}
     >
@@ -43,18 +43,18 @@ export default function LegalSourceNotice({ className }: LegalSourceNoticeProps 
         href={AGPL_LICENSE_URL}
         target="_blank"
         rel="noopener noreferrer license"
-        className="transition-colors hover:text-slate-300"
+        className="transition-colors hover:text-foreground"
       >
         AGPL-3.0-only
       </a>
-      <span aria-hidden="true" className="text-ink-600">
+      <span aria-hidden="true" className="text-muted-foreground/60">
         ·
       </span>
       <a
         href={sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="transition-colors hover:text-slate-300"
+        className="transition-colors hover:text-foreground"
       >
         Source code
       </a>

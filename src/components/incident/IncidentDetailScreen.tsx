@@ -96,6 +96,7 @@ import {
 import { projectIncidentSlaState } from '@/lib/incident-sla/state';
 import { Badge } from '@/components/ui/shadcn/badge';
 import StatusBadge from '@/components/patterns/StatusBadge';
+import { toneClasses } from '@/components/patterns/status-tone';
 import { getAppUrl } from '@/lib/app-url';
 import { redactNotificationError } from '@/lib/notification-operations';
 import {
@@ -726,7 +727,7 @@ export default async function IncidentDetailScreen({
       )}
       {presentation === 'mobile' && <span className="truncate">{incident.service.name}</span>}
       <span title={formatDateTime(incident.createdAt, userTimeZone, { format: 'datetime' })}>
-        opened {formatRelativeShort(incident.createdAt, userTimeZone).toLowerCase()}
+        Opened {formatRelativeShort(incident.createdAt, userTimeZone)}
       </span>
     </p>
   );
@@ -922,7 +923,11 @@ export default async function IncidentDetailScreen({
           </div>
         </section>
       ) : (
-        <section className="relative rounded-2xl border border-border bg-card text-card-foreground shadow-2xs">
+        <section
+          className={`relative rounded-2xl border border-border/80 border-l-4 bg-card text-card-foreground shadow-xs ${
+            statusTone ? toneClasses(statusTone).borderLeft : ''
+          }`}
+        >
           <div className="p-3.5 sm:px-4.5 sm:py-4">
             <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
               <ListReturnLink
@@ -963,6 +968,7 @@ export default async function IncidentDetailScreen({
                       </h1>
                       <StatusBadge
                         status={incident.status}
+                        variant="solid"
                         live={incident.status === 'OPEN'}
                         // The page's chip shape (field-styles CHIP_CLASS); other pages keep the pill.
                         className="h-8 rounded-md px-2.5 text-xs shadow-2xs"
@@ -982,7 +988,7 @@ export default async function IncidentDetailScreen({
                   </Suspense>
                 )}
                 {/* Response row: SLA, impact and roles, right under the title. */}
-                <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                   <IncidentSLABadges sla={incidentSla} className="pt-0" />
                   {responseRow}
                   {(canManageIncident || canAddIncidentNote) && (
@@ -1059,7 +1065,7 @@ export default async function IncidentDetailScreen({
         canManage={canManageIncident}
         canAcknowledge={canManageIncident || canAcknowledgeIncident}
         canResolve={canManageIncident || canResolveIncident}
-        canTakeCommand={canTakeCommand}
+        canTakeCommand={presentation === 'mobile' && canTakeCommand}
         onTakeCommand={handleTakeCommand}
         snoozedUntil={incident.snoozedUntil}
         onAcknowledge={handleAcknowledge}

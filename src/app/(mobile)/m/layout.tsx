@@ -19,7 +19,7 @@ import AccountThemeSync from '@/components/theme/AccountThemeSync';
 import { RealtimeProvider } from '@/hooks/useRealtime';
 import { getRequestActorContext } from '@/lib/request-actor-context';
 import { AccessProvider } from '@/components/access/AccessProvider';
-import { getAccessSnapshot } from '@/lib/access/server';
+import { currentRequestUrl, getAccessSnapshot } from '@/lib/access/server';
 import { MOBILE_PRINCIPAL_MARKER_ID } from '@/lib/mobile-principal';
 import AuthenticatedClientProviders from '@/components/auth/AuthenticatedClientProviders';
 
@@ -28,10 +28,19 @@ export const revalidate = 0;
 
 export default async function MobileLayout({ children }: { children: React.ReactNode }) {
   const requestContext = await getRequestActorContext();
-  if (!requestContext) redirect(appRoutes.login('mobile', '/m'));
+  if (!requestContext) {
+    redirect(appRoutes.login('mobile', await currentRequestUrl('/m')));
+  }
 
   const shell = await getAppShellContext(requestContext);
-  if (!shell) redirect(forcedSignOutUrl('mobile', { error: 'SessionExpired', callbackUrl: '/m' }));
+  if (!shell) {
+    redirect(
+      forcedSignOutUrl('mobile', {
+        error: 'SessionExpired',
+        callbackUrl: await currentRequestUrl('/m'),
+      })
+    );
+  }
 
   const authGeneration = String(shell.user.tokenVersion);
   const refreshEpoch = randomUUID();

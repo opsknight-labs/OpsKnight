@@ -341,7 +341,14 @@ export default function PostmortemsListTable({
       hideable: true,
       header: 'Status',
       className: 'w-28',
-      cell: pm => <StatusBadge status={pm.status} size="sm" showDot />,
+      cell: pm => (
+        <StatusBadge
+          status={pm.status}
+          size="sm"
+          showDot
+          appearance={pm.status === 'DRAFT' ? 'soft' : 'solid'}
+        />
+      ),
     },
     {
       id: 'visibility',
@@ -471,7 +478,12 @@ export default function PostmortemsListTable({
                     {rowMenu(pm)}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={pm.status} size="sm" showDot />
+                    <StatusBadge
+                      status={pm.status}
+                      size="sm"
+                      showDot
+                      appearance={pm.status === 'DRAFT' ? 'soft' : 'solid'}
+                    />
                     <SeverityBadge
                       urgency={pm.incident.urgency}
                       priority={pm.incident.priority}
@@ -517,7 +529,12 @@ export default function PostmortemsListTable({
                   subtitle={pm.incident.title}
                 />
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={pm.status} size="sm" showDot />
+                  <StatusBadge
+                    status={pm.status}
+                    size="sm"
+                    showDot
+                    appearance={pm.status === 'DRAFT' ? 'soft' : 'solid'}
+                  />
                   <Visibility isPublic={pm.isPublic} status={pm.status} />
                   <RelativeTime date={pm.createdAt} className="text-xs text-muted-foreground" />
                 </div>

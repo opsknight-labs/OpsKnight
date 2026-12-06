@@ -1,4 +1,4 @@
-import { CalendarClock, Check, Hash } from 'lucide-react';
+import { CalendarClock, Check, Hash, Radio } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { getViewableScheduleWhere } from '@/lib/rbac';
@@ -179,10 +179,13 @@ export function IncidentRespondersPanel({
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3.5 py-2">
         <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Radio className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           Responders
-          <span className="font-normal tabular-nums text-muted-foreground">{people.length}</span>
+          <span className="rounded-full bg-muted px-1.5 py-px text-2xs font-medium tabular-nums text-muted-foreground">
+            {people.length}
+          </span>
         </h2>
       </div>
       <div className="flex flex-col divide-y divide-border/50">

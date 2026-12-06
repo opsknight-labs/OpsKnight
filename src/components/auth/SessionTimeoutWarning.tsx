@@ -2,6 +2,18 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useSession, signOut } from 'next-auth/react';
+import { appRoutes, isMobileRoute } from '@/lib/app-routes';
+import { captureCurrentReturnTarget, currentClientCallbackUrl } from '@/lib/auth-return-target';
+
+function sessionLoginUrl(options?: { expired?: boolean }): string {
+  const surface =
+    typeof window !== 'undefined' && isMobileRoute(window.location.pathname) ? 'mobile' : 'desktop';
+  const callbackUrl = currentClientCallbackUrl();
+  if (callbackUrl) captureCurrentReturnTarget();
+  const base = appRoutes.login(surface, callbackUrl || undefined);
+  if (!options?.expired) return base;
+  return `${base}${base.includes('?') ? '&' : '?'}error=SessionExpired`;
+}
 
 interface SessionTimeoutWarningProps {
   /** Minutes before expiry to show warning (default: 5) */
@@ -44,11 +56,11 @@ export default function SessionTimeoutWarning({
   }, [update, onExtend]);
 
   const handleLogout = useCallback(async () => {
-    await signOut({ callbackUrl: '/login' });
+    await signOut({ callbackUrl: sessionLoginUrl() });
   }, []);
 
   const handleReauthenticate = useCallback(async () => {
-    await signOut({ callbackUrl: '/login' });
+    await signOut({ callbackUrl: sessionLoginUrl() });
   }, []);
 
   useEffect(() => {
@@ -62,7 +74,7 @@ export default function SessionTimeoutWarning({
 
       if (remaining <= 0) {
         // Session expired, force logout
-        signOut({ callbackUrl: '/login?error=SessionExpired' });
+        signOut({ callbackUrl: sessionLoginUrl({ expired: true }) });
         return;
       }
 
@@ -90,7 +102,7 @@ export default function SessionTimeoutWarning({
     const timer = setInterval(() => {
       setRemainingSeconds(prev => {
         if (prev <= 1) {
-          signOut({ callbackUrl: '/login?error=SessionExpired' });
+          signOut({ callbackUrl: sessionLoginUrl({ expired: true }) });
           return 0;
         }
         return prev - 1;

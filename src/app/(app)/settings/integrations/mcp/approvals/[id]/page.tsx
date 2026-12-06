@@ -90,7 +90,7 @@ export default async function RunbookApproval({ params }: { params: Promise<{ id
   const highestMeta = highest ? runbookStepRiskMeta(highest) : null;
   const status = runbookApprovalStatus(preview);
   return (
-    <div className="min-w-0 max-w-3xl space-y-6 rounded-lg border p-4 sm:p-6">
+    <div className="min-w-0 w-full space-y-6 rounded-lg border p-4 sm:p-6">
       <BackToApprovals />
       <div className="space-y-1">
         <h1 className="font-display text-xl font-bold tracking-tight wrap-break-word sm:text-2xl">

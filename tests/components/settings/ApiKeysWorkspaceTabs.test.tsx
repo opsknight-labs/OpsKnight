@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 describe('ApiKeysWorkspaceTabs Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState(null, '', '/settings/api-keys');
   });
 
   it('renders all 4 tabs with accurate labels and counts', () => {
@@ -38,8 +39,8 @@ describe('ApiKeysWorkspaceTabs Component', () => {
     expect(screen.getByTestId('api-keys-content')).toBeDefined();
   });
 
-  it('switches tabs instantaneously without network errors', () => {
-    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+  it('switches tabs instantaneously and pushes history for Browser Back', () => {
+    const pushStateSpy = vi.spyOn(window.history, 'pushState');
 
     render(
       <ApiKeysWorkspaceTabs
@@ -61,11 +62,17 @@ describe('ApiKeysWorkspaceTabs Component', () => {
     fireEvent.mouseDown(explorerTab, { button: 0 });
 
     expect(screen.getByTestId('explorer-content')).toBeDefined();
-    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/settings/api-keys?tab=explorer');
+    expect(pushStateSpy).toHaveBeenCalledWith(null, '', '/settings/api-keys?tab=explorer');
+
+    // Simulating Browser Back restores the original tab
+    window.history.replaceState(null, '', '/settings/api-keys');
+    fireEvent(window, new PopStateEvent('popstate'));
+    expect(screen.getByTestId('api-keys-content')).toBeDefined();
   });
 
   it('shallowly removes ?tab when switching back to default api-keys tab', () => {
-    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+    window.history.replaceState(null, '', '/settings/api-keys?tab=explorer');
+    const pushStateSpy = vi.spyOn(window.history, 'pushState');
 
     render(
       <ApiKeysWorkspaceTabs
@@ -87,6 +94,6 @@ describe('ApiKeysWorkspaceTabs Component', () => {
     fireEvent.mouseDown(apiKeysTab, { button: 0 });
 
     expect(screen.getByTestId('api-keys-content')).toBeDefined();
-    expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/settings/api-keys');
+    expect(pushStateSpy).toHaveBeenCalledWith(null, '', '/settings/api-keys');
   });
 });

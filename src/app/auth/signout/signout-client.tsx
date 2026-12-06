@@ -10,6 +10,7 @@ import AuthBrand from '@/components/auth/AuthBrand';
 import Spinner from '@/components/ui/Spinner';
 import { purgeBrowserAuthCaches } from '@/lib/auth-cache-purge';
 import { signOutDestination } from '@/lib/app-routes';
+import { clearStoredReturnTarget } from '@/lib/auth-return-target';
 
 export default function SignOutClient() {
   const searchParams = useSearchParams();
@@ -44,6 +45,9 @@ export default function SignOutClient() {
         // Cache cleanup is defense-in-depth; it must never prevent server logout.
       }
       await signOut({ redirect: false, callbackUrl });
+      if (!searchParams.get('error') && !searchParams.get('callbackUrl')) {
+        clearStoredReturnTarget();
+      }
       window.location.assign(providerLogoutUrl ?? destination);
     } catch {
       setError('Sign out could not be completed. Please try again.');

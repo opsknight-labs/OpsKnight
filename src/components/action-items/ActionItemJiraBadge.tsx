@@ -151,8 +151,10 @@ export default function ActionItemJiraBadge({
           }}
         />
         <Button
+          type="button"
           variant="ghost"
           size="icon"
+          aria-label="Submit Jira issue key"
           className="h-6 w-6"
           onClick={handleLinkSubmit}
           disabled={isPending || !linkKey.trim()}
@@ -168,7 +170,8 @@ export default function ActionItemJiraBadge({
     <div className="inline-flex items-center gap-1" onClick={event => event.stopPropagation()}>
       {showCreate && (
         <button
-          className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink-300 px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-colors dark:hover:border-blue-500/30 dark:hover:text-blue-400 dark:hover:bg-blue-500/10"
+          type="button"
+          className="inline-flex items-center gap-1 rounded-full border border-dashed border-ink-300 px-2 py-0.5 text-2xs font-medium text-muted-foreground hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:hover:border-blue-500/30 dark:hover:text-blue-400 dark:hover:bg-blue-500/10"
           onClick={() => {
             setError(null);
             startTransition(async () => {
@@ -189,12 +192,19 @@ export default function ActionItemJiraBadge({
       )}
       {showLink && (
         <button
-          className="rounded p-0.5 text-muted-foreground hover:text-blue-600 transition-colors dark:hover:text-blue-400"
+          type="button"
+          aria-label="Link existing Jira issue"
+          className={
+            showCreate
+              ? 'rounded p-0.5 text-muted-foreground hover:text-blue-600 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-blue-400'
+              : 'inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2 py-0.5 text-2xs font-medium text-muted-foreground hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:hover:border-blue-500/30 dark:hover:text-blue-400 dark:hover:bg-blue-500/10'
+          }
           onClick={() => setShowLinkForm(true)}
           disabled={isPending}
           title="Link existing Jira issue"
         >
           <Link2 className="h-3 w-3" />
+          {!showCreate && 'Link Jira'}
         </button>
       )}
       {error && <span className="text-xs text-destructive ml-1">{error}</span>}

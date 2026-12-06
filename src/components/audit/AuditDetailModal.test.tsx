@@ -35,7 +35,8 @@ describe('AuditDetailModal', () => {
     render(<AuditDetailModal log={sampleLog} isOpen={true} onClose={onClose} />);
 
     expect(screen.getByText('Audit Record Details')).toBeInTheDocument();
-    expect(screen.getByText('INCIDENT_CREATE')).toBeInTheDocument();
+    expect(screen.getByText('Incident create')).toBeInTheDocument();
+    expect(screen.getByTitle('INCIDENT_CREATE')).toBeInTheDocument();
     expect(screen.getByText('Dushyant')).toBeInTheDocument();
     expect(screen.getByText('inc_9999')).toBeInTheDocument();
     expect(screen.getByText('API Outage')).toBeInTheDocument();

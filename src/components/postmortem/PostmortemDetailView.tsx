@@ -284,8 +284,6 @@ export default function PostmortemDetailView({
       )}
 
       <Card className="relative overflow-hidden border-border bg-card shadow-xs">
-        <div className="absolute top-0 right-0 w-72 h-72 bg-[radial-gradient(circle,rgba(211,47,47,0.05)_0%,transparent_70%)] rounded-full translate-x-[30%] translate-y-[-30%] pointer-events-none" />
-
         <CardContent className="p-6 md:p-8">
           <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-4 relative z-10">
             <div className="flex-1 min-w-0">
@@ -297,7 +295,7 @@ export default function PostmortemDetailView({
                     <span>Public on Status Page</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-muted px-2 text-xs font-medium text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-border bg-muted text-xs font-medium text-muted-foreground">
                     <span>{isPublic ? 'Public once published' : 'Internal Only'}</span>
                   </span>
                 )}
@@ -364,12 +362,12 @@ export default function PostmortemDetailView({
                   </span>
                 </Button>
 
-                <Link href={`/postmortems/${incidentId}?edit=true`}>
-                  <Button size="sm" className="h-9 gap-1.5 text-xs font-semibold shadow-2xs">
-                    <Pencil className="h-3.5 w-3.5" />
+                <Button asChild size="sm" className="h-9 gap-1.5 text-xs font-semibold shadow-2xs">
+                  <Link href={`/postmortems/${incidentId}?edit=true`}>
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Edit Postmortem</span>
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             )}
           </div>

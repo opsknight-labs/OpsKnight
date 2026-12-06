@@ -2,6 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
 
 type LogEntry = {
   level: 'debug' | 'info' | 'warn' | 'error';
@@ -76,18 +83,21 @@ export default function LogsClient() {
           <label htmlFor="log-level-filter" className="text-sm font-semibold text-foreground">
             Level
           </label>
-          <select
-            id="log-level-filter"
+          <Select
             value={levelFilter}
-            onChange={event => setLevelFilter(event.target.value as 'all' | LogEntry['level'])}
-            className="h-9 rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            onValueChange={val => setLevelFilter(val as 'all' | LogEntry['level'])}
           >
-            <option value="all">All</option>
-            <option value="error">Error</option>
-            <option value="warn">Warn</option>
-            <option value="info">Info</option>
-            <option value="debug">Debug</option>
-          </select>
+            <SelectTrigger id="log-level-filter" className="h-9 w-[120px] bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="error">Error</SelectItem>
+              <SelectItem value="warn">Warn</SelectItem>
+              <SelectItem value="info">Info</SelectItem>
+              <SelectItem value="debug">Debug</SelectItem>
+            </SelectContent>
+          </Select>
           <span className="text-xs text-muted-foreground tabular-nums">
             {filteredEntries.length} entries
           </span>

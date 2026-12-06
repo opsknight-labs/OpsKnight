@@ -140,10 +140,7 @@ export default function IncidentPostmortemTabContent({
                 {statusConfig.label}
               </span>
 
-              <Badge
-                variant="outline"
-                className="text-[10px] gap-1 py-0.5 px-2 bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700"
-              >
+              <Badge variant="outline" className="text-2xs gap-1 py-0.5 px-2 bg-card border-border">
                 {postmortem.isPublic ? (
                   <>
                     <Globe className="h-3 w-3 text-emerald-500" />
@@ -196,31 +193,33 @@ export default function IncidentPostmortemTabContent({
 
           <div className="flex items-center gap-2 shrink-0">
             {canManage && (
-              <Link href={`/postmortems/${incidentId}?edit=true`}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-8 gap-1.5 text-xs font-semibold border-slate-200 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Edit</span>
-                </Button>
-              </Link>
-            )}
-            <Link href={`/postmortems/${incidentId}`}>
               <Button
+                asChild
                 size="sm"
-                className="h-8 gap-1.5 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
+                variant="outline"
+                className="h-8 gap-1.5 text-xs font-semibold"
               >
-                <span>Full Report</span>
-                <ExternalLink className="h-3.5 w-3.5" />
+                <Link href={`/postmortems/${incidentId}?edit=true`}>
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Edit</span>
+                </Link>
               </Button>
-            </Link>
+            )}
+            <Button
+              asChild
+              size="sm"
+              className="h-8 gap-1.5 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
+            >
+              <Link href={`/postmortems/${incidentId}`}>
+                <span>Full Report</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="p-4 rounded-xl border border-slate-200/80 bg-white dark:bg-zinc-900 dark:border-zinc-800 space-y-2">
+          <div className="p-4 rounded-xl border border-border bg-card space-y-2">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
               <FileText className="h-3.5 w-3.5 text-blue-500" /> Executive Summary
             </h4>
@@ -392,12 +391,12 @@ export default function IncidentPostmortemTabContent({
 
         <div className="pt-2">
           {canManage ? (
-            <Link href={`/postmortems/${incidentId}`}>
-              <Button className="h-9 gap-2 px-5 text-xs font-semibold shadow-2xs">
-                <Plus className="h-4 w-4" />
+            <Button asChild className="h-9 gap-2 px-5 text-xs font-semibold shadow-2xs">
+              <Link href={`/postmortems/${incidentId}`}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
                 <span>Create Postmortem</span>
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           ) : (
             <p className="text-xs text-ink-400 italic">
               Post-incident reviews can be started by responders and admins.

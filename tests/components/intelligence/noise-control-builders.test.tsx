@@ -43,8 +43,10 @@ const services = [
 const teams = [{ id: 'team-1', name: 'SRE' }];
 
 /** Chooses an option in one of the searchable dropdowns by what the person sees. */
-function pick(label: string, option: string) {
-  fireEvent.click(screen.getByRole('combobox', { name: label }));
+function pick(target: string | HTMLElement, option: string) {
+  fireEvent.click(
+    typeof target === 'string' ? screen.getByRole('combobox', { name: target }) : target
+  );
   fireEvent.click(
     screen.getAllByRole('option').find(row => row.textContent?.startsWith(option)) as HTMLElement
   );
@@ -126,7 +128,7 @@ describe('MaintenanceWindowBuilder', () => {
     fireEvent.change(screen.getByLabelText('Ends (your time)'), {
       target: { value: '2026-12-01T03:00' },
     });
-    fireEvent.change(screen.getByLabelText('Repeats'), { target: { value: 'custom' } });
+    pick('Repeats', 'Custom RRULE');
     fireEvent.change(screen.getByLabelText('RRULE'), { target: { value: 'FREQ=HOURLY' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add window' }));
     expect(await screen.findByText(/FREQ must be DAILY, WEEKLY or MONTHLY/)).toBeInTheDocument();
@@ -152,7 +154,7 @@ describe('MaintenanceWindowBuilder', () => {
     fireEvent.change(screen.getByLabelText('Ends (your time)'), {
       target: { value: '2030-01-05T03:00' },
     });
-    fireEvent.change(screen.getByLabelText('Repeats'), { target: { value: 'weekends' } });
+    pick('Repeats', 'Every weekend (Sat, Sun)');
     const upcoming = screen.getByRole('list', { name: 'Upcoming occurrences' });
     expect(within(upcoming).getAllByRole('listitem')).toHaveLength(5);
 
@@ -235,7 +237,7 @@ describe('MaintenanceWindowBuilder', () => {
   it('announces preview failures', async () => {
     previews.previewWindowAction.mockResolvedValue({ ok: false, message: 'Not allowed.' });
     render(<MaintenanceWindowBuilder services={services} teams={teams} />);
-    fireEvent.change(screen.getByLabelText('Applies to'), { target: { value: 'ALL' } });
+    pick('Applies to', 'Everything');
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Everything' } });
     fireEvent.change(screen.getByLabelText('Starts (your time)'), {
       target: { value: '2026-12-01T01:00' },
@@ -326,7 +328,7 @@ describe('MaintenanceWindowsPanel', () => {
     const form = screen.getByRole('form', { name: 'Edit maintenance window DB patching' });
     expect(within(form).getByLabelText('Name')).toHaveFocus();
     expect(within(form).getByLabelText('Name')).toHaveValue('DB patching');
-    expect(within(form).getByLabelText('Repeats')).toHaveValue('weekly');
+    expect(within(form).getByLabelText('Repeats')).toHaveTextContent('Every week on the start day');
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'DB patching v2' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(actions.toggleWindowAction).toHaveBeenCalled());
@@ -501,7 +503,7 @@ describe('SuppressionRuleBuilder', () => {
 
   it('shows validation errors and blocks saving', async () => {
     render(<SuppressionRuleBuilder services={services} owners={owners} currentUserId="user-1" />);
-    fireEvent.change(screen.getByLabelText('Operator'), { target: { value: 'regex' } });
+    pick('Operator', 'matches regex');
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: '(a+)+' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     expect(await screen.findByText('Give the rule a name.')).toBeInTheDocument();
@@ -514,7 +516,7 @@ describe('SuppressionRuleBuilder', () => {
 
   it('explains a rejected pattern while it is typed, before any save', () => {
     render(<SuppressionRuleBuilder services={services} owners={owners} currentUserId="user-1" />);
-    fireEvent.change(screen.getByLabelText('Operator'), { target: { value: 'regex' } });
+    pick('Operator', 'matches regex');
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: '(a+)+$' } });
     expect(
       screen.getByText(/Condition 1: This pattern can backtrack catastrophically/)
@@ -536,11 +538,11 @@ describe('SuppressionRuleBuilder', () => {
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'info' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add condition' }));
     const fields = screen.getAllByLabelText('Field');
-    fireEvent.change(fields[1], { target: { value: 'label' } });
+    pick(fields[1], 'Label');
     fireEvent.change(screen.getByLabelText('Label key'), { target: { value: 'env' } });
     fireEvent.change(screen.getAllByLabelText('Value')[1], { target: { value: 'staging' } });
     pick('Owner', 'Grace');
-    fireEvent.change(screen.getByLabelText('Expires'), { target: { value: '7d' } });
+    pick('Expires', 'In 7 days');
 
     fireEvent.click(screen.getByRole('button', { name: 'Test against the last 7 days' }));
     await screen.findByText(/4 of 12 incidents would not have paged/);
@@ -641,7 +643,7 @@ describe('OrchestrationRulesBuilder', () => {
       target: { value: 'Route DB alerts' },
     });
     fireEvent.change(screen.getByLabelText('Value'), { target: { value: 'postgres' } });
-    fireEvent.change(screen.getByLabelText('Action 1'), { target: { value: 'REROUTE_SERVICE' } });
+    pick('Action 1', 'Send to another service');
     pick('Service', 'Payments');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(posted(container)).toEqual([

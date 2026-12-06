@@ -32,6 +32,13 @@ import {
   DialogTitle,
 } from '@/components/ui/shadcn/dialog';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
+import {
   formatDateTime,
   resolveLocalDateTimeInTimeZone,
   isValidTimeZone,
@@ -1059,20 +1066,27 @@ export default function StatusPageAnnouncementManager({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-foreground mb-1.5">
+                    <label
+                      htmlFor="announcement-type"
+                      className="block text-xs font-semibold text-foreground mb-1.5"
+                    >
                       Announcement Type
                     </label>
-                    <select
-                      value={type}
-                      onChange={e => setType(e.target.value)}
-                      className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground font-medium focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                    >
-                      {ANNOUNCEMENT_TYPES.map(t => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
-                        </option>
-                      ))}
-                    </select>
+                    <Select value={type} onValueChange={setType}>
+                      <SelectTrigger
+                        id="announcement-type"
+                        className="h-10 rounded-lg bg-background font-medium"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ANNOUNCEMENT_TYPES.map(t => (
+                          <SelectItem key={t.value} value={t.value}>
+                            {t.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div>

@@ -17,7 +17,7 @@ import { AlertTriangle, FileWarning } from 'lucide-react';
 import { getJiraCapabilities } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 import { decodeHtmlEntities } from '@/lib/html-sanitize';
 
 export default async function PostmortemPage({
@@ -34,7 +34,7 @@ export default async function PostmortemPage({
     .catch(() => false);
   const session = await getServerSession(await getAuthOptions());
   if (!session) {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   const { incidentId } = await params;
@@ -108,9 +108,9 @@ export default async function PostmortemPage({
                 This incident already has a postmortem, but you can&apos;t view it. Ask its author
                 or an administrator.
               </p>
-              <Link href={`/incidents/${incidentId}`}>
-                <Button>View Incident</Button>
-              </Link>
+              <Button asChild>
+                <Link href={`/incidents/${incidentId}`}>View Incident</Link>
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -125,9 +125,9 @@ export default async function PostmortemPage({
               <p className="text-muted-foreground mb-4">
                 Postmortems can only be created for resolved incidents.
               </p>
-              <Link href={`/incidents/${incidentId}`}>
-                <Button>View Incident</Button>
-              </Link>
+              <Button asChild>
+                <Link href={`/incidents/${incidentId}`}>View Incident</Link>
+              </Button>
             </CardContent>
           </Card>
         </div>

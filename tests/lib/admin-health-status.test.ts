@@ -277,6 +277,7 @@ describe('report verdicts', () => {
     vi.stubEnv('ENCRYPTION_KEY', 'a'.repeat(64));
     vi.stubEnv('ENABLE_INTERNAL_CRON', 'false');
     vi.stubEnv('NEXTAUTH_URL', 'https://ops.example.com');
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
 
     const report = await collectAdminHealth({ force: true });
     const warnings = report.checks.filter(

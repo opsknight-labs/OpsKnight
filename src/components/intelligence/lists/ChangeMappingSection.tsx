@@ -5,26 +5,24 @@ import {
   listUnmappedChanges,
   UNMAPPED_WINDOW_DAYS,
 } from '@/lib/intelligence/changes/service-mapping';
+import MappingSelect from '@/components/intelligence/lists/MappingSelect';
 
 const fieldClass =
-  'h-11 w-full rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
+  'h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-2xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
 const buttonClass =
-  'inline-flex h-11 items-center rounded-md border border-border px-3 text-sm font-medium hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
+  'inline-flex h-11 items-center rounded-md border border-border bg-background px-3.5 text-sm font-medium shadow-2xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
 
 type Option = { id: string; name: string };
 
 function ServiceSelect({ id, services }: { id: string; services: Option[] }) {
   return (
-    <select id={id} name="serviceId" required className={fieldClass} defaultValue="">
-      <option value="" disabled>
-        Choose a service
-      </option>
-      {services.map(service => (
-        <option key={service.id} value={service.id}>
-          {service.name}
-        </option>
-      ))}
-    </select>
+    <MappingSelect
+      id={id}
+      name="serviceId"
+      placeholder="Choose a service"
+      options={services.map(service => ({ value: service.id, label: service.name }))}
+      required
+    />
   );
 }
 
@@ -144,27 +142,20 @@ export default async function ChangeMappingSection() {
               >
                 Change webhook
               </label>
-              <select
+              <MappingSelect
                 id="map-integration"
                 name="integrationId"
+                placeholder="Choose a webhook"
                 required
-                className={fieldClass}
-                defaultValue=""
-              >
-                <option value="" disabled>
-                  Choose a webhook
-                </option>
-                {integrations.map(integration => {
+                options={integrations.map(integration => {
                   const mapping = mappingByIntegration.get(integration.id);
                   const count = mapping ? Object.keys(mapping.mappings ?? {}).length : 0;
-                  return (
-                    <option key={integration.id} value={integration.id}>
-                      {integration.name} ({integration.service.name})
-                      {mapping ? ` · ${count} mapped, v${mapping.version}` : ''}
-                    </option>
-                  );
+                  return {
+                    value: integration.id,
+                    label: `${integration.name} (${integration.service.name})${mapping ? ` · ${count} mapped, v${mapping.version}` : ''}`,
+                  };
                 })}
-              </select>
+              />
             </div>
             <div className="min-w-40 flex-1 space-y-1">
               <label

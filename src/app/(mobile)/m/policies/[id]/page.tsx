@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import MobileCard from '@/components/mobile/MobileCard';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Calendar, User, Users } from 'lucide-react';
 import { assertCanViewPolicy, getUserPermissions } from '@/lib/rbac';
 import PolicyDependencies from '@/components/policies/PolicyDependencies';
 import { requirePageAccess } from '@/lib/access/server';
@@ -66,9 +66,7 @@ export default async function MobilePolicyDetailPage({ params, searchParams }: P
         </Link>
 
         <div className="space-y-2">
-          <h1 className="text-xl font-bold tracking-tight text-(--text-primary)">
-            {policy.name}
-          </h1>
+          <h1 className="text-xl font-bold tracking-tight text-(--text-primary)">{policy.name}</h1>
           {policy.description && (
             <div className="text-xs text-(--text-muted)">{policy.description}</div>
           )}
@@ -108,12 +106,14 @@ export default async function MobilePolicyDetailPage({ params, searchParams }: P
               <div className="flex flex-col gap-3">
                 {rules.map(rule => (
                   <div key={rule.id} className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-(--bg-secondary) text-base">
-                      {rule.targetType === 'USER'
-                        ? '👤'
-                        : rule.targetType === 'SCHEDULE'
-                          ? '📅'
-                          : '👥'}
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-(--bg-secondary) text-(--text-muted)">
+                      {rule.targetType === 'USER' ? (
+                        <User className="h-4 w-4" aria-hidden="true" />
+                      ) : rule.targetType === 'SCHEDULE' ? (
+                        <Calendar className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Users className="h-4 w-4" aria-hidden="true" />
+                      )}
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-(--text-primary)">

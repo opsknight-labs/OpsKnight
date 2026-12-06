@@ -141,7 +141,7 @@ export async function BreakdownSection({ context }: { context: AnalyticsContext 
       className="xl:col-span-12"
     >
       <Tabs defaultValue="team">
-        <TabsList aria-label="Break down by">
+        <TabsList aria-label="Break down by" className="grid w-full grid-cols-3">
           {DIMENSIONS.map(dimension => (
             <TabsTrigger key={dimension.value} value={dimension.value}>
               {dimension.label}

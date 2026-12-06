@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import UserAvatar from '@/components/UserAvatar';
 import MobileCard from '@/components/mobile/MobileCard';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Users } from 'lucide-react';
 import { activeIncidentStatuses } from '@/lib/incident-status';
 import { assertCanViewTeam } from '@/lib/rbac';
 import { requirePageAccess } from '@/lib/access/server';
@@ -65,7 +65,7 @@ export default async function MobileTeamDetailPage({ params }: PageProps) {
         </Link>
 
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-slate-700 to-slate-900 text-lg font-bold text-white dark:from-zinc-200 dark:to-zinc-50 dark:text-zinc-900">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
             {team.name.charAt(0).toUpperCase()}
           </div>
           <div>
@@ -73,8 +73,11 @@ export default async function MobileTeamDetailPage({ params }: PageProps) {
             {team.description && (
               <p className="mt-1 text-xs text-(--text-muted)">{team.description}</p>
             )}
-            <div className="mt-2 text-[11px] text-(--text-muted)">
-              👥 {team.members.length} member{team.members.length !== 1 ? 's' : ''}
+            <div className="mt-2 flex items-center gap-1.5 text-2xs text-(--text-muted)">
+              <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {team.members.length} member{team.members.length !== 1 ? 's' : ''}
+              </span>
             </div>
           </div>
         </div>

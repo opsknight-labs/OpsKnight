@@ -18,12 +18,12 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Globe, ShieldCheck, Layers, Users, ExternalLink, ArrowRight, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MAX_STATUS_PAGES } from '@/lib/status-pages/limits';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export default async function StatusPagesControlCenter() {
   await requirePageAccess('/settings/status-pages');
   const session = await getServerSession(await getAuthOptions());
-  if (!session) redirect('/login');
+  if (!session) redirect(await currentLoginRedirectUrl());
   try {
     await assertAdmin();
   } catch {

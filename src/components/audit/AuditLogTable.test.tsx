@@ -37,7 +37,8 @@ describe('AuditLogTable', () => {
 
     const table = within(screen.getByRole('table'));
     expect(table.getByText('Dushyant')).toBeInTheDocument();
-    expect(table.getByText('LOGIN_SUCCESS')).toBeInTheDocument();
+    expect(table.getByText('Login success')).toBeInTheDocument();
+    expect(table.getByTitle('LOGIN_SUCCESS')).toBeInTheDocument();
     expect(table.getByText('usr_1')).toBeInTheDocument();
 
     expect(screen.getByRole('navigation', { name: 'Audit log pages' })).toBeInTheDocument();

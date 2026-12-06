@@ -12,7 +12,6 @@ import SidebarSearch from '@/components/SidebarSearch';
 import QuickActions from '@/components/QuickActions';
 import TopbarNotifications from '@/components/TopbarNotifications';
 import AttentionBadge from '@/components/intelligence/overview/AttentionBadge';
-import TopbarBreadcrumbs from '@/components/TopbarBreadcrumbs';
 import GlobalKeyboardHandlerWrapper from '@/components/GlobalKeyboardHandlerWrapper';
 import AppErrorBoundary from './error-boundary';
 import SkipLinks from '@/components/SkipLinks';
@@ -29,6 +28,7 @@ import CreateIncidentModal from '@/components/incident/CreateIncidentModal';
 import BrandLockup from '@/components/layout/BrandLockup';
 import SidebarTrigger from '@/components/layout/SidebarTrigger';
 import AppHeader from '@/components/layout/AppHeader';
+import AppHeaderBrandSlot from '@/components/layout/AppHeaderBrandSlot';
 import { RouteAwareRealtimeProvider } from '@/hooks/useRealtime';
 import { IncidentAlertProvider } from '@/contexts/IncidentAlertContext';
 import GlobalIncidentBanner from '@/components/layout/GlobalIncidentBanner';
@@ -39,7 +39,7 @@ import AuthenticatedClientProviders from '@/components/auth/AuthenticatedClientP
 import { AccessProvider } from '@/components/access/AccessProvider';
 import ElevatedAccessBanner from '@/components/access/ElevatedAccessBanner';
 import { BreadcrumbLabelProvider } from '@/components/navigation/BreadcrumbLabelContext';
-import { getAccessSnapshot } from '@/lib/access/server';
+import { currentLoginRedirectUrl, currentRequestUrl, getAccessSnapshot } from '@/lib/access/server';
 import AccountThemeSync from '@/components/theme/AccountThemeSync';
 import StatusBar from '@/components/layout/StatusBar';
 import { getStatusBarData } from '@/lib/status-bar-data';
@@ -91,7 +91,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       );
     }
     if (userCount === 0) redirect('/setup');
-    redirect('/login?error=SessionExpired');
+    redirect(await currentLoginRedirectUrl({ surface: 'desktop', error: 'SessionExpired' }));
   }
 
   // Started alongside the shell read and awaited with the access snapshot; never rejects.
@@ -115,7 +115,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       />
     );
   }
-  if (!shell) redirect(forcedSignOutUrl('desktop', { error: 'SessionExpired' }));
+  if (!shell) {
+    const callbackUrl = await currentRequestUrl('/');
+    redirect(
+      forcedSignOutUrl('desktop', {
+        error: 'SessionExpired',
+        ...(callbackUrl !== '/' ? { callbackUrl } : {}),
+      })
+    );
+  }
   const activeShell: AppShellContext = shell;
 
   const userName = activeShell.user.name;
@@ -164,11 +172,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                         <SkipLinks />
                         <div className="app-shell flex min-h-screen flex-col">
                           <AppHeader>
-                            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                            <AppHeaderBrandSlot>
                               <BrandLockup variant="header" className="shrink-0" />
-                              <div className="mx-0.5 hidden h-4 w-px bg-slate-800 sm:block sm:mx-1" />
-                              <SidebarTrigger />
-                              <div className="hidden min-w-0 sm:block">
+                              <SidebarTrigger className="shrink-0" />
+                            </AppHeaderBrandSlot>
+                            <div className="flex min-w-0 flex-1 items-center gap-2 pl-2 sm:pl-4 min-[769px]:grid min-[769px]:grid-cols-[minmax(0,1fr)_minmax(15rem,24rem)_minmax(0,1fr)] min-[769px]:items-center min-[769px]:gap-3">
+                              <div className="hidden min-w-0 sm:block min-[769px]:justify-self-start">
                                 <OperationalStatus
                                   tone={activeShell.systemStatus}
                                   label={activeShell.statusLabel}
@@ -183,29 +192,26 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                                   }
                                 />
                               </div>
-                              <div className="hidden xl:block">
-                                <TopbarBreadcrumbs hideInSettings />
+                              {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
+                              <div className="ml-auto flex items-center min-[769px]:ml-0 min-[769px]:w-full min-[769px]:justify-center">
+                                <SidebarSearch />
                               </div>
-                            </div>
-                            {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
-                            <div className="mx-auto hidden max-w-md flex-1 items-center justify-center px-2 min-[769px]:flex">
-                              <SidebarSearch />
-                            </div>
-                            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
-                              <Suspense fallback={null}>
-                                <AttentionBadge actor={requestContext.actor} />
-                              </Suspense>
-                              <TopbarNotifications />
-                              <QuickActions canCreate={canCreate} />
-                              <TopbarUserMenu
-                                name={userName}
-                                email={userEmail}
-                                role={userRole}
-                                avatarUrl={userAvatar}
-                                gender={userGender}
-                                userId={userId}
-                                legalNotice={<LegalSourceNotice />}
-                              />
+                              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 min-[769px]:gap-2 min-[769px]:justify-self-end">
+                                <Suspense fallback={null}>
+                                  <AttentionBadge actor={requestContext.actor} />
+                                </Suspense>
+                                <TopbarNotifications />
+                                <QuickActions canCreate={canCreate} />
+                                <TopbarUserMenu
+                                  name={userName}
+                                  email={userEmail}
+                                  role={userRole}
+                                  avatarUrl={userAvatar}
+                                  gender={userGender}
+                                  userId={userId}
+                                  legalNotice={<LegalSourceNotice />}
+                                />
+                              </div>
                             </div>
                           </AppHeader>
                           {/* A docked assistant sets --squire-dock-width; the content row makes room for it. */}

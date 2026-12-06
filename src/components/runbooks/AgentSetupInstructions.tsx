@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
+import Select from '@/components/ui/Select';
 import {
   Card,
   CardHeader,
@@ -234,16 +235,21 @@ export default function AgentSetupInstructions({
             >
               Deployment operation
             </label>
-            <select
+            <Select
               id="agent-deployment-op"
               aria-label="Deployment operation"
+              size="sm"
               value={operation}
               onChange={event => setOperation(event.target.value as 'install' | 'upgrade')}
-              className="h-9 w-full sm:w-auto rounded-lg border border-input bg-background px-3 text-xs font-medium shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="install">Install new independent Agent</option>
-              <option value="upgrade">Upgrade this installed Agent, preserving identity</option>
-            </select>
+              className="w-full sm:w-auto min-w-56 text-xs font-medium"
+              options={[
+                { value: 'install', label: 'Install new independent Agent' },
+                {
+                  value: 'upgrade',
+                  label: 'Upgrade this installed Agent, preserving identity',
+                },
+              ]}
+            />
           </div>
 
           {operation === 'upgrade' && (
@@ -410,7 +416,7 @@ export default function AgentSetupInstructions({
         <CardContent className="p-5 sm:p-6 space-y-4">
           <DetailTabs
             label="Deployment method"
-            layout="auto"
+            layout="grid"
             syncWithUrl={false}
             className="space-y-4"
             tabs={[

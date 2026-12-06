@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import OperationalStatus from '@/components/OperationalStatus';
 
 const mockRealtimeMetrics = vi.hoisted(() => ({
@@ -154,5 +154,41 @@ describe('OperationalStatus', () => {
 
     expect(screen.getByText('Your scope is clear')).toBeInTheDocument();
     expect(screen.queryByText('Green Corridor')).toBeNull();
+  });
+
+  it('opens an interactive status popover on click with filtered urgency links', () => {
+    render(
+      <OperationalStatus
+        tone="danger"
+        label="Critical Alert"
+        detail="2 critical incidents active"
+        criticalCount={2}
+        mediumCount={1}
+        lowCount={3}
+      />
+    );
+
+    const trigger = screen.getByRole('button', { name: /Critical Alert/i });
+    fireEvent.click(trigger);
+
+    expect(screen.getByRole('link', { name: /High/i })).toHaveAttribute(
+      'href',
+      '/incidents?filter=all_open&urgency=HIGH'
+    );
+    expect(screen.getByRole('link', { name: /Medium/i })).toHaveAttribute(
+      'href',
+      '/incidents?filter=all_open&urgency=MEDIUM'
+    );
+    expect(screen.getByRole('link', { name: /Low/i })).toHaveAttribute(
+      'href',
+      '/incidents?filter=all_open&urgency=LOW'
+    );
+    expect(screen.getByRole('link', { name: /2 critical incidents active/i })).toHaveAttribute(
+      'href',
+      '/incidents?filter=all_open'
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: /High/i }));
+    expect(screen.queryByText(/Active counts exclude/i)).toBeNull();
   });
 });

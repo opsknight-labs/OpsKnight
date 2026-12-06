@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Timer,
   Pause,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/toast';
@@ -157,7 +158,7 @@ export default function IncidentHeader({
   // Embedded (title card band): one line of content-sized cells; only assignee and policy may shrink.
   // Panel: a two-column row; anything after the value (escalation health, duration) sits under the value.
   const cellClass = panel
-    ? 'grid min-h-10 min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 px-3 py-1.5 [&>*:nth-child(n+3)]:col-start-2'
+    ? 'grid min-h-10 min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 [&>*:nth-child(n+3)]:col-start-2'
     : embedded
       ? 'flex min-w-0 shrink-0 flex-col items-start justify-start px-3 py-2'
       : 'flex min-h-[52px] min-w-0 flex-col items-start justify-start px-3 py-2.5';
@@ -185,18 +186,21 @@ export default function IncidentHeader({
       )}
     >
       {panel && (
-        <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-2">
-          <h2 className="text-xs font-semibold text-foreground">Details</h2>
+        <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3.5 py-2">
+          <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            Details
+          </h2>
           {headerAction}
         </div>
       )}
-      {/* Embedded: one row on desktop (wraps on phones). Standalone: 7 equal cells + footer. */}
+      {/* Embedded: 8 equal cells (4x2 phone, 2x4 tablet, 1 row desktop). Standalone: 7 cells. */}
       <div
         className={cn(
           panel
             ? 'flex flex-col divide-y divide-border/50'
             : embedded
-              ? 'flex flex-wrap divide-x divide-border/60 lg:flex-nowrap'
+              ? 'grid grid-cols-2 divide-x divide-y divide-border/60 sm:grid-cols-4 lg:flex lg:flex-nowrap lg:divide-y-0'
               : 'grid grid-cols-2 divide-x divide-y divide-border/60 sm:grid-cols-3 xl:grid-cols-7 xl:divide-y-0'
         )}
       >
@@ -381,8 +385,8 @@ export default function IncidentHeader({
           </div>
         )}
 
-        {/* Escalation */}
-        <div className={cellClass}>
+        {/* Escalation (7th standalone cell spans full mobile 2-col row to avoid an empty hole) */}
+        <div className={cn(cellClass, !embedded && !panel && 'col-span-2 sm:col-span-1')}>
           <div className={labelClass}>
             <Clock className="h-3 w-3 text-muted-foreground shrink-0" />
             <span className={labelText}>Escalation</span>

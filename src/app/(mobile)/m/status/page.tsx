@@ -125,7 +125,7 @@ export default async function MobileStatusPage() {
                 : `${snapshot.counts.activeIncidents} active incident${snapshot.counts.activeIncidents === 1 ? '' : 's'}`}
             </p>
           </div>
-          <span className="shrink-0 text-right text-[10px] opacity-70">
+          <span className="shrink-0 text-right text-2xs opacity-70">
             <MobileTime value={snapshot.generatedAt} format="time" />
             {snapshot.freshness === 'stale' ? <span className="block">refreshing</span> : null}
           </span>
@@ -141,19 +141,19 @@ export default async function MobileStatusPage() {
             <strong className="block text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-300">
               {snapshot.counts.operational}
             </strong>
-            <span className="text-[10px] text-muted-foreground">Operational</span>
+            <span className="text-2xs text-muted-foreground">Operational</span>
           </div>
           <div className="px-2 py-3 text-center">
             <strong className="block text-base font-bold tabular-nums text-amber-600 dark:text-amber-300">
               {snapshot.counts.degraded}
             </strong>
-            <span className="text-[10px] text-muted-foreground">Degraded</span>
+            <span className="text-2xs text-muted-foreground">Degraded</span>
           </div>
           <div className="px-2 py-3 text-center">
             <strong className="block text-base font-bold tabular-nums text-rose-600 dark:text-rose-300">
               {snapshot.counts.major}
             </strong>
-            <span className="text-[10px] text-muted-foreground">Major</span>
+            <span className="text-2xs text-muted-foreground">Major</span>
           </div>
         </div>
       </section>
@@ -184,7 +184,7 @@ export default async function MobileStatusPage() {
                     <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-muted-foreground">
                       {announcement.message}
                     </p>
-                    <p className="mt-1.5 text-[10px] text-muted-foreground">
+                    <p className="mt-1.5 text-2xs text-muted-foreground">
                       <MobileTime value={announcement.startDate} format="date" />
                       {announcement.endDate ? (
                         <>
@@ -275,11 +275,11 @@ export default async function MobileStatusPage() {
                     <span className="block truncate text-[12px] font-semibold text-foreground">
                       {service.name}
                     </span>
-                    <span className="mt-0.5 block text-[10px] text-muted-foreground">
+                    <span className="mt-0.5 block text-2xs text-muted-foreground">
                       {meta.label}
                     </span>
                   </span>
-                  <span className="text-[10px] font-semibold text-muted-foreground">
+                  <span className="text-2xs font-semibold text-muted-foreground">
                     {service.incidentCount} active
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
@@ -295,7 +295,7 @@ export default async function MobileStatusPage() {
           <h2 id="health-incidents-heading" className="text-sm font-bold text-foreground">
             Active incidents
           </h2>
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             {snapshot.counts.criticalIncidents} high urgency
           </span>
         </div>
@@ -317,14 +317,14 @@ export default async function MobileStatusPage() {
                 <div className="flex min-w-0 items-center gap-1.5">
                   <IncidentStatusBadge status={incident.status} />
                   <IncidentUrgencyBadge urgency={incident.urgency} />
-                  <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                  <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
                     <MobileTime value={incident.createdAt} format="relative-short" />
                   </span>
                 </div>
                 <h3 className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-snug text-foreground">
                   {incident.title}
                 </h3>
-                <p className="mt-1 truncate text-[10px] text-muted-foreground">
+                <p className="mt-1 truncate text-2xs text-muted-foreground">
                   {incident.serviceName}
                 </p>
               </Link>
@@ -347,14 +347,14 @@ export default async function MobileStatusPage() {
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[11px] font-semibold text-foreground">
+                  <span className="block truncate text-2xs font-semibold text-foreground">
                     {incident.title}
                   </span>
-                  <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+                  <span className="mt-0.5 block truncate text-2xs text-muted-foreground">
                     {incident.serviceName}
                   </span>
                 </span>
-                <span className="shrink-0 text-[10px] text-muted-foreground">
+                <span className="shrink-0 text-2xs text-muted-foreground">
                   <MobileTime value={incident.resolvedAt} format="relative-short" />
                 </span>
               </Link>

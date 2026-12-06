@@ -27,6 +27,7 @@ import {
   SectionPane,
 } from '@/components/settings/layout/SectionTabWorkspace';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { Button } from '@/components/ui/shadcn/button';
 import { EmptyState } from '@/components/patterns';
 import { RelativeTime, StatusPill } from '@/components/settings/mcp/McpListKit';
 import { YourRequestsTable } from '@/components/access/AccessDirectoryTables';
@@ -274,12 +275,9 @@ export default async function MyAccessPage() {
                 description="You only see incidents assigned to you or that you watch."
                 action={
                   access.settings.requestsEnabled && otherTeams.length > 0 ? (
-                    <a
-                      href="#request-access"
-                      className="text-sm font-medium text-primary hover:underline"
-                    >
-                      Ask to join a team
-                    </a>
+                    <Button asChild variant="outline" size="sm">
+                      <a href="#request-access">Ask to join a team</a>
+                    </Button>
                   ) : undefined
                 }
               />

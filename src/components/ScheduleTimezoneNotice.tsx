@@ -88,8 +88,8 @@ export default function ScheduleTimezoneNotice({
       className={cn(
         'relative overflow-hidden rounded-xl border p-3 sm:p-3.5 shadow-xs transition-all',
         hasProfileMismatch
-          ? 'border-amber-500/30 bg-linear-to-r from-amber-500/12 via-amber-500/4 to-card'
-          : 'border-sky-500/30 bg-linear-to-r from-sky-500/10 via-indigo-500/4 to-card',
+          ? 'border-amber-500/30 bg-amber-500/[0.06] dark:bg-amber-500/[0.08]'
+          : 'border-sky-500/30 bg-sky-500/[0.05] dark:bg-sky-500/[0.08]',
         className
       )}
     >

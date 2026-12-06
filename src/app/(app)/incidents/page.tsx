@@ -320,7 +320,7 @@ export default async function IncidentsPage({
   ].filter((value): value is string => Boolean(value));
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-4">
       {/* Centralized Hero Header with 5-Stat Drilldown Pills */}
       <DetailHeroBanner
         tag="Real-Time Response Center"
@@ -398,35 +398,46 @@ export default async function IncidentsPage({
         ]}
       />
 
-      {/* Always rendered, so picking a stat pill does not push the list down. */}
-      <div
-        className={
-          drilldownScope.length > 0
-            ? 'flex min-h-9 flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs'
-            : 'flex min-h-9 flex-wrap items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-xs'
-        }
-      >
-        {drilldownScope.length > 0 ? (
-          <>
-            <span className="font-semibold text-foreground">Metric drill-down:</span>
-            <span className="text-muted-foreground">
-              {[...drilldownScope, ...filterScope].join(' · ')}
-            </span>
-            <Link href="/incidents" className="ml-auto font-semibold text-primary hover:underline">
-              Clear scope
-            </Link>
-          </>
-        ) : (
-          <span className="text-muted-foreground">
-            {filterScope.length > 0
-              ? `Showing incidents that match: ${filterScope.join(' · ')}`
-              : 'Showing all incidents in your scope.'}
-          </span>
-        )}
-      </div>
+      {(drilldownScope.length > 0 || filterScope.length > 0) && (
+        <div
+          className={
+            drilldownScope.length > 0
+              ? 'flex min-h-8 flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs'
+              : 'flex min-h-8 flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-1.5 text-xs'
+          }
+        >
+          {drilldownScope.length > 0 ? (
+            <>
+              <span className="font-semibold text-foreground">Metric drill-down:</span>
+              <span className="text-muted-foreground">
+                {[...drilldownScope, ...filterScope].join(' · ')}
+              </span>
+              <Link
+                href="/incidents"
+                className="ml-auto font-semibold text-primary hover:underline"
+              >
+                Clear scope
+              </Link>
+            </>
+          ) : (
+            <>
+              <span className="text-muted-foreground">
+                Matching:{' '}
+                <span className="text-foreground font-medium">{filterScope.join(' · ')}</span>
+              </span>
+              <Link
+                href="/incidents"
+                className="ml-auto font-semibold text-primary hover:underline"
+              >
+                Reset
+              </Link>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Single-column layout with inline filters */}
-      <div className="space-y-4 md:space-y-5">
+      <div className="space-y-3.5 md:space-y-4">
         {/* Filters Panel */}
         <IncidentsFilters
           currentFilter={currentFilter}
@@ -450,6 +461,7 @@ export default async function IncidentsPage({
           <IncidentsListTable
             incidents={incidents}
             users={users}
+            teams={allTeams}
             canManageIncidents={permissions.isResponderOrAbove}
             showExport={permissions.capabilities.includes(CAPABILITIES.INCIDENT_EXPORT)}
             intelligenceBadges={intelligenceBadges}

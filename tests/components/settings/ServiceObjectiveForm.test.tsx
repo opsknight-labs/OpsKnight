@@ -23,12 +23,14 @@ describe('ServiceObjectiveForm', () => {
     expect(comparatorValue(container)).toBe('GREATER_THAN_OR_EQUAL');
     expect(target().value).toBe('99.9');
 
-    fireEvent.change(screen.getByLabelText('Measurement'), { target: { value: 'MTTA' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Measurement' }));
+    fireEvent.click(screen.getByRole('option', { name: 'MTTA (minutes)' }));
 
     expect(comparatorValue(container)).toBe('LESS_THAN_OR_EQUAL');
     expect(target().value).toBe('');
 
-    fireEvent.change(screen.getByLabelText('Measurement'), { target: { value: 'AVAILABILITY' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Measurement' }));
+    fireEvent.click(screen.getByRole('option', { name: 'AVAILABILITY (percent)' }));
 
     expect(comparatorValue(container)).toBe('GREATER_THAN_OR_EQUAL');
     expect(target().value).toBe('99.9');

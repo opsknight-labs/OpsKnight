@@ -21,17 +21,7 @@ import {
 } from '@/components/ui/shadcn/command';
 import { Button } from '@/components/ui/shadcn/button';
 import { FilterBar, FilterChip, FilterField } from '@/components/patterns';
-import {
-  Flame,
-  AlertCircle,
-  MinusCircle,
-  Server,
-  Check,
-  ChevronDown,
-  Clock,
-  Layers,
-  Siren,
-} from 'lucide-react';
+import { Server, Check, ChevronDown, Clock, Eye, Layers, Siren } from 'lucide-react';
 
 type IncidentsFiltersProps = {
   currentFilter: string;
@@ -53,7 +43,7 @@ type IncidentsFiltersProps = {
   resolvedWindow?: string;
 };
 
-const TRIGGER = 'h-9 text-sm';
+const TRIGGER = 'h-8 text-xs';
 
 function Dot({ className }: { className: string }) {
   return <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${className}`} />;
@@ -154,8 +144,6 @@ export default function IncidentsFilters({
 
   const toggleFilter = (value: string) =>
     updateParams({ filter: currentFilter === value ? 'all' : value, teamId: 'all' });
-  const toggleUrgency = (value: string) =>
-    updateParams({ urgency: currentUrgency === value ? 'all' : value });
 
   const chips = (
     <>
@@ -172,6 +160,8 @@ export default function IncidentsFilters({
         Mine
       </FilterChip>
       <FilterChip
+        tone="elevated"
+        icon={<Eye />}
         active={currentFilter === 'acknowledged'}
         onClick={() => toggleFilter('acknowledged')}
       >
@@ -198,37 +188,6 @@ export default function IncidentsFilters({
           My teams
         </FilterChip>
       )}
-      <span aria-hidden="true" className="mx-1 hidden h-4 w-px bg-border sm:block" />
-      <FilterChip
-        active={currentUrgency === 'all'}
-        onClick={() => updateParams({ urgency: 'all' })}
-      >
-        All urgency
-      </FilterChip>
-      <FilterChip
-        tone="critical"
-        icon={<Flame />}
-        active={currentUrgency === 'HIGH'}
-        onClick={() => toggleUrgency('HIGH')}
-      >
-        High urgency
-      </FilterChip>
-      <FilterChip
-        tone="elevated"
-        icon={<AlertCircle />}
-        active={currentUrgency === 'MEDIUM'}
-        onClick={() => toggleUrgency('MEDIUM')}
-      >
-        Medium urgency
-      </FilterChip>
-      <FilterChip
-        tone="info"
-        icon={<MinusCircle />}
-        active={currentUrgency === 'LOW'}
-        onClick={() => toggleUrgency('LOW')}
-      >
-        Low urgency
-      </FilterChip>
     </>
   );
 

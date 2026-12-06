@@ -9,12 +9,41 @@ vi.mock('@/app/(app)/settings/intelligence/actions', () => ({
 import CorrelationRulesEditor from '@/components/settings/CorrelationRulesEditor';
 import type { CorrelationRule } from '@/lib/intelligence/contract';
 
-const existing: CorrelationRule = { id: 'db-errors', kind: 'CONTENT_TEMPLATE', enabled: true, keys: [], windowSeconds: 300, maxWindowSeconds: 900, minScore: 0.8 };
+const existing: CorrelationRule = {
+  id: 'db-errors',
+  kind: 'CONTENT_TEMPLATE',
+  enabled: true,
+  keys: [],
+  windowSeconds: 300,
+  maxWindowSeconds: 900,
+  minScore: 0.8,
+};
 
 function setup(props: Partial<React.ComponentProps<typeof CorrelationRulesEditor>> = {}) {
-  return render(<CorrelationRulesEditor initialRules={[existing]} headVersion={3} canManage maxLookbackDays={30} {...props} />);
+  return render(
+    <CorrelationRulesEditor
+      initialRules={[existing]}
+      headVersion={3}
+      canManage
+      maxLookbackDays={30}
+      {...props}
+    />
+  );
 }
-const rulesJson = (container: HTMLElement) => JSON.parse((container.querySelector('input[name="rulesJson"]') as HTMLInputElement).value);
+const rulesJson = (container: HTMLElement) =>
+  JSON.parse((container.querySelector('input[name="rulesJson"]') as HTMLInputElement).value);
+
+const KIND_LABELS = new Map<string, string>([
+  ['CONTENT_TEMPLATE', 'Same wording (masked title)'],
+  ['EXACT_FIELD', 'Same field values (service, template, labels)'],
+  ['LABEL_SET', 'Same label values'],
+  ['TOPOLOGY', 'Related services along active dependencies'],
+]);
+
+function pickKind(kind: string) {
+  fireEvent.click(screen.getByRole('combobox', { name: 'Group incidents with' }));
+  fireEvent.click(screen.getByRole('option', { name: KIND_LABELS.get(kind) ?? kind }));
+}
 
 describe('CorrelationRulesEditor', () => {
   it('lists existing rules and carries them, and the head version, into both forms', () => {
@@ -32,11 +61,17 @@ describe('CorrelationRulesEditor', () => {
   it('adds a valid rule and resets the draft', () => {
     const { container } = setup({ initialRules: [] });
     fireEvent.change(screen.getByLabelText('Rule id'), { target: { value: 'by-service' } });
-    fireEvent.change(screen.getByLabelText('Group incidents with'), { target: { value: 'EXACT_FIELD' } });
+    pickKind('EXACT_FIELD');
     fireEvent.change(screen.getByLabelText('Keys'), { target: { value: 'Service, env' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     const [added] = rulesJson(container);
-    expect(added).toMatchObject({ id: 'by-service', kind: 'EXACT_FIELD', keys: ['service', 'env'], enabled: true, windowSeconds: 300 });
+    expect(added).toMatchObject({
+      id: 'by-service',
+      kind: 'EXACT_FIELD',
+      keys: ['service', 'env'],
+      enabled: true,
+      windowSeconds: 300,
+    });
     expect(screen.getByLabelText('Rule id')).toHaveValue('');
   });
 
@@ -47,8 +82,9 @@ describe('CorrelationRulesEditor', () => {
   ])('rejects %s (%s) with a clear message', (id, kind, keys, message) => {
     const { container } = setup();
     fireEvent.change(screen.getByLabelText('Rule id'), { target: { value: id } });
-    fireEvent.change(screen.getByLabelText('Group incidents with'), { target: { value: kind } });
-    if (kind !== 'CONTENT_TEMPLATE') fireEvent.change(screen.getByLabelText('Keys'), { target: { value: keys } });
+    pickKind(kind);
+    if (kind !== 'CONTENT_TEMPLATE')
+      fireEvent.change(screen.getByLabelText('Keys'), { target: { value: keys } });
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     expect(screen.getByRole('alert')).toHaveTextContent(message);
     expect(rulesJson(container)).toHaveLength(1);
@@ -58,7 +94,9 @@ describe('CorrelationRulesEditor', () => {
     setup({ initialRules: [] });
     fireEvent.change(screen.getByLabelText('Rule id'), { target: { value: 'x' } });
     fireEvent.change(screen.getByLabelText('Window (seconds)'), { target: { value: '600' } });
-    fireEvent.change(screen.getByLabelText('Maximum window (seconds)'), { target: { value: '300' } });
+    fireEvent.change(screen.getByLabelText('Maximum window (seconds)'), {
+      target: { value: '300' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Add rule' }));
     expect(screen.getByRole('alert')).toHaveTextContent(/time window/);
   });

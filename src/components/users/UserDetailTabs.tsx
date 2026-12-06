@@ -193,7 +193,7 @@ export default function UserDetailTabs({
                   <User className="h-4 w-4 text-primary" />
                   <span>Contact & Work Information</span>
                 </CardTitle>
-                <Badge variant="outline" className="text-[10px] font-mono">
+                <Badge variant="outline" className="text-2xs font-mono">
                   ID: {user.id.slice(0, 10)}...
                 </Badge>
               </div>
@@ -324,12 +324,12 @@ export default function UserDetailTabs({
                 {user.emailNotificationsEnabled ? (
                   <Badge
                     variant="outline"
-                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold gap-1 dark:text-emerald-400"
+                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-2xs font-bold gap-1 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="h-3 w-3" /> Active
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                  <Badge variant="outline" className="text-muted-foreground text-2xs">
                     Disabled
                   </Badge>
                 )}
@@ -351,12 +351,12 @@ export default function UserDetailTabs({
                 {user.smsNotificationsEnabled && user.phoneNumber ? (
                   <Badge
                     variant="outline"
-                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold gap-1 dark:text-emerald-400"
+                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-2xs font-bold gap-1 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="h-3 w-3" /> Active
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                  <Badge variant="outline" className="text-muted-foreground text-2xs">
                     {user.phoneNumber ? 'Disabled' : 'Unconfigured'}
                   </Badge>
                 )}
@@ -378,12 +378,12 @@ export default function UserDetailTabs({
                 {user.voiceNotificationsEnabled && user.phoneNumber ? (
                   <Badge
                     variant="outline"
-                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold gap-1 dark:text-emerald-400"
+                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-2xs font-bold gap-1 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="h-3 w-3" /> Active
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                  <Badge variant="outline" className="text-muted-foreground text-2xs">
                     {user.phoneNumber ? 'Disabled' : 'Unconfigured'}
                   </Badge>
                 )}
@@ -405,12 +405,12 @@ export default function UserDetailTabs({
                 {user.pushNotificationsEnabled ? (
                   <Badge
                     variant="outline"
-                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold gap-1 dark:text-emerald-400"
+                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-2xs font-bold gap-1 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="h-3 w-3" /> Active
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                  <Badge variant="outline" className="text-muted-foreground text-2xs">
                     Disabled
                   </Badge>
                 )}
@@ -432,12 +432,12 @@ export default function UserDetailTabs({
                 {user.whatsappNotificationsEnabled && user.phoneNumber ? (
                   <Badge
                     variant="outline"
-                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold gap-1 dark:text-emerald-400"
+                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-2xs font-bold gap-1 dark:text-emerald-400"
                   >
                     <CheckCircle2 className="h-3 w-3" /> Active
                   </Badge>
                 ) : (
-                  <Badge variant="outline" className="text-muted-foreground text-[10px]">
+                  <Badge variant="outline" className="text-muted-foreground text-2xs">
                     {user.phoneNumber ? 'Disabled' : 'Unconfigured'}
                   </Badge>
                 )}
@@ -467,7 +467,7 @@ export default function UserDetailTabs({
                             {membership.team.name}
                           </CardTitle>
                           {isLead && (
-                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[10px] font-bold gap-1">
+                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-2xs font-bold gap-1">
                               <Crown className="h-3 w-3 text-amber-500" /> Team Lead
                             </Badge>
                           )}
@@ -479,7 +479,7 @@ export default function UserDetailTabs({
                     </div>
                   </CardHeader>
                   <CardContent className="pt-0 flex items-center justify-between border-t border-border/40 py-3 mt-auto bg-muted/10">
-                    <Badge variant="neutral" className="text-[10px] font-semibold uppercase">
+                    <Badge variant="neutral" className="text-2xs font-semibold uppercase">
                       Role: {membership.role}
                     </Badge>
                     <Button
@@ -537,7 +537,7 @@ export default function UserDetailTabs({
                 <CardContent className="pt-0 flex items-center justify-between border-t border-border/40 py-3 mt-auto bg-muted/10">
                   <Badge
                     variant="outline"
-                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] font-bold dark:text-emerald-400"
+                    className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-2xs font-bold dark:text-emerald-400"
                   >
                     Active Rotation
                   </Badge>
@@ -588,11 +588,11 @@ export default function UserDetailTabs({
                     <div className="flex items-center justify-between">
                       <Badge
                         variant="outline"
-                        className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold"
+                        className="bg-primary/10 text-primary border-primary/20 text-2xs font-bold"
                       >
                         Step {rule.stepOrder + 1}
                       </Badge>
-                      <Badge variant="neutral" className="text-[10px]">
+                      <Badge variant="neutral" className="text-2xs">
                         {rule.delayMinutes === 0 ? 'Immediately' : `+${rule.delayMinutes}m delay`}
                       </Badge>
                     </div>
@@ -662,7 +662,7 @@ export default function UserDetailTabs({
                           {inc.title}
                         </Link>
                         {inc.service && (
-                          <Badge variant="outline" className="text-[10px] shrink-0 font-medium">
+                          <Badge variant="outline" className="text-2xs shrink-0 font-medium">
                             {inc.service.name}
                           </Badge>
                         )}
@@ -679,7 +679,7 @@ export default function UserDetailTabs({
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge
                         variant={statusVariantMap[inc.status] || 'neutral'}
-                        className="text-[10px] font-bold uppercase"
+                        className="text-2xs font-bold uppercase"
                       >
                         {inc.status}
                       </Badge>

@@ -22,7 +22,7 @@ export type GraphMarker = { id: string; at: Date; kind: GraphMarkerKind; label: 
 const MARKER_STYLE: Record<GraphMarkerKind, { dot: string; name: string }> = {
   change: { dot: 'bg-violet-500', name: 'Change' },
   trigger: { dot: 'bg-status-critical', name: 'Triggered' },
-  ack: { dot: 'bg-status-ok', name: 'Acknowledged' },
+  ack: { dot: 'bg-status-elevated', name: 'Acknowledged' },
   resolved: { dot: 'bg-status-ok', name: 'Resolved' },
   escalation: { dot: 'bg-status-elevated', name: 'Escalation' },
   note: { dot: 'bg-sky-500', name: 'Note' },
@@ -159,34 +159,47 @@ export default function TimelineGraph({
   const bucketMs = view.bucketMinutes * 60_000;
   const tickFormat = view.span > 36 * 3600_000 ? 'short' : 'time';
   const total = alerts?.total ?? alertTotal;
+  const showTrack = loading || total > 0 || markers.length > 1;
 
   return (
     <figure
       id="incident-activity"
-      className="mb-3 scroll-mt-24 rounded-lg border border-border/70 bg-background px-3 pt-2 pb-1.5"
+      className={cn(
+        'mb-3 scroll-mt-24 rounded-lg border border-border/70 bg-background px-3',
+        showTrack ? 'pt-2 pb-1.5' : 'py-2'
+      )}
       aria-label={`Incident activity: ${total} alert${total === 1 ? '' : 's'} and ${markers.length} key events`}
     >
-      <figcaption className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      <figcaption
+        className={cn(
+          'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs',
+          showTrack ? 'mb-1.5' : 'mb-0'
+        )}
+      >
         <span className="font-semibold text-foreground">Activity</span>
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <span className="h-2 w-2 rounded-xs bg-status-critical/60" aria-hidden />
-          alerts per {bucketLabel(view.bucketMinutes)}
-        </span>
-        <span className="hidden items-center gap-2.5 text-muted-foreground 2xl:inline-flex">
-          {LEGEND.map(kind => (
-            <span key={kind} className="inline-flex items-center gap-1">
-              <span
-                // eslint-disable-next-line security/detect-object-injection -- kind is one of the fixed marker kinds
-                className={cn('h-1.5 w-1.5 rounded-full', MARKER_STYLE[kind].dot)}
-                aria-hidden
-              />
-              {/* eslint-disable-next-line security/detect-object-injection -- kind is one of the fixed marker kinds */}
-              {MARKER_STYLE[kind].name}
+        {showTrack && (
+          <>
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <span className="h-2 w-2 rounded-xs bg-status-critical/60" aria-hidden />
+              alerts per {bucketLabel(view.bucketMinutes)}
             </span>
-          ))}
-        </span>
+            <span className="hidden items-center gap-2.5 text-muted-foreground 2xl:inline-flex">
+              {LEGEND.map(kind => (
+                <span key={kind} className="inline-flex items-center gap-1">
+                  <span
+                    // eslint-disable-next-line security/detect-object-injection -- kind is one of the fixed marker kinds
+                    className={cn('h-1.5 w-1.5 rounded-full', MARKER_STYLE[kind].dot)}
+                    aria-hidden
+                  />
+                  {/* eslint-disable-next-line security/detect-object-injection -- kind is one of the fixed marker kinds */}
+                  {MARKER_STYLE[kind].name}
+                </span>
+              ))}
+            </span>
+          </>
+        )}
         <span className="ml-auto flex items-center gap-2">
-          {view.zoomable && (
+          {showTrack && view.zoomable && (
             <span
               role="group"
               aria-label="Graph range"
@@ -224,106 +237,110 @@ export default function TimelineGraph({
         </span>
       </figcaption>
 
-      {/* Bars: alert arrivals. The dashed line is the moment the incident was triggered. */}
-      <div className="relative h-10" aria-hidden>
-        <div className="absolute inset-x-0 bottom-0 h-px bg-border" />
-        {view.counts.map((count, i) =>
-          count ? (
-            <div
-              key={i}
-              title={`${count} alert${count === 1 ? '' : 's'} from ${formatDateTime(new Date(view.ticks[0] + i * bucketMs), timeZone, { format: 'time' })}`}
-              className="absolute bottom-0 px-px"
-              style={{
-                left: `${view.pctOf(view.ticks[0] + i * bucketMs)}%`,
-                width: `${(bucketMs / view.span) * 100}%`,
-                height: `${Math.max(12, (count / view.peak) * 100)}%`,
-              }}
-            >
-              <div className="h-full w-full rounded-t-[2px] bg-status-critical/55" />
-            </div>
-          ) : null
-        )}
-        <div
-          className="absolute -top-0.5 bottom-0 border-l border-dashed border-foreground/35"
-          style={{ left: `${view.onsetPct}%` }}
-        />
-      </div>
-
-      {/* Key events on the same axis; each jumps to its row in the list below. */}
-      <div className="relative mt-0.5 h-6">
-        {view.clusters.map(cluster => {
-          const first = cluster.markers[0];
-          const style = MARKER_STYLE[first.kind];
-          const many = cluster.markers.length > 1;
-          const label = cluster.edge
-            ? `${cluster.markers.length} ${cluster.edge} event${many ? 's' : ''}${cluster.edge === 'later' ? ', show the whole incident' : `, first: ${first.label}`}`
-            : cluster.markers
-                .slice(0, 4)
-                .map(
-                  m =>
-                    `${formatDateTime(new Date(m.at), timeZone, { format: 'time' })} · ${markerTooltipText(m)}`
-                )
-                .join('\n') +
-              (cluster.markers.length > 4 ? `\n+${cluster.markers.length - 4} more` : '');
-          return (
-            <button
-              key={`${first.id}-${cluster.pct}`}
-              type="button"
-              // "Later" widens the graph to the whole incident; everything else jumps to its row.
-              onClick={() => (cluster.edge === 'later' ? setRange('all') : onJump(first.id))}
-              title={label}
-              aria-label={label.replace(/\n/g, '; ')}
-              className={cn(
-                'absolute top-0 flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-full px-1 whitespace-nowrap transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring',
-                cluster.edge === 'earlier'
-                  ? 'translate-x-0 text-2xs text-muted-foreground'
-                  : cluster.edge === 'later'
-                    ? '-translate-x-full text-2xs text-muted-foreground'
-                    : '-translate-x-1/2'
-              )}
-              style={{ left: `${cluster.pct}%`, ...tight('0 0.25rem') }}
-            >
-              {cluster.edge === 'earlier' ? (
-                <>‹ {cluster.markers.length} earlier</>
-              ) : cluster.edge === 'later' ? (
-                <>{cluster.markers.length} later ›</>
-              ) : (
-                <>
-                  <span className={cn('h-2 w-2 rounded-full', style.dot)} aria-hidden />
-                  {many && (
-                    <span className="text-2xs font-semibold tabular-nums text-muted-foreground">
-                      {cluster.markers.length}
-                    </span>
-                  )}
-                </>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="relative h-4 text-2xs tabular-nums text-muted-foreground" aria-hidden>
-        {view.ticks.map((t, i) => (
-          <span
-            key={t}
-            className={cn(
-              'absolute top-0 whitespace-nowrap',
-              i % 2 === 1 && 'max-sm:hidden',
-              i === 0
-                ? 'translate-x-0'
-                : i === view.ticks.length - 1
-                  ? '-translate-x-full'
-                  : '-translate-x-1/2'
+      {showTrack && (
+        <>
+          {/* Bars: alert arrivals. The dashed line is the moment the incident was triggered. */}
+          <div className="relative h-10" aria-hidden>
+            <div className="absolute inset-x-0 bottom-0 h-px bg-border" />
+            {view.counts.map((count, i) =>
+              count ? (
+                <div
+                  key={i}
+                  title={`${count} alert${count === 1 ? '' : 's'} from ${formatDateTime(new Date(view.ticks[0] + i * bucketMs), timeZone, { format: 'time' })}`}
+                  className="absolute bottom-0 px-px"
+                  style={{
+                    left: `${view.pctOf(view.ticks[0] + i * bucketMs)}%`,
+                    width: `${(bucketMs / view.span) * 100}%`,
+                    height: `${Math.max(12, (count / view.peak) * 100)}%`,
+                  }}
+                >
+                  <div className="h-full w-full rounded-t-[2px] bg-status-critical/55" />
+                </div>
+              ) : null
             )}
-            style={{ left: `${view.pctOf(t)}%` }}
-            suppressHydrationWarning
-          >
-            {i === view.ticks.length - 1 && open && view.atEnd
-              ? 'now'
-              : formatDateTime(new Date(t), timeZone, { format: tickFormat })}
-          </span>
-        ))}
-      </div>
+            <div
+              className="absolute -top-0.5 bottom-0 border-l border-dashed border-foreground/35"
+              style={{ left: `${view.onsetPct}%` }}
+            />
+          </div>
+
+          {/* Key events on the same axis; each jumps to its row in the list below. */}
+          <div className="relative mt-0.5 h-6">
+            {view.clusters.map(cluster => {
+              const first = cluster.markers[0];
+              const style = MARKER_STYLE[first.kind];
+              const many = cluster.markers.length > 1;
+              const label = cluster.edge
+                ? `${cluster.markers.length} ${cluster.edge} event${many ? 's' : ''}${cluster.edge === 'later' ? ', show the whole incident' : `, first: ${first.label}`}`
+                : cluster.markers
+                    .slice(0, 4)
+                    .map(
+                      m =>
+                        `${formatDateTime(new Date(m.at), timeZone, { format: 'time' })} · ${markerTooltipText(m)}`
+                    )
+                    .join('\n') +
+                  (cluster.markers.length > 4 ? `\n+${cluster.markers.length - 4} more` : '');
+              return (
+                <button
+                  key={`${first.id}-${cluster.pct}`}
+                  type="button"
+                  // "Later" widens the graph to the whole incident; everything else jumps to its row.
+                  onClick={() => (cluster.edge === 'later' ? setRange('all') : onJump(first.id))}
+                  title={label}
+                  aria-label={label.replace(/\n/g, '; ')}
+                  className={cn(
+                    'absolute top-0 flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-full px-1 whitespace-nowrap transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring',
+                    cluster.edge === 'earlier'
+                      ? 'translate-x-0 text-2xs text-muted-foreground'
+                      : cluster.edge === 'later'
+                        ? '-translate-x-full text-2xs text-muted-foreground'
+                        : '-translate-x-1/2'
+                  )}
+                  style={{ left: `${cluster.pct}%`, ...tight('0 0.25rem') }}
+                >
+                  {cluster.edge === 'earlier' ? (
+                    <>‹ {cluster.markers.length} earlier</>
+                  ) : cluster.edge === 'later' ? (
+                    <>{cluster.markers.length} later ›</>
+                  ) : (
+                    <>
+                      <span className={cn('h-2 w-2 rounded-full', style.dot)} aria-hidden />
+                      {many && (
+                        <span className="text-2xs font-semibold tabular-nums text-muted-foreground">
+                          {cluster.markers.length}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative h-4 text-2xs tabular-nums text-muted-foreground" aria-hidden>
+            {view.ticks.map((t, i) => (
+              <span
+                key={t}
+                className={cn(
+                  'absolute top-0 whitespace-nowrap',
+                  i % 2 === 1 && 'max-sm:hidden',
+                  i === 0
+                    ? 'translate-x-0'
+                    : i === view.ticks.length - 1
+                      ? '-translate-x-full'
+                      : '-translate-x-1/2'
+                )}
+                style={{ left: `${view.pctOf(t)}%` }}
+                suppressHydrationWarning
+              >
+                {i === view.ticks.length - 1 && open && view.atEnd
+                  ? 'now'
+                  : formatDateTime(new Date(t), timeZone, { format: tickFormat })}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
     </figure>
   );
 }

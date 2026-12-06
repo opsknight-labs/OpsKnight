@@ -163,7 +163,7 @@ export function AgentDetailDrawer({
               <span className="font-medium text-foreground">
                 {agent.poolMemberships.map(p => p.pool.name).join(', ') || 'No pools'}
                 {agent.totalPoolCount && agent.totalPoolCount > agent.poolMemberships.length ? (
-                  <span className="text-muted-foreground text-[10px] ml-1">
+                  <span className="text-muted-foreground text-2xs ml-1">
                     (+{agent.totalPoolCount - agent.poolMemberships.length} more)
                   </span>
                 ) : null}
@@ -362,7 +362,7 @@ export function AgentDetailDrawer({
                     <Badge
                       variant="outline"
                       className={cn(
-                        'font-mono text-[10px] font-semibold gap-1.5',
+                        'font-mono text-2xs font-semibold gap-1.5',
                         runtimeEnv.badgeClassName
                       )}
                     >
@@ -387,7 +387,7 @@ export function AgentDetailDrawer({
                           key={idx}
                           className="rounded-lg bg-muted/30 px-2.5 py-1.5 border border-border/40 space-y-0.5"
                         >
-                          <span className="block text-[10px] uppercase font-mono text-muted-foreground font-semibold">
+                          <span className="block text-2xs uppercase font-mono text-muted-foreground font-semibold">
                             {detail.label}
                           </span>
                           <span
@@ -428,7 +428,7 @@ export function AgentDetailDrawer({
                       <Terminal className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                       <span>Active Capabilities ({displayedActiveCapabilities.length})</span>
                     </h4>
-                    <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-medium">
+                    <span className="text-2xs font-mono text-emerald-600 dark:text-emerald-400 font-medium">
                       {displayedActiveCapabilities.length > 0
                         ? activeCapabilities.length > 0
                           ? 'Policy & Runtime Verified'
@@ -454,7 +454,7 @@ export function AgentDetailDrawer({
                               </span>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-2xs font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                 <CheckCircle2 className="h-3 w-3" />
                                 <span>Available</span>
                               </span>
@@ -479,7 +479,7 @@ export function AgentDetailDrawer({
                             <Badge
                               key={cap}
                               variant="outline"
-                              className="font-mono text-[10px] bg-muted/40 text-muted-foreground border-border/60"
+                              className="font-mono text-2xs bg-muted/40 text-muted-foreground border-border/60"
                             >
                               {cap.replace(/^RUNBOOK_/, '')}
                             </Badge>
@@ -508,7 +508,7 @@ export function AgentDetailDrawer({
                               {getCapabilityIcon(e.type)}
                               <span>{e.name}</span>
                             </div>
-                            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-700 dark:text-amber-300 font-medium">
+                            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-2xs text-amber-700 dark:text-amber-300 font-medium">
                               Binary Unavailable
                             </span>
                           </div>
@@ -534,15 +534,15 @@ export function AgentDetailDrawer({
                           {outOfScopeCapabilities.map(e => e.name).join(', ')})
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono text-muted-foreground/70 group-open:hidden">
+                      <span className="text-2xs font-mono text-muted-foreground/70 group-open:hidden">
                         Show
                       </span>
-                      <span className="text-[10px] font-mono text-muted-foreground/70 hidden group-open:inline">
+                      <span className="text-2xs font-mono text-muted-foreground/70 hidden group-open:inline">
                         Hide
                       </span>
                     </summary>
                     <div className="mt-2.5 divide-y divide-border/40 border-t border-border/40 pt-2 space-y-1">
-                      <p className="text-[10px] text-muted-foreground mb-1.5">
+                      <p className="text-2xs text-muted-foreground mb-1.5">
                         These capabilities are intentionally disabled in this agent&apos;s local
                         policy configuration:
                       </p>
@@ -555,7 +555,7 @@ export function AgentDetailDrawer({
                             <span className="text-muted-foreground">•</span>
                             <span>{e.name}</span>
                           </div>
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-2xs text-muted-foreground">
                             Disabled by local policy
                           </span>
                         </div>

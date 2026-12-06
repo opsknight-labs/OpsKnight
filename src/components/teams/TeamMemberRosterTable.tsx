@@ -74,19 +74,19 @@ function getRoleBadge(role: string) {
   switch (role) {
     case 'OWNER':
       return (
-        <Badge variant="info" size="xs" className="font-semibold text-[10px] px-1.5">
+        <Badge variant="info" size="xs" className="font-semibold text-2xs px-1.5">
           Owner
         </Badge>
       );
     case 'ADMIN':
       return (
-        <Badge variant="warning" size="xs" className="font-semibold text-[10px] px-1.5">
+        <Badge variant="warning" size="xs" className="font-semibold text-2xs px-1.5">
           Admin
         </Badge>
       );
     default:
       return (
-        <Badge variant="secondary" size="xs" className="text-[10px] px-1.5">
+        <Badge variant="secondary" size="xs" className="text-2xs px-1.5">
           Member
         </Badge>
       );
@@ -274,7 +274,7 @@ export default function TeamMemberRosterTable({
                       {getRoleBadge(member.role)}
                       {(member.scimGrant || member.oidcGrant) && (
                         <span
-                          className="inline-flex items-center rounded px-1 text-[9px] font-semibold uppercase tracking-wider text-sky-700 bg-sky-500/10 ring-1 ring-inset ring-sky-500/20 dark:text-sky-300"
+                          className="inline-flex items-center rounded px-1 text-2xs font-semibold uppercase tracking-wider text-sky-700 bg-sky-500/10 ring-1 ring-inset ring-sky-500/20 dark:text-sky-300"
                           title={
                             member.scimGrant
                               ? 'Added by a directory group. Removed automatically when they leave the group. Changing their team role makes the membership yours to manage.'
@@ -285,7 +285,7 @@ export default function TeamMemberRosterTable({
                         </span>
                       )}
                       {isLead && (
-                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 rounded ring-1 ring-inset ring-primary/20">
+                        <span className="inline-flex items-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 rounded ring-1 ring-inset ring-primary/20">
                           <Crown className="h-2.5 w-2.5" />
                           Lead
                         </span>

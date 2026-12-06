@@ -677,121 +677,127 @@ export function DirectoryTable<T>({
         ))}
       </ul>
 
-      <table aria-label={label} className="hidden w-full caption-bottom text-sm sm:table">
-        <thead className="sticky top-0 z-10 bg-muted/45">
-          {/* The header line is drawn per cell: a collapsed-table row border doesn't stick with the header. */}
-          <tr className="[&>th]:relative [&>th]:after:absolute [&>th]:after:inset-x-0 [&>th]:after:bottom-0 [&>th]:after:h-px [&>th]:after:bg-border">
-            {selection && <th scope="col" className="w-10 px-4 py-2.5" />}
-            {visibleColumns.map(column => {
-              const direction = sort?.key === column.sortKey ? sort?.direction : undefined;
-              const sortable =
-                column.sortKey !== undefined && (onSortChange !== undefined || !!column.sortValue);
-              const Arrow =
-                direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown;
-              return (
-                <th
-                  key={column.id}
-                  scope="col"
-                  aria-sort={
-                    direction === 'asc'
-                      ? 'ascending'
-                      : direction === 'desc'
-                        ? 'descending'
-                        : undefined
-                  }
-                  className={cn(
-                    'px-3 py-2.5 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground',
-                    column.className
-                  )}
-                >
-                  {sortable ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(column.sortKey!)}
-                      className={cn(
-                        '-mx-1 inline-flex items-center gap-1 rounded-sm px-1 uppercase tracking-wider hover:text-foreground',
-                        motion,
-                        direction && 'text-foreground',
-                        focusRing
-                      )}
-                    >
-                      {column.header}
-                      <Arrow
-                        className={cn('h-3 w-3 shrink-0', !direction && 'opacity-50')}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  ) : (
-                    column.header
-                  )}
-                </th>
-              );
-            })}
-            {hasTrailingColumn && (
-              <th scope="col" className={cn('px-3 py-2.5', onInspect ? 'w-20' : 'w-12')}>
-                <span className="sr-only">Actions</span>
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border" onKeyDown={onKeyDown}>
-          {sortedRows.map(row => {
-            const id = getRowId(row);
-            return (
-              <tr
-                key={id}
-                data-row-id={id}
-                data-state={selection?.selected.has(id) ? 'selected' : undefined}
-                // Roving tab stop: one row is tabbable, the rest are reached with j/k.
-                tabIndex={id === focusId ? 0 : -1}
-                onFocus={() => setActiveId(id)}
-                className={cn(
-                  'group/row',
-                  motion,
-                  compact ? 'h-10' : 'h-13',
-                  'hover:bg-muted/50 focus-within:bg-muted/40 data-[state=selected]:bg-primary/5',
-                  'focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-                )}
-              >
-                {selection && (
-                  <td className={cn('w-10 px-4 align-middle', cellY)}>{checkbox(row)}</td>
-                )}
-                {visibleColumns.map(column => (
-                  <td key={column.id} className={cn('px-3 align-middle', cellY, column.className)}>
-                    {column.cell(row)}
-                  </td>
-                ))}
-                {hasTrailingColumn && (
-                  <td
+      <div className="hidden w-full overflow-x-auto sm:block">
+        <table aria-label={label} className="w-full caption-bottom text-sm">
+          <thead className="sticky top-0 z-10 bg-muted/45">
+            {/* The header line is drawn per cell: a collapsed-table row border doesn't stick with the header. */}
+            <tr className="[&>th]:relative [&>th]:after:absolute [&>th]:after:inset-x-0 [&>th]:after:bottom-0 [&>th]:after:h-px [&>th]:after:bg-border">
+              {selection && <th scope="col" className="w-10 px-4 py-2.5" />}
+              {visibleColumns.map(column => {
+                const direction = sort?.key === column.sortKey ? sort?.direction : undefined;
+                const sortable =
+                  column.sortKey !== undefined &&
+                  (onSortChange !== undefined || !!column.sortValue);
+                const Arrow =
+                  direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown;
+                return (
+                  <th
+                    key={column.id}
+                    scope="col"
+                    aria-sort={
+                      direction === 'asc'
+                        ? 'ascending'
+                        : direction === 'desc'
+                          ? 'descending'
+                          : undefined
+                    }
                     className={cn(
-                      'px-3 text-right align-middle',
-                      cellY,
-                      onInspect ? 'w-20' : 'w-12'
+                      'px-3 py-2.5 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground',
+                      column.className
                     )}
                   >
-                    <div className="inline-flex items-center justify-end gap-1">
-                      {onInspect && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onInspect(row)}
-                          aria-label={inspectLabel?.(row) ?? 'Quick inspect'}
-                          title="Quick inspect (o)"
-                          className="h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Button>
+                    {sortable ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(column.sortKey!)}
+                        className={cn(
+                          '-mx-1 inline-flex items-center gap-1 rounded-sm px-1 uppercase tracking-wider hover:text-foreground',
+                          motion,
+                          direction && 'text-foreground',
+                          focusRing
+                        )}
+                      >
+                        {column.header}
+                        <Arrow
+                          className={cn('h-3 w-3 shrink-0', !direction && 'opacity-50')}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    ) : (
+                      column.header
+                    )}
+                  </th>
+                );
+              })}
+              {hasTrailingColumn && (
+                <th scope="col" className={cn('px-3 py-2.5', onInspect ? 'w-20' : 'w-12')}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border" onKeyDown={onKeyDown}>
+            {sortedRows.map(row => {
+              const id = getRowId(row);
+              return (
+                <tr
+                  key={id}
+                  data-row-id={id}
+                  data-state={selection?.selected.has(id) ? 'selected' : undefined}
+                  // Roving tab stop: one row is tabbable, the rest are reached with j/k.
+                  tabIndex={id === focusId ? 0 : -1}
+                  onFocus={() => setActiveId(id)}
+                  className={cn(
+                    'group/row',
+                    motion,
+                    compact ? 'h-10' : 'h-13',
+                    'hover:bg-muted/50 focus-within:bg-muted/40 data-[state=selected]:bg-primary/5',
+                    'focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+                  )}
+                >
+                  {selection && (
+                    <td className={cn('w-10 px-4 align-middle', cellY)}>{checkbox(row)}</td>
+                  )}
+                  {visibleColumns.map(column => (
+                    <td
+                      key={column.id}
+                      className={cn('px-3 align-middle', cellY, column.className)}
+                    >
+                      {column.cell(row)}
+                    </td>
+                  ))}
+                  {hasTrailingColumn && (
+                    <td
+                      className={cn(
+                        'px-3 text-right align-middle',
+                        cellY,
+                        onInspect ? 'w-20' : 'w-12'
                       )}
-                      {rowActions?.(row)}
-                    </div>
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+                    >
+                      <div className="inline-flex items-center justify-end gap-1">
+                        {onInspect && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => onInspect(row)}
+                            aria-label={inspectLabel?.(row) ?? 'Quick inspect'}
+                            title="Quick inspect (o)"
+                            className="h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Button>
+                        )}
+                        {rowActions?.(row)}
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

@@ -13,7 +13,7 @@ import { AlertTriangle, FileWarning } from 'lucide-react';
 import { getJiraCapabilities } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export default async function CreatePostmortemPage() {
   await requirePageAccess('/postmortems/create');
@@ -23,7 +23,7 @@ export default async function CreatePostmortemPage() {
     .catch(() => false);
   const session = await getServerSession(await getAuthOptions());
   if (!session) {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   const [permissions, actor] = await Promise.all([

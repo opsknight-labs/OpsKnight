@@ -152,4 +152,23 @@ describe('IncidentCustomFieldsCard', () => {
     );
     expect((screen.getByLabelText('Ticket') as HTMLInputElement).value).toBe('Single-Tenant');
   });
+
+  it('collapses empty optional fields in embedded sidebar mode until expanded', () => {
+    render(
+      <IncidentCustomFieldsCard
+        incidentId="inc-1"
+        customFieldValues={[]}
+        allCustomFields={[textField, dateField]}
+        canManage
+        embedded
+      />
+    );
+    expect(screen.getByLabelText('Ticket')).toBeDefined();
+    expect(screen.queryByLabelText('Started')).toBeNull();
+
+    const toggle = screen.getByTestId('custom-fields-toggle-empty');
+    expect(toggle).toHaveTextContent('+ 1 unset optional field');
+    fireEvent.click(toggle);
+    expect(screen.getByLabelText('Started')).toBeDefined();
+  });
 });

@@ -115,7 +115,7 @@ const COPY = new Map<Blocked, { title: string; body: string }>(
 export function ReviewUnavailable({ reason, heading }: { reason: Blocked; heading: string }) {
   const copy = COPY.get(reason)!;
   return (
-    <div className="min-w-0 max-w-3xl space-y-4 rounded-lg border p-4 sm:p-6">
+    <div className="min-w-0 w-full space-y-4 rounded-lg border p-4 sm:p-6">
       <BackToApprovals />
       <h1 className="font-display text-xl font-bold tracking-tight wrap-break-word sm:text-2xl">
         {heading}
@@ -246,7 +246,7 @@ export function RequesterStatus({
   const copy = STATUS_COPY.get(status) ?? { label: status, body: '' };
   const open = status === 'PENDING' || status === 'APPROVED';
   return (
-    <div className="min-w-0 max-w-3xl space-y-4 rounded-lg border p-4 sm:p-6">
+    <div className="min-w-0 w-full space-y-4 rounded-lg border p-4 sm:p-6">
       <BackToApprovals />
       <h1 className="font-display text-xl font-bold tracking-tight wrap-break-word sm:text-2xl">
         {heading}

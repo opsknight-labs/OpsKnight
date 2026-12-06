@@ -11,7 +11,7 @@ import { Globe, Layers, Users, Megaphone, Key, ExternalLink } from 'lucide-react
 import StatusPageWorkspace from '@/components/status-page/StatusPageWorkspace';
 import { getStatusPageSnapshot, buildStatusPageSnapshot } from '@/lib/status-pages/snapshot';
 import type { StatusAnnouncementType } from '@/lib/validation';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 import { getBaseUrl } from '@/lib/env-validation';
 import { getStatusPagePublicBaseUrl } from '@/lib/status-page-url';
 import {
@@ -41,7 +41,7 @@ export default async function StatusPageWorkspacePage({
 }) {
   await requirePageAccess('/settings/status-pages/[pageId]');
   const session = await getServerSession(await getAuthOptions());
-  if (!session) redirect('/login');
+  if (!session) redirect(await currentLoginRedirectUrl());
   try {
     await assertAdmin();
   } catch {

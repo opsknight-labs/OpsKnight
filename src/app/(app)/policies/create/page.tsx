@@ -27,7 +27,7 @@ export default async function CreatePolicyPage() {
         breadcrumbs={[{ label: 'Escalation Policies', href: '/policies' }, { label: 'Create' }]}
       />
 
-      <div className="max-w-3xl rounded-lg border border-border bg-card p-4 shadow-xs sm:p-6">
+      <div className="w-full rounded-lg border border-border bg-card p-4 shadow-xs sm:p-6">
         <PolicyForm />
       </div>
     </div>

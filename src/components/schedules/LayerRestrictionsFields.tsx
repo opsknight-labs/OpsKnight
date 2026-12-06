@@ -3,6 +3,13 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/shadcn/badge';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
+import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -117,7 +124,7 @@ export default function LayerRestrictionsFields({
                     type="button"
                     onClick={() => onSelectedDaysChange([1, 2, 3, 4, 5])}
                     disabled={disabled}
-                    className="rounded-full border border-blue-500/20 bg-blue-500/10 px-2.5 py-1 text-[10px] font-semibold text-blue-700 transition-colors hover:bg-blue-500/20 dark:text-blue-300 disabled:opacity-50"
+                    className="rounded-full border border-blue-500/20 bg-blue-500/10 px-2.5 py-1 text-2xs font-semibold text-blue-700 transition-colors hover:bg-blue-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-blue-300 disabled:opacity-50"
                   >
                     Weekdays
                   </button>
@@ -125,7 +132,7 @@ export default function LayerRestrictionsFields({
                     type="button"
                     onClick={() => onSelectedDaysChange([0, 6])}
                     disabled={disabled}
-                    className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-[10px] font-semibold text-violet-700 transition-colors hover:bg-violet-500/20 dark:text-violet-300 disabled:opacity-50"
+                    className="rounded-full border border-violet-500/20 bg-violet-500/10 px-2.5 py-1 text-2xs font-semibold text-violet-700 transition-colors hover:bg-violet-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-violet-300 disabled:opacity-50"
                   >
                     Weekends
                   </button>
@@ -134,7 +141,7 @@ export default function LayerRestrictionsFields({
                       type="button"
                       onClick={() => onSelectedDaysChange([])}
                       disabled={disabled}
-                      className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300 disabled:opacity-50"
+                      className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-2xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-300 disabled:opacity-50"
                     >
                       Every day
                     </button>
@@ -174,37 +181,49 @@ export default function LayerRestrictionsFields({
                 </div>
               </div>
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                <select
-                  name="restrictStartHour"
-                  value={startHour}
-                  onChange={event => onStartHourChange(event.target.value)}
+                <input type="hidden" name="restrictStartHour" value={startHour} />
+                <Select
+                  value={startHour || '__unset'}
+                  onValueChange={val => onStartHourChange(val === '__unset' ? '' : val)}
                   disabled={disabled}
-                  aria-label="Coverage starts at"
-                  className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="">Start time</option>
-                  {Array.from({ length: 24 }, (_, hour) => (
-                    <option key={hour} value={hour}>
-                      {hour.toString().padStart(2, '0')}:00
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label="Coverage starts at"
+                    className="h-10 min-w-0 w-full text-sm"
+                  >
+                    <SelectValue placeholder="Start time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__unset">Start time</SelectItem>
+                    {Array.from({ length: 24 }, (_, hour) => (
+                      <SelectItem key={hour} value={String(hour)}>
+                        {hour.toString().padStart(2, '0')}:00
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <span className="text-xs text-muted-foreground">to</span>
-                <select
-                  name="restrictEndHour"
-                  value={endHour}
-                  onChange={event => onEndHourChange(event.target.value)}
+                <input type="hidden" name="restrictEndHour" value={endHour} />
+                <Select
+                  value={endHour || '__unset'}
+                  onValueChange={val => onEndHourChange(val === '__unset' ? '' : val)}
                   disabled={disabled}
-                  aria-label="Coverage ends at"
-                  className="h-10 min-w-0 rounded-md border bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="">End time</option>
-                  {Array.from({ length: 24 }, (_, hour) => (
-                    <option key={hour} value={hour}>
-                      {hour.toString().padStart(2, '0')}:00
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    aria-label="Coverage ends at"
+                    className="h-10 min-w-0 w-full text-sm"
+                  >
+                    <SelectValue placeholder="End time" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__unset">End time</SelectItem>
+                    {Array.from({ length: 24 }, (_, hour) => (
+                      <SelectItem key={hour} value={String(hour)}>
+                        {hour.toString().padStart(2, '0')}:00
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="flex gap-1.5">
                 <button
@@ -214,7 +233,7 @@ export default function LayerRestrictionsFields({
                     onEndHourChange('17');
                   }}
                   disabled={disabled}
-                  className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300 disabled:opacity-50"
+                  className="rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-2xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300 disabled:opacity-50"
                 >
                   Business hours
                 </button>
@@ -225,7 +244,7 @@ export default function LayerRestrictionsFields({
                     onEndHourChange('6');
                   }}
                   disabled={disabled}
-                  className="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2.5 py-1 text-[10px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-500/20 dark:text-indigo-300 disabled:opacity-50"
+                  className="rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2.5 py-1 text-2xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-indigo-300 disabled:opacity-50"
                 >
                   Overnight
                 </button>
@@ -237,7 +256,7 @@ export default function LayerRestrictionsFields({
                       onEndHourChange('');
                     }}
                     disabled={disabled}
-                    className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:text-emerald-300 disabled:opacity-50"
+                    className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-2xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:text-emerald-300 disabled:opacity-50"
                   >
                     24 hours
                   </button>

@@ -81,7 +81,7 @@ export default function EditTeamForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 max-w-2xl text-xs">
+    <form onSubmit={handleSubmit} className="space-y-4 w-full text-xs">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="name" className="text-xs font-medium text-foreground">

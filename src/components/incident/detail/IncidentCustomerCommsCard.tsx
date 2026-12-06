@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ExternalLink, Megaphone } from 'lucide-react';
+import { ArrowRight, ExternalLink, Globe, Megaphone } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
@@ -36,11 +36,12 @@ export default async function IncidentCustomerCommsCard({
 
   return (
     <section className="overflow-hidden rounded-xl border border-border/80 bg-card text-card-foreground shadow-2xs">
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3.5 py-2">
         <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           Customer updates
           {view.linked && (
-            <span className="font-normal tabular-nums text-muted-foreground">
+            <span className="rounded-full bg-muted px-1.5 py-px text-2xs font-medium tabular-nums text-muted-foreground">
               {view.posts.length}
               {view.truncated && '+'}
             </span>
@@ -62,20 +63,24 @@ export default async function IncidentCustomerCommsCard({
       </div>
 
       {!view.linked ? (
-        <p className="px-3 py-2 text-xs text-muted-foreground">
-          Not on a status page
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50" aria-hidden />
+            Not on a status page
+          </span>
           {view.setupHref && (
-            <>
-              {' · '}
-              <Link
-                href={view.setupHref}
-                className={cn('font-medium text-foreground hover:underline', FOCUS)}
-              >
-                Set up
-              </Link>
-            </>
+            <Link
+              href={view.setupHref}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md border border-border/70 bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-2xs transition-colors hover:bg-muted',
+                FOCUS
+              )}
+            >
+              Set up
+              <ArrowRight className="h-3 w-3" aria-hidden />
+            </Link>
           )}
-        </p>
+        </div>
       ) : (
         <div className="flex flex-col divide-y divide-border/50">
           {view.nextDue && (

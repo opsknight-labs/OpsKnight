@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import SLAIndicator from '@/components/incident/SLAIndicator';
+import SLABreachWarningBadge from '@/components/incident/SLABreachWarningBadge';
 import IncidentSLABadges from '@/components/incident/detail/IncidentSLABadges';
 import { projectIncidentSlaState } from '@/lib/incident-sla/state';
 
@@ -79,5 +80,16 @@ describe('SLAIndicator & IncidentSLABadges', () => {
   it('renders graceful fallback when sla is null', () => {
     render(<IncidentSLABadges sla={null} />);
     expect(screen.getByText('Evaluating SLA…')).toBeDefined();
+  });
+
+  it('shows only the primary breached phase in compact list mode while preserving both in full mode', () => {
+    const state = projectIncidentSlaState(base, { now: new Date('2025-01-01T05:00:00.000Z') });
+    const { rerender } = render(<SLABreachWarningBadge state={state} compact />);
+    expect(screen.getByText('ACK breached')).toBeDefined();
+    expect(screen.queryByText('RESOLVE breached')).toBeNull();
+
+    rerender(<SLABreachWarningBadge state={state} />);
+    expect(screen.getByText('ACK breached')).toBeDefined();
+    expect(screen.getByText('RESOLVE breached')).toBeDefined();
   });
 });

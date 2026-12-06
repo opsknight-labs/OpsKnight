@@ -405,7 +405,7 @@ export function HealthDetailCards({
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0.5 shadow-2xs text-xs font-medium shrink-0">
+            <div className="flex flex-wrap items-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0.5 shadow-2xs text-xs font-medium max-w-full">
               <button
                 type="button"
                 onClick={() => setFilter('ALL')}

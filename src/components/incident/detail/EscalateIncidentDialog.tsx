@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/shadcn/dialog';
 import { Button } from '@/components/ui/shadcn/button';
 import { Label } from '@/components/ui/shadcn/label';
+import Select from '@/components/ui/Select';
 import { AlertCircle, ArrowUpCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-product-notification';
 import {
@@ -25,9 +26,6 @@ import type { EscalationPreview } from '@/lib/escalation/preview';
 type Option = { id: string; name: string; email?: string };
 type Choice = 'NEXT_LEVEL' | 'PAGE' | 'POLICY';
 type PageKind = 'USER' | 'TEAM' | 'SCHEDULE';
-
-const SELECT_CLASS =
-  'h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-primary/20';
 
 const CHOICES: Array<{ value: Choice; label: string }> = [
   { value: 'NEXT_LEVEL', label: 'Escalate to next level' },
@@ -264,19 +262,22 @@ export default function EscalateIncidentDialog({
               <Label htmlFor="escalate-kind" className="text-xs font-semibold text-foreground">
                 Who to page
               </Label>
-              <select
+              <Select
                 id="escalate-kind"
-                className={SELECT_CLASS}
+                fullWidth
+                size="sm"
                 value={kind}
-                onChange={event => {
-                  setKind(event.target.value as PageKind);
+                onChange={e => {
+                  setKind(e.target.value as PageKind);
                   setSelectedId('');
                 }}
-              >
-                <option value="USER">A person</option>
-                <option value="TEAM">A team</option>
-                <option value="SCHEDULE">Whoever is on call for a schedule</option>
-              </select>
+                options={[
+                  { value: 'USER', label: 'A person' },
+                  { value: 'TEAM', label: 'A team' },
+                  { value: 'SCHEDULE', label: 'Whoever is on call for a schedule' },
+                ]}
+                className="h-9 rounded-sm bg-card dark:bg-background text-sm"
+              />
             </div>
           )}
 
@@ -291,23 +292,24 @@ export default function EscalateIncidentDialog({
                       ? 'Team'
                       : 'Schedule'}
               </Label>
-              <select
+              <Select
                 id="escalate-target"
-                className={SELECT_CLASS}
+                fullWidth
+                size="sm"
                 value={selectedId}
                 disabled={!pickList}
-                onChange={event => setSelectedId(event.target.value)}
-              >
-                <option value="">{pickList ? 'Choose...' : 'Loading...'}</option>
-                {pickList?.map(item => {
+                placeholder={pickList ? 'Choose...' : 'Loading...'}
+                onChange={e => setSelectedId(e.target.value)}
+                options={(pickList ?? []).map(item => {
                   const isCurrent = choice === 'POLICY' && item.id === currentPolicyId;
-                  return (
-                    <option key={item.id} value={item.id} disabled={isCurrent}>
-                      {isCurrent ? `${item.name} (current)` : optionLabel(item)}
-                    </option>
-                  );
+                  return {
+                    value: item.id,
+                    label: isCurrent ? `${item.name} (current)` : optionLabel(item),
+                    disabled: isCurrent,
+                  };
                 })}
-              </select>
+                className="h-9 rounded-sm bg-card dark:bg-background text-sm"
+              />
             </div>
           )}
 

@@ -227,11 +227,11 @@ export default function IncidentDetailTabs({
     if (canon(nextTab) === home) params.delete('tab');
     else params.set('tab', canon(nextTab));
     const query = params.toString();
-    window.history.replaceState(
-      null,
-      '',
-      query ? `${window.location.pathname}?${query}` : window.location.pathname
-    );
+    const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(window.history.state, '', nextUrl);
+    }
   };
 
   const views = (
@@ -431,7 +431,7 @@ export default function IncidentDetailTabs({
         {/* Stays in view while a long timeline or notes list scrolls under it. */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-t-xl border-b border-border/70 bg-muted/40 p-1.5 backdrop-blur-sm sm:px-3 sm:py-2">
           <div className="scrollbar-none min-w-0 max-w-full flex-1 overflow-x-auto">
-            <TabsList className="inline-flex h-9 w-max min-w-full items-center justify-start gap-1 rounded-lg border border-border/50 bg-muted/60 p-1 sm:h-8 sm:w-auto dark:bg-muted/30">
+            <TabsList className="inline-flex h-9 w-max min-w-full items-center justify-start gap-1 rounded-lg border border-border/50 bg-muted/60 p-1 sm:h-8 sm:min-w-0 sm:w-fit dark:bg-muted/30">
               <TabsTrigger value="notes" data-incident-tab="notes" className={TRIGGER_CLASS}>
                 <MessageSquareText className="h-3.5 w-3.5 shrink-0" aria-hidden />
                 <span>Notes</span>
@@ -478,7 +478,7 @@ export default function IncidentDetailTabs({
           </div>
           {!hasPostmortem && postmortemContent && (
             <span
-              className="hidden shrink-0 items-center gap-1 text-2xs text-muted-foreground lg:inline-flex"
+              className="hidden shrink-0 items-center gap-1.5 rounded-md border border-border/70 bg-background/80 px-2 py-1 text-[11px] font-medium text-muted-foreground lg:inline-flex"
               title="The postmortem opens once the incident is resolved; notes and events recorded now feed its first draft."
             >
               <FileText className="h-3 w-3" aria-hidden />

@@ -96,6 +96,7 @@ export default function IncidentCustomFieldsCard({
 
   const [savingFieldId, setSavingFieldId] = useState<string | null>(null);
   const [savedFieldId, setSavedFieldId] = useState<string | null>(null);
+  const [showEmptyOptional, setShowEmptyOptional] = useState(false);
 
   const handleSave = async (fieldId: string, newValue: string) => {
     const previous = savedValues.current.get(fieldId) ?? '';
@@ -136,9 +137,17 @@ export default function IncidentCustomFieldsCard({
 
   const inputClass = 'h-8 px-2.5 text-sm shadow-2xs';
 
+  const optionalEmptyCount = embedded
+    ? allCustomFields.filter(field => !field.required && !(formValues.get(field.id) ?? '')).length
+    : 0;
+  const visibleFields =
+    embedded && !showEmptyOptional && optionalEmptyCount > 0
+      ? allCustomFields.filter(field => field.required || Boolean(formValues.get(field.id) ?? ''))
+      : allCustomFields;
+
   const rows = (
     <div className="flex flex-col divide-y divide-border/50">
-      {allCustomFields.map(field => {
+      {visibleFields.map(field => {
         const currentValue = formValues.get(field.id) ?? '';
         const isSaving = savingFieldId === field.id;
         const isSaved = savedFieldId === field.id;
@@ -150,7 +159,7 @@ export default function IncidentCustomFieldsCard({
         return (
           <div
             key={field.id}
-            className="grid min-h-10 min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 px-3 py-1.5"
+            className="grid min-h-10 min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 px-3.5 py-1.5"
           >
             {/* Field label & save state */}
             <div className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
@@ -273,6 +282,20 @@ export default function IncidentCustomFieldsCard({
           </div>
         );
       })}
+      {embedded && optionalEmptyCount > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowEmptyOptional(prev => !prev)}
+          data-testid="custom-fields-toggle-empty"
+          className="flex w-full items-center justify-between bg-muted/15 px-3.5 py-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/35 hover:text-foreground"
+        >
+          <span>
+            {showEmptyOptional
+              ? `Hide ${optionalEmptyCount} unset optional field${optionalEmptyCount === 1 ? '' : 's'}`
+              : `+ ${optionalEmptyCount} unset optional field${optionalEmptyCount === 1 ? '' : 's'}`}
+          </span>
+        </button>
+      )}
     </div>
   );
   if (embedded) return allCustomFields.length ? rows : null;
@@ -314,12 +337,12 @@ export default function IncidentCustomFieldsCard({
             Track metadata like Environment, Affected Region, or Root Cause.
           </p>
           {canManage && (
-            <Link href="/settings/custom-fields" className="mt-3 inline-block">
-              <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs">
-                <Plus className="h-3.5 w-3.5" />
+            <Button asChild variant="outline" size="sm" className="mt-3 h-7 gap-1 px-2 text-xs">
+              <Link href="/settings/custom-fields">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Configure</span>
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           )}
         </div>
       ) : (

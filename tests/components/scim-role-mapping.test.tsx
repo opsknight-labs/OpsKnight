@@ -27,9 +27,8 @@ it('requires a preview, explains authority takeover, then applies the pinned rev
   render(<ScimRoleMapping connectorId="c" groupId="g" onSaved={onSaved} />);
   expect(screen.queryByRole('button', { name: 'Apply role mapping' })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByLabelText('OpsKnight system role')).toBeEnabled());
-  fireEvent.change(screen.getByLabelText('OpsKnight system role'), {
-    target: { value: 'RESPONDER' },
-  });
+  fireEvent.click(screen.getByRole('combobox', { name: 'OpsKnight system role' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Responder' }));
   fireEvent.click(screen.getByRole('button', { name: 'Preview role mapping' }));
   expect(await screen.findByText(/1 move under SCIM group role control/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Apply role mapping' }));
@@ -49,7 +48,8 @@ it('invalidates a preview on selection change and requires another after a stale
   await waitFor(() => expect(screen.getByLabelText('OpsKnight system role')).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Preview role mapping' }));
   await screen.findByRole('button', { name: 'Apply role mapping' });
-  fireEvent.change(screen.getByLabelText('OpsKnight system role'), { target: { value: 'ADMIN' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'OpsKnight system role' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Admin' }));
   expect(screen.queryByRole('button', { name: 'Apply role mapping' })).not.toBeInTheDocument();
   actions.saveScimRoleMappingAction.mockResolvedValue({
     scimError: 'Membership or operational impact changed. Preview again.',

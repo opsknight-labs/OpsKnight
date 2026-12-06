@@ -7,13 +7,13 @@ import CustomFieldsConfig, { type CustomField } from '@/components/CustomFieldsC
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { SlidersHorizontal, Asterisk, Columns, Database } from 'lucide-react';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export default async function CustomFieldsPage() {
   await requirePageAccess('/settings/custom-fields');
   const session = await getServerSession(await getAuthOptions());
   if (!session) {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   try {
