@@ -68,7 +68,7 @@ function Metric({
       title={title}
       data-icon-button
       className={cn(
-        'group relative block min-w-0 bg-card px-3 py-2.5 text-left outline-hidden transition-colors duration-150',
+        'group relative block min-w-0 bg-card px-2.5 py-2 sm:px-3 sm:py-2.5 text-left outline-hidden transition-colors duration-150',
         'hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         active && 'bg-muted shadow-[inset_0_-2px_0_hsl(var(--ui-foreground))]',
         groupDivider && 'xl:border-l xl:border-border'
@@ -237,14 +237,17 @@ export default function LiveCommandStrip({
     });
   }, [trendCreated, trendCreatedCritical]);
 
+  const hasPulseVelocity = Boolean(velocitySamples?.some(bar => bar.count > 0));
+  const slaAllBreachedOnly = Boolean(summary && summary.slaAtRisk === 0 && summary.slaBreached > 0);
+
   return (
     <section
       data-testid="command-center"
       aria-label="Command center"
       // Same always-dark band as PageHeader; `dark` keeps `dark:` variants (status pairs) on.
-      className="ok-inverse-surface dark rounded-xl border border-border bg-card px-4 py-3.5 text-card-foreground shadow-xs sm:px-5 sm:py-4"
+      className="ok-inverse-surface dark rounded-xl border border-border bg-card px-3.5 py-3 text-card-foreground shadow-xs sm:px-5 sm:py-4"
     >
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex flex-col gap-2.5 sm:gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <p className="text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
             Live Operations
@@ -258,7 +261,7 @@ export default function LiveCommandStrip({
               <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Pulse
               </span>
-              {velocitySamples && velocitySamples.length > 0 && (
+              {hasPulseVelocity && velocitySamples ? (
                 <div className="flex items-end gap-0.5 h-3" aria-hidden>
                   {velocitySamples.map((bar, idx) => (
                     <span
@@ -269,13 +272,15 @@ export default function LiveCommandStrip({
                         bar.isCritical
                           ? 'bg-status-critical'
                           : bar.count > 0
-                            ? 'bg-muted-foreground'
-                            : 'bg-muted'
+                            ? 'bg-zinc-300'
+                            : 'bg-white/20'
                       )}
                       title={`${bar.count} in hour -${6 - idx}`}
                     />
                   ))}
                 </div>
+              ) : (
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/80" aria-hidden />
               )}
               <span className="tabular-nums font-semibold text-foreground">
                 {trend?.createdLastHour ?? 0}/h
@@ -376,7 +381,7 @@ export default function LiveCommandStrip({
       </div>
 
       <div
-        className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3 xl:grid-cols-6"
+        className="mt-2.5 sm:mt-3 grid grid-flow-col auto-cols-[minmax(122px,1fr)] gap-px overflow-x-auto scrollbar-none rounded-lg border border-border bg-border sm:grid-flow-row sm:overflow-hidden sm:grid-cols-3 xl:grid-cols-6"
         data-testid="command-center-counters"
       >
         <Metric
@@ -401,11 +406,17 @@ export default function LiveCommandStrip({
         />
         <Metric
           testId="counter-sla"
-          label="SLA at risk"
-          title="Due within 30 minutes or breached in the last hour"
-          value={summary?.slaAtRisk ?? null}
+          label={slaAllBreachedOnly ? 'SLA breached' : 'SLA at risk'}
+          title={
+            slaAllBreachedOnly
+              ? 'Active incidents past their SLA deadline — click to filter SLA view'
+              : 'Due within 30 minutes or breached in the last hour'
+          }
+          value={slaAllBreachedOnly ? (summary?.slaBreached ?? 0) : (summary?.slaAtRisk ?? null)}
           context={
-            summary?.slaDueSoon || summary?.slaRecentlyBreached ? (
+            slaAllBreachedOnly ? (
+              <span className="font-medium text-rose-300">0 due &lt;10m · action overdue</span>
+            ) : summary?.slaDueSoon || summary?.slaRecentlyBreached ? (
               <span className="font-medium text-amber-300">
                 {[
                   summary.slaRecentlyBreached
@@ -417,12 +428,12 @@ export default function LiveCommandStrip({
                   .join(' · ')}
               </span>
             ) : summary ? (
-              `${summary.slaBreached} breached overall`
+              'Within SLA targets'
             ) : (
               '\u00a0'
             )
           }
-          emphasis="warning"
+          emphasis={slaAllBreachedOnly ? 'critical' : 'warning'}
           active={isFocused({ view: 'breaching' })}
           onClick={() => focus({ view: 'breaching' })}
         />

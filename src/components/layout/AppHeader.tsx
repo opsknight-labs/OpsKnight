@@ -16,7 +16,7 @@ export default function AppHeader({ children, className }: AppHeaderProps) {
         // `transform-[translateZ(0)]` promotes to GPU layer in Safari without
         // creating a new stacking context that would break position:fixed.
         // Do NOT add will-change:transform here — it breaks fixed in Safari.
-        'app-header ok-inverse-surface fixed top-0 left-0 right-0 z-40 flex h-14 w-full items-center justify-between gap-1.5 sm:gap-4 border-b border-zinc-800/80 bg-[#09090b] px-2.5 sm:px-4 select-none text-slate-100 transform-[translateZ(0)]',
+        'app-header ok-inverse-surface fixed top-0 left-0 right-0 z-40 flex h-14 w-full items-center gap-0 border-b border-white/[0.08] bg-[#09090b]/95 backdrop-blur-md pl-0 pr-3 sm:pr-4 select-none text-zinc-100 transform-[translateZ(0)]',
         className
       )}
     >

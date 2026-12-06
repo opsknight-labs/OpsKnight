@@ -356,7 +356,7 @@
   color: #fff;
   font: 700 var(--font-size-2xs)/15px var(--font-family-sans, Inter, sans-serif);
   text-align: center;
-  border: 1.5px solid hsl(var(--card));
+  border: 1.5px solid hsl(var(--ui-card));
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
   pointer-events: none;
 }

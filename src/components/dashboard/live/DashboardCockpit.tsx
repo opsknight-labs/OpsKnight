@@ -24,9 +24,13 @@ export default function DashboardCockpit({ feed, rail }: { feed: ReactNode; rail
     canAcknowledge,
     canAcknowledgeIncident,
     canAssignSelf,
+    assignableUsers,
     busyMap,
     acknowledgeIncident,
     assignIncidentToMe,
+    resolveIncident,
+    reassignIncidentToUser,
+    addIncidentNote,
   } = useLiveDashboard();
 
   const selectedIncident =
@@ -48,7 +52,7 @@ export default function DashboardCockpit({ feed, rail }: { feed: ReactNode; rail
       <aside
         aria-label={selectedIncident ? 'Incident inspector' : 'Responder overview'}
         data-testid="responder-rail"
-        className="grid min-h-0 min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:flex xl:flex-col xl:gap-3"
+        className="flex min-h-0 min-w-0 flex-col gap-3"
       >
         {selectedIncident ? (
           <IncidentInspector
@@ -58,9 +62,13 @@ export default function DashboardCockpit({ feed, rail }: { feed: ReactNode; rail
             currentUserName={currentUserName}
             canAcknowledge={canAcknowledge && canAcknowledgeIncident(selectedIncident)}
             canAssignSelf={canAssignSelf}
+            assignableUsers={assignableUsers}
             busy={busyMap[selectedIncident.id] ?? null}
             onAcknowledge={acknowledgeIncident}
             onAssignSelf={assignIncidentToMe}
+            onResolve={resolveIncident}
+            onReassign={reassignIncidentToUser}
+            onAddNote={addIncidentNote}
             onClose={() => selectIncident(null)}
           />
         ) : (

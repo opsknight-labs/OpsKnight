@@ -55,14 +55,17 @@ export default function SidebarSearch() {
         onClick={() => show(true)}
         onPointerEnter={() => void loadPalette()}
         onFocus={() => void loadPalette()}
+        aria-label="Search or jump to…"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-keyshortcuts="Meta+K Control+K"
-        className="flex h-9 w-full max-w-md cursor-pointer items-center gap-2 rounded-lg border border-border bg-secondary/60 px-3 text-sm text-muted-foreground shadow-2xs transition-colors hover:border-input hover:bg-secondary hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-zinc-300 shadow-2xs transition-colors hover:border-white/[0.18] hover:bg-white/[0.08] hover:text-zinc-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring min-[769px]:w-full min-[769px]:max-w-sm lg:max-w-md min-[769px]:justify-start min-[769px]:gap-2 min-[769px]:px-2.5 min-[769px]:text-xs"
       >
-        <SearchIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span className="flex-1 truncate text-left">Search or jump to…</span>
-        <kbd className="hidden h-5 items-center gap-0.5 rounded border border-border bg-muted px-1.5 font-mono text-2xs font-medium text-muted-foreground sm:inline-flex">
+        <SearchIcon className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
+        <span className="hidden min-[769px]:inline flex-1 truncate text-left text-zinc-400">
+          Search or jump to…
+        </span>
+        <kbd className="hidden min-[769px]:inline-flex h-5 items-center gap-0.5 rounded border border-white/[0.1] bg-white/[0.06] px-1.5 font-mono text-[10px] font-medium text-zinc-400">
           {modKey}K
         </kbd>
       </button>

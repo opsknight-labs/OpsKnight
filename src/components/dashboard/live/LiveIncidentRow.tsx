@@ -130,11 +130,13 @@ type RowProps = {
   highlighted: boolean;
   focused: boolean;
   isSelected?: boolean;
+  checked?: boolean;
+  onToggleChecked?: (id: string) => void;
   canAcknowledge: boolean;
   canAssignSelf: boolean;
   isMine: boolean;
   pinned: boolean;
-  busy: 'ack' | 'assign' | null;
+  busy: 'ack' | 'assign' | 'resolve' | 'note' | null;
   onAcknowledge: (incident: LiveIncident) => void;
   onAssignSelf: (incident: LiveIncident) => void;
   onTogglePin: (id: string) => void;
@@ -151,6 +153,8 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
   highlighted,
   focused,
   isSelected = false,
+  checked = false,
+  onToggleChecked,
   canAcknowledge,
   canAssignSelf,
   isMine,
@@ -178,6 +182,7 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
     <StatusBadge
       status={incident.status}
       size="xs"
+      variant="solid"
       live={incident.status === 'OPEN'}
       className={tv ? TV_BADGE_CLASS : undefined}
     />
@@ -233,7 +238,7 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
       data-selected={isSelected ? 'true' : 'false'}
       onClick={e => {
         const target = e.target as HTMLElement;
-        if (target.closest('button, a')) return;
+        if (target.closest('button, a, input, label')) return;
         onSelectRow?.(incident);
       }}
       className={cn(
@@ -246,7 +251,8 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
         'hover:bg-muted/40 focus-within:bg-muted/40',
         highlighted ? 'bg-primary/[0.07]' : '',
         focused && 'bg-muted/60',
-        isSelected && 'bg-primary/5 dark:bg-primary/10 ring-1 ring-inset ring-primary/40'
+        (isSelected || checked) &&
+          'bg-primary/5 dark:bg-primary/10 ring-1 ring-inset ring-primary/40'
       )}
     >
       <div
@@ -256,7 +262,7 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
             ? 'gap-y-1 py-[0.9vh] md:gap-x-4'
             : compact
               ? 'gap-y-0 py-1 md:py-1'
-              : 'gap-y-1 py-2.5 md:py-2',
+              : 'gap-y-1 py-2 md:py-1.5',
           tv ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_auto]',
           tv ? LIVE_ROW_GRID_TV : LIVE_ROW_GRID
         )}
@@ -269,6 +275,22 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
           )}
         >
           <div className="flex items-center gap-1.5">
+            {!tv && onToggleChecked && (canAcknowledge || canAssignSelf) && (
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => onToggleChecked(incident.id)}
+                onClick={e => e.stopPropagation()}
+                aria-label={`Select ${incident.title}`}
+                data-testid="live-row-checkbox"
+                className={cn(
+                  'h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-border accent-primary transition-opacity',
+                  checked
+                    ? 'opacity-100'
+                    : 'opacity-45 group-hover:opacity-100 focus-visible:opacity-100'
+                )}
+              />
+            )}
             {incident.priority ? (
               <PriorityBadge
                 priority={incident.priority}
@@ -421,7 +443,11 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
                 disabled={busy !== null}
                 title="Acknowledge (a)"
                 aria-label={`Acknowledge ${incident.title}`}
-                className={iconBtnClass}
+                className={cn(
+                  'inline-flex shrink-0 items-center justify-center rounded-md border text-xs outline-hidden transition-colors duration-150 hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+                  toneClasses('elevated').soft,
+                  compact ? 'h-6 w-6 p-0' : 'h-7 w-7 p-0'
+                )}
               >
                 {busy === 'ack' ? (
                   <Loader2 className={cn('animate-spin', actionIconClass)} aria-hidden />

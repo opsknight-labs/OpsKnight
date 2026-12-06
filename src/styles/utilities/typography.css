@@ -260,7 +260,7 @@ textarea:focus-visible {
 }
 
 .dash-eyebrow:not(#dash-specificity) {
-    font-size: 0.6875rem !important;
+    font-size: 0.75rem !important;
     font-weight: 600 !important;
     letter-spacing: 0.06em !important;
     line-height: 1.2 !important;

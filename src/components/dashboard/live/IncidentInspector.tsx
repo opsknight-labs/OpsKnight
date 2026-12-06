@@ -1,13 +1,17 @@
 'use client';
 
 import UserAvatar from '@/components/UserAvatar';
-import { useEffect } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
+  ChevronDown,
   ExternalLink,
   Loader2,
+  MessageSquarePlus,
+  SendHorizontal,
   ShieldAlert,
   UserPlus,
   Workflow,
@@ -15,6 +19,16 @@ import {
 } from 'lucide-react';
 import PriorityBadge from '@/components/incident/PriorityBadge';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { Input } from '@/components/ui/shadcn/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/shadcn/command';
 import { type LiveIncident } from '@/lib/dashboard/live-incidents-shared';
 import StatusBadge from '@/components/patterns/StatusBadge';
 import SeverityBadge from '@/components/patterns/SeverityBadge';
@@ -23,6 +37,8 @@ import TruncatedText from '@/components/patterns/TruncatedText';
 import { SlaChip } from './LiveIncidentRow';
 import { cn } from '@/lib/utils';
 import { toneClasses } from '@/components/patterns/status-tone';
+import { isShortcutBlocked } from '@/lib/keyboard-shortcuts';
+import type { AssignableUser, LiveIncidentBusyKind } from './LiveDashboardProvider';
 
 export function IncidentInspector({
   incident,
@@ -31,9 +47,13 @@ export function IncidentInspector({
   currentUserName: _currentUserName,
   canAcknowledge,
   canAssignSelf,
+  assignableUsers = [],
   busy,
   onAcknowledge,
   onAssignSelf,
+  onResolve,
+  onReassign,
+  onAddNote,
   onClose,
 }: {
   incident: LiveIncident;
@@ -42,26 +62,63 @@ export function IncidentInspector({
   currentUserName?: string;
   canAcknowledge: boolean;
   canAssignSelf: boolean;
-  busy: 'ack' | 'assign' | null;
+  assignableUsers?: AssignableUser[];
+  busy: LiveIncidentBusyKind | null;
   onAcknowledge: (incident: LiveIncident) => void;
   onAssignSelf: (incident: LiveIncident) => void;
+  onResolve?: (incident: LiveIncident) => void;
+  onReassign?: (incident: LiveIncident, assigneeId: string) => void;
+  onAddNote?: (incident: LiveIncident, content: string) => Promise<boolean>;
   onClose: () => void;
 }) {
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const [note, setNote] = useState('');
+  const [assigneeOpen, setAssigneeOpen] = useState(false);
 
   const isAssignedToMe = incident.assignee?.id === currentUserId;
   const isTriggered = incident.status === 'OPEN';
   const showAck = canAcknowledge && isTriggered;
+  const showResolve = Boolean(
+    onResolve && canAcknowledge && String(incident.status) !== 'RESOLVED'
+  );
   const showAssign = canAssignSelf && !isAssignedToMe;
+  const canQuickNote = Boolean(onAddNote && (canAcknowledge || canAssignSelf));
+
+  // Keyboard shortcuts while inspector is open (Escape closes, R resolves when permitted).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
+          (document.activeElement as HTMLElement).blur();
+          return;
+        }
+        onClose();
+        return;
+      }
+      if (
+        event.key.toLowerCase() === 'r' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isShortcutBlocked(event) &&
+        showResolve &&
+        busy === null
+      ) {
+        event.preventDefault();
+        onResolve?.(incident);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [busy, incident, onClose, onResolve, showResolve]);
+
+  const submitNote = async (event: FormEvent) => {
+    event.preventDefault();
+    const trimmed = note.trim();
+    if (!trimmed || !onAddNote || busy !== null) return;
+    const saved = await onAddNote(incident, trimmed);
+    if (saved) setNote('');
+  };
 
   // Authoritative escalation status derived from real incident telemetry
   const escalationState =
@@ -113,7 +170,7 @@ export function IncidentInspector({
               </Badge>
             )}
             <SeverityBadge urgency={incident.urgency} size="xs" />
-            <StatusBadge status={incident.status} size="xs" live={isTriggered} />
+            <StatusBadge status={incident.status} size="xs" variant="solid" live={isTriggered} />
             <span className="text-2xs text-muted-foreground">
               <RelativeTime date={incident.createdAt} now={now} />
             </span>
@@ -187,6 +244,28 @@ export function IncidentInspector({
             </kbd>
           </button>
         )}
+        {showResolve && (
+          <button
+            type="button"
+            onClick={() => onResolve?.(incident)}
+            disabled={busy !== null}
+            data-testid="inspector-resolve"
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold outline-hidden transition-colors duration-150 hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
+              toneClasses('ok').soft
+            )}
+          >
+            {busy === 'resolve' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Resolve
+            <kbd className="ml-0.5 rounded-sm border border-current px-1 font-mono text-2xs opacity-80">
+              R
+            </kbd>
+          </button>
+        )}
         <Link
           href={`/incidents/${incident.id}`}
           className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground outline-hidden transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
@@ -222,7 +301,91 @@ export function IncidentInspector({
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Assignee</span>
-            {incident.assignee ? (
+            {onReassign && canAssignSelf && assignableUsers.length > 0 ? (
+              <Popover open={assigneeOpen} onOpenChange={setAssigneeOpen}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    data-testid="inspector-reassign-trigger"
+                    className="inline-flex min-w-0 max-w-[65%] items-center gap-1.5 rounded-md border border-border/80 bg-card px-2 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 cursor-pointer"
+                  >
+                    {incident.assignee ? (
+                      <>
+                        <UserAvatar
+                          userId={incident.assignee.id}
+                          avatarUrl={incident.assignee.avatarUrl}
+                          name={incident.assignee.name}
+                          gender={incident.assignee.gender}
+                          size="xs"
+                          aria-hidden
+                        />
+                        <TruncatedText text={incident.assignee.name} />
+                      </>
+                    ) : (
+                      <span className={cn(toneClasses('elevated').text, 'font-semibold')}>
+                        Unassigned
+                      </span>
+                    )}
+                    <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-60 overflow-hidden border p-0">
+                  <Command>
+                    <CommandInput placeholder="Assign to responder…" />
+                    <CommandList className="max-h-56 p-1">
+                      <CommandEmpty className="py-3 text-center text-xs text-muted-foreground">
+                        No matching responders.
+                      </CommandEmpty>
+                      <CommandGroup>
+                        {incident.assignee && (
+                          <CommandItem
+                            value="unassigned clear"
+                            onSelect={() => {
+                              setAssigneeOpen(false);
+                              onReassign(incident, '');
+                            }}
+                            className="cursor-pointer text-xs text-muted-foreground"
+                          >
+                            Unassign
+                          </CommandItem>
+                        )}
+                        {assignableUsers.map(user => {
+                          const label = user.name || 'Responder';
+                          const selected = incident.assignee?.id === user.id;
+                          return (
+                            <CommandItem
+                              key={user.id}
+                              value={`${label} ${user.id}`}
+                              onSelect={() => {
+                                setAssigneeOpen(false);
+                                if (!selected) onReassign(incident, user.id);
+                              }}
+                              className="cursor-pointer gap-2 px-2 py-1.5 text-xs"
+                            >
+                              <UserAvatar
+                                userId={user.id}
+                                avatarUrl={user.avatarUrl}
+                                name={label}
+                                gender={user.gender}
+                                size="xs"
+                                aria-hidden
+                              />
+                              <span className="flex-1 truncate font-medium text-foreground">
+                                {label}
+                              </span>
+                              {selected && (
+                                <Check className="h-3.5 w-3.5 text-primary" aria-hidden />
+                              )}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
+            ) : incident.assignee ? (
               <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
                 <UserAvatar
                   userId={incident.assignee.id}
@@ -243,6 +406,47 @@ export function IncidentInspector({
             <SlaChip incident={incident} now={now} />
           </div>
         </div>
+
+        {/* Inline Quick Note */}
+        {canQuickNote && (
+          <form
+            onSubmit={submitNote}
+            className="space-y-1.5 rounded-md border border-border bg-card p-3"
+          >
+            <label
+              htmlFor="inspector-quick-note"
+              className="flex items-center gap-1.5 text-xs font-semibold text-foreground"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              Quick Note
+            </label>
+            <div className="flex items-center gap-1.5">
+              <Input
+                id="inspector-quick-note"
+                data-testid="inspector-note-input"
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                placeholder="Post update to incident timeline…"
+                disabled={busy !== null}
+                className="h-8 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={busy !== null || note.trim().length === 0}
+                data-testid="inspector-note-submit"
+                aria-label="Post note"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-primary px-2.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              >
+                {busy === 'note' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <SendHorizontal className="h-3.5 w-3.5" aria-hidden />
+                )}
+                Post
+              </button>
+            </div>
+          </form>
+        )}
 
         {/* Service Automation & Runbooks Engine Context */}
         <div className="space-y-2 rounded-md border border-border bg-card p-3">

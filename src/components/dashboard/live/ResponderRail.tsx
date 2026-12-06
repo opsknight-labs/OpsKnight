@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -288,14 +288,16 @@ const ATTENTION_TONE: Record<'rose' | 'amber' | 'violet', string> = {
  * row (the Intelligence pulse tile); the page omits it when there is nothing to show.
  */
 export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
-  const { snapshot, now, currentUserId, query, setQuery } = useLiveDashboard();
+  const { snapshot, now, currentUserId, query, setQuery, selectIncident } = useLiveDashboard();
+  const [showAllAttention, setShowAllAttention] = useState(false);
   const shiftsUnavailable = isLiveSectionUnavailable(snapshot, 'onCall');
   const coverage =
     shiftsUnavailable || isLiveSectionUnavailable(snapshot, 'schedules')
       ? undefined
       : snapshot?.coverage;
   const attention = snapshot?.attention ?? [];
-  const services = (snapshot?.rail.servicesAtRisk ?? []).slice(0, 5);
+  const visibleAttention = showAllAttention ? attention : attention.slice(0, 3);
+  const services = (snapshot?.rail.servicesAtRisk ?? []).slice(0, 3);
   const shifts = snapshot?.rail.onCall ?? [];
   const max = Math.max(1, ...services.map(service => service.count));
   const mine = snapshot?.summary.mine ?? 0;
@@ -308,11 +310,11 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
       data-testid="ops-pulse"
       className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-xs"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3.5 py-2">
+        <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
           >
             <Activity className="h-3.5 w-3.5" />
           </span>
@@ -320,7 +322,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
             <h2 id="ops-pulse-heading" className="dash-heading whitespace-nowrap">
               Ops Pulse
             </h2>
-            <p className="truncate text-xs text-muted-foreground">What needs you next</p>
+            <p className="truncate text-2xs text-muted-foreground">What needs you next</p>
           </div>
         </div>
         <span
@@ -334,10 +336,10 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
         </span>
       </header>
       <div className="min-h-0 flex-1 divide-y divide-border overflow-y-auto overscroll-contain">
-        <section className="px-4 py-3" data-testid="pulse-you">
+        <section className="px-3.5 py-2.5" data-testid="pulse-you">
           <div
             className={cn(
-              'rounded-md border p-3',
+              'rounded-md border p-2.5',
               coverage?.me.onCall ? toneClasses('shift').soft : 'border-border bg-muted/30'
             )}
           >
@@ -345,13 +347,13 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
               <span
                 aria-hidden
                 className={cn(
-                  'relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+                  'relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
                   coverage?.me.onCall ? 'bg-card' : 'bg-muted text-muted-foreground'
                 )}
               >
-                <UserRound className="h-4 w-4" />
+                <UserRound className="h-3.5 w-3.5" />
                 {coverage?.me.onCall && (
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-status-shift ring-2 ring-card" />
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-status-shift ring-2 ring-card" />
                 )}
               </span>
               <div className="min-w-0 flex-1">
@@ -360,7 +362,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                     ? `You're on call · ${coverage.me.schedules.join(', ')}`
                     : 'Not on call'}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-2xs text-muted-foreground">
                   {coverage?.me.onCall ? `${formatUntil(coverage.me.until, now)} · ` : ''}
                   {mine === 0 ? 'Your queue is clear' : `${mine} in your queue`}
                 </p>
@@ -373,7 +375,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
               </Link>
             </div>
             {queueTop.length > 0 && (
-              <div className="mt-2.5 space-y-1.5" data-testid="rail-my-queue">
+              <div className="mt-2 space-y-1" data-testid="rail-my-queue">
                 {queueTop.map(incident => (
                   <IncidentLine key={incident.id} incident={incident} now={now} />
                 ))}
@@ -382,8 +384,8 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
           </div>
         </section>
 
-        <section className="px-4 py-3" data-testid="pulse-attention">
-          <div className="mb-2 flex items-center justify-between">
+        <section className="px-3.5 py-2.5" data-testid="pulse-attention">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
             <h3 className="dash-eyebrow flex items-center gap-1.5">
               Needs attention
               {attention.length > 0 && (
@@ -397,13 +399,24 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                 </span>
               )}
             </h3>
-            <button
-              type="button"
-              onClick={() => setQuery({ sort: 'attention', view: 'active' })}
-              className={railActionClass}
-            >
-              Sort feed
-            </button>
+            <div className="flex items-center gap-1">
+              {attention.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllAttention(prev => !prev)}
+                  className={railActionClass}
+                >
+                  {showAllAttention ? 'Less' : `All ${attention.length}`}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setQuery({ sort: 'attention', view: 'active' })}
+                className={railActionClass}
+              >
+                Sort feed
+              </button>
+            </div>
           </div>
           {attention.length === 0 ? (
             <EmptyLine
@@ -411,14 +424,26 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
               text="Nothing near breach or without an owner"
             />
           ) : (
-            <ul className="space-y-1.5">
-              {attention.map(item => (
+            <ul className="space-y-1">
+              {visibleAttention.map(item => (
                 <li key={item.incident.id}>
                   <Link
                     href={`/incidents/${item.incident.id}`}
                     data-testid="attention-item"
                     data-reason={item.reason}
-                    className={cn(railRowClass, 'flex items-center gap-2 p-2')}
+                    onClick={event => {
+                      if (
+                        selectIncident &&
+                        !event.metaKey &&
+                        !event.ctrlKey &&
+                        !event.shiftKey &&
+                        !event.altKey
+                      ) {
+                        event.preventDefault();
+                        selectIncident(item.incident.id);
+                      }
+                    }}
+                    className={cn(railRowClass, 'flex items-center gap-2 px-2 py-1.5')}
                   >
                     <span
                       className={cn(
@@ -451,8 +476,8 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
           )}
         </section>
 
-        <section className="px-4 py-3" data-testid="services-at-risk">
-          <div className="mb-2 flex items-center justify-between">
+        <section className="px-3.5 py-2.5" data-testid="services-at-risk">
+          <div className="mb-1.5 flex items-center justify-between">
             <h3 className="dash-eyebrow">Hotspots</h3>
             <Link href="/services" className={railActionClass}>
               Services →
@@ -464,7 +489,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
               text="No service has active incidents"
             />
           ) : (
-            <ul className="space-y-1.5">
+            <ul className="space-y-1">
               {services.map(service => {
                 const selected = query.serviceId === service.id;
                 return (
@@ -477,7 +502,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                       onClick={() => setQuery({ serviceId: selected ? null : service.id })}
                       className={cn(
                         railRowClass,
-                        'block w-full p-2 text-left',
+                        'block w-full px-2 py-1.5 text-left',
                         selected && 'border-foreground/40 bg-muted'
                       )}
                     >
@@ -502,7 +527,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
                         </span>
                       </div>
                       <div
-                        className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                        className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted"
                         aria-hidden
                       >
                         <div
@@ -523,8 +548,8 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
           )}
         </section>
 
-        <section className="px-4 py-3" data-testid="pulse-coverage">
-          <div className="mb-2 flex items-center justify-between">
+        <section className="px-3.5 py-2.5" data-testid="pulse-coverage">
+          <div className="mb-1.5 flex items-center justify-between">
             <h3 className="dash-eyebrow">On call now</h3>
             <Link href="/schedules" className={railActionClass}>
               Schedules →

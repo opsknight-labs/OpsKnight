@@ -60,7 +60,7 @@ function TemplateForm({
           maxLength={1_800}
           defaultValue={template?.checks.join('\n') ?? ''}
           disabled={!canManage}
-          className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         />
       </label>
       <label className="flex items-center gap-2 text-sm">

@@ -126,7 +126,7 @@
 
     /* Layout - Responsive sidebar widths and header */
     --header-height: 56px;
-    --sidebar-width: 212px;
+    --sidebar-width: 228px;
     --sidebar-width-collapsed: 56px;
 }
 
@@ -134,7 +134,7 @@
 @media (min-width: 769px) and (max-width: 1536px),
        (min-width: 769px) and (max-height: 860px) {
     :root {
-        --sidebar-width: 198px;
+        --sidebar-width: 218px;
     }
 }
 
@@ -142,7 +142,7 @@
 @media (min-width: 769px) and (max-width: 1280px),
        (min-width: 769px) and (max-height: 740px) {
     :root {
-        --sidebar-width: 192px;
+        --sidebar-width: 206px;
     }
 }
 

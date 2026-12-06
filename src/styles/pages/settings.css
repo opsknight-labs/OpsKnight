@@ -324,8 +324,8 @@
 }
 
 .system-settings-meta-card {
-    background: hsl(var(--card));
-    border: 1px solid var(--border, rgb(var(--ink-200)));
+    background: hsl(var(--ui-card));
+    border: 1px solid hsl(var(--ui-border));
     border-radius: var(--radius-md, 8px);
     padding: var(--spacing-4, 1rem);
     min-width: 200px;
@@ -416,8 +416,8 @@
 
 /* Settings Card */
 .system-settings-card {
-    background: hsl(var(--card));
-    border: 1px solid var(--border, rgb(var(--ink-200)));
+    background: hsl(var(--ui-card));
+    border: 1px solid hsl(var(--ui-border));
     border-radius: var(--radius-lg, 12px);
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
     overflow: hidden;
@@ -478,8 +478,8 @@
     text-align: center;
     max-width: 400px;
     padding: var(--spacing-6, 1.5rem);
-    background: hsl(var(--card));
-    border: 1px solid var(--border, rgb(var(--ink-200)));
+    background: hsl(var(--ui-card));
+    border: 1px solid hsl(var(--ui-border));
     border-radius: var(--radius-lg, 12px);
 }
 

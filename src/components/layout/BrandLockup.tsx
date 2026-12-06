@@ -24,7 +24,7 @@ export default function BrandLockup({
       href="/"
       className={cn(
         'group flex items-center no-underline select-none transition-opacity hover:opacity-90',
-        isCollapsed ? 'justify-center w-full' : 'gap-2 sm:gap-2.5',
+        isCollapsed ? 'justify-center w-full' : 'gap-1.5 sm:gap-2.5',
         className
       )}
       aria-label="OpsKnight Home"
@@ -34,9 +34,9 @@ export default function BrandLockup({
       <Image
         src="/logo.svg"
         alt="OpsKnight"
-        width={36}
-        height={36}
-        className={cn('shrink-0 object-contain', isHeader ? 'h-8 w-8' : 'h-7 w-7')}
+        width={38}
+        height={38}
+        className={cn('shrink-0 object-contain', isHeader ? 'h-7 w-7 sm:h-9 sm:w-9' : 'h-7 w-7')}
         priority
       />
 
@@ -47,7 +47,7 @@ export default function BrandLockup({
           aria-level={1}
           className={cn(
             'font-extrabold font-display tracking-tight leading-none text-white',
-            isHeader ? 'text-[15px] sm:text-lg' : 'text-base'
+            isHeader ? 'text-[15px] sm:text-lg lg:text-xl' : 'text-base'
           )}
         >
           OpsKnight

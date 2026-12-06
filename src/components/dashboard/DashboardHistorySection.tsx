@@ -226,12 +226,27 @@ export function formatTrendBucket(key: string | undefined, fallback = ''): strin
 const CREATED_TEXT = 'text-status-critical';
 const RESOLVED_TEXT = 'text-status-ok';
 
+/** Format raw escalation scheduling markers (`[[scheduledAt=ISO]]`) into readable timestamps. */
+export function formatActivityMessage(message: string): string {
+  return message.replace(/\[\[scheduledAt=([^\]]+)\]\]/g, (_match, iso: string) => {
+    const at = new Date(iso);
+    if (Number.isNaN(at.getTime())) return iso;
+    return at.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  });
+}
+
 /** Created vs resolved area chart in plain SVG (no chart runtime on the dashboard). */
 function FlowChart({
   series,
 }: {
   series: Array<{ key?: string; label: string; count: number; resolveCount: number }>;
 }) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   if (series.length < 2) {
     return (
       <div className="flex h-40 flex-col items-center justify-center gap-1 text-center">
@@ -259,113 +274,200 @@ function FlowChart({
   const slot = width / (series.length - 1);
   const totalCreated = series.reduce((sum, point) => sum + point.count, 0);
   const totalResolved = series.reduce((sum, point) => sum + point.resolveCount, 0);
+  const activePoint = hoveredIndex !== null ? (series.at(hoveredIndex) ?? null) : null;
+  const activeXPct =
+    hoveredIndex !== null
+      ? Math.min(84, Math.max(16, (hoveredIndex / (series.length - 1)) * 100))
+      : 50;
+
   return (
-    <figure>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio="none"
-        className="h-40 w-full"
-        role="img"
-        aria-label={`${totalCreated} incidents created and ${totalResolved} resolved in this period`}
-      >
-        <defs>
-          {/* Series colours are the status tokens, applied through currentColor. */}
-          <linearGradient id="flow-created" x1="0" y1="0" x2="0" y2="1" className={CREATED_TEXT}>
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-          <linearGradient id="flow-resolved" x1="0" y1="0" x2="0" y2="1" className={RESOLVED_TEXT}>
-            <stop offset="0%" stopColor="currentColor" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {/* Reference guide gridlines */}
-        <line
-          x1="0"
-          y1={height * 0.25}
-          x2={width}
-          y2={height * 0.25}
-          stroke="currentColor"
-          strokeDasharray="3 3"
-          className="text-border"
-        />
-        <line
-          x1="0"
-          y1={height * 0.5}
-          x2={width}
-          y2={height * 0.5}
-          stroke="currentColor"
-          strokeDasharray="3 3"
-          className="text-border"
-        />
-        <line
-          x1="0"
-          y1={height * 0.75}
-          x2={width}
-          y2={height * 0.75}
-          stroke="currentColor"
-          strokeDasharray="3 3"
-          className="text-border"
-        />
-
-        <path d={area('count')} fill="url(#flow-created)" />
-        <path
-          d={line('count')}
-          fill="none"
-          stroke="currentColor"
-          className={CREATED_TEXT}
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path d={area('resolveCount')} fill="url(#flow-resolved)" />
-        <path
-          d={line('resolveCount')}
-          fill="none"
-          stroke="currentColor"
-          className={RESOLVED_TEXT}
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-        />
-
-        {series.map((point, index) => (
-          <rect
-            key={point.key ?? index}
-            x={Math.max(0, x(index) - slot / 2)}
-            y={0}
-            width={slot}
-            height={height}
-            fill="transparent"
-            className="hover:fill-foreground/4"
+    <figure className="relative">
+      <div className="relative flex items-stretch gap-2">
+        <div
+          aria-hidden
+          className="flex flex-col justify-between py-1 text-right font-mono text-[10px] tabular-nums text-muted-foreground/80 select-none"
+        >
+          <span>{max}</span>
+          <span>{max > 1 ? Math.round(max / 2) : ''}</span>
+          <span>0</span>
+        </div>
+        <div className="relative min-w-0 flex-1" onMouseLeave={() => setHoveredIndex(null)}>
+          {activePoint && hoveredIndex !== null && (
+            <div
+              role="status"
+              data-testid="flow-chart-tooltip"
+              style={{ left: `${activeXPct}%` }}
+              className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-md border border-border bg-popover/95 px-2.5 py-1.5 text-2xs shadow-md backdrop-blur-xs whitespace-nowrap"
+            >
+              <div className="font-semibold text-foreground">
+                {formatTrendBucket(activePoint.key, activePoint.label)}
+              </div>
+              <div className="mt-0.5 flex items-center gap-2.5 tabular-nums text-muted-foreground">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
+                  {activePoint.count} created
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden />
+                  {activePoint.resolveCount} resolved
+                </span>
+              </div>
+            </div>
+          )}
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            preserveAspectRatio="none"
+            className="h-40 w-full"
+            role="img"
+            aria-label={`${totalCreated} incidents created and ${totalResolved} resolved in this period`}
           >
-            <title>{`${formatTrendBucket(point.key, point.label)}: ${point.count} created · ${point.resolveCount} resolved`}</title>
-          </rect>
-        ))}
+            <defs>
+              {/* Series colours are the status tokens, applied through currentColor. */}
+              <linearGradient
+                id="flow-created"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+                className={CREATED_TEXT}
+              >
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient
+                id="flow-resolved"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+                className={RESOLVED_TEXT}
+              >
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {/* Reference guide gridlines */}
+            <line
+              x1="0"
+              y1={height * 0.25}
+              x2={width}
+              y2={height * 0.25}
+              stroke="currentColor"
+              strokeDasharray="3 3"
+              className="text-border"
+            />
+            <line
+              x1="0"
+              y1={height * 0.5}
+              x2={width}
+              y2={height * 0.5}
+              stroke="currentColor"
+              strokeDasharray="3 3"
+              className="text-border"
+            />
+            <line
+              x1="0"
+              y1={height * 0.75}
+              x2={width}
+              y2={height * 0.75}
+              stroke="currentColor"
+              strokeDasharray="3 3"
+              className="text-border"
+            />
 
-        {/* Pulse end markers */}
-        {series.length > 0 && (
-          <>
-            <circle
-              cx={x(series.length - 1)}
-              cy={y(series.at(-1)?.count ?? 0)}
-              r="3.5"
-              fill="currentColor"
-              className={cn(CREATED_TEXT, 'stroke-card stroke-2')}
+            <path d={area('count')} fill="url(#flow-created)" />
+            <path
+              d={line('count')}
+              fill="none"
+              stroke="currentColor"
+              className={CREATED_TEXT}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
             />
-            <circle
-              cx={x(series.length - 1)}
-              cy={y(series.at(-1)?.resolveCount ?? 0)}
-              r="3.5"
-              fill="currentColor"
-              className={cn(RESOLVED_TEXT, 'stroke-card stroke-2')}
+            <path d={area('resolveCount')} fill="url(#flow-resolved)" />
+            <path
+              d={line('resolveCount')}
+              fill="none"
+              stroke="currentColor"
+              className={RESOLVED_TEXT}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
             />
-          </>
-        )}
-      </svg>
-      <figcaption className="mt-1 flex justify-between gap-2 text-2xs tabular-nums text-muted-foreground">
+
+            {hoveredIndex !== null && (
+              <line
+                x1={x(hoveredIndex)}
+                y1={0}
+                x2={x(hoveredIndex)}
+                y2={height}
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+                className="text-foreground/35"
+              />
+            )}
+
+            {series.map((point, index) => (
+              <rect
+                key={point.key ?? index}
+                x={Math.max(0, x(index) - slot / 2)}
+                y={0}
+                width={slot}
+                height={height}
+                fill="transparent"
+                onMouseEnter={() => setHoveredIndex(index)}
+                className="cursor-crosshair"
+              >
+                <title>{`${formatTrendBucket(point.key, point.label)}: ${point.count} created · ${point.resolveCount} resolved`}</title>
+              </rect>
+            ))}
+
+            {/* Focus or latest pulse end markers */}
+            {hoveredIndex !== null && activePoint ? (
+              <>
+                <circle
+                  cx={x(hoveredIndex)}
+                  cy={y(activePoint.count)}
+                  r="4"
+                  fill="currentColor"
+                  className={cn(CREATED_TEXT, 'stroke-card stroke-2')}
+                />
+                <circle
+                  cx={x(hoveredIndex)}
+                  cy={y(activePoint.resolveCount)}
+                  r="4"
+                  fill="currentColor"
+                  className={cn(RESOLVED_TEXT, 'stroke-card stroke-2')}
+                />
+              </>
+            ) : (
+              series.length > 0 && (
+                <>
+                  <circle
+                    cx={x(series.length - 1)}
+                    cy={y(series.at(-1)?.count ?? 0)}
+                    r="3.5"
+                    fill="currentColor"
+                    className={cn(CREATED_TEXT, 'stroke-card stroke-2')}
+                  />
+                  <circle
+                    cx={x(series.length - 1)}
+                    cy={y(series.at(-1)?.resolveCount ?? 0)}
+                    r="3.5"
+                    fill="currentColor"
+                    className={cn(RESOLVED_TEXT, 'stroke-card stroke-2')}
+                  />
+                </>
+              )
+            )}
+          </svg>
+        </div>
+      </div>
+      <figcaption className="mt-1 flex justify-between gap-2 pl-7 text-2xs tabular-nums text-muted-foreground">
         <span>{formatTrendBucket(series[0]?.key, series[0]?.label)}</span>
         <span className="tabular-nums">
           Peak {max} per {hourly ? 'hour' : 'day'}
@@ -487,6 +589,7 @@ function ActivityTimeline() {
           <ol className="flex flex-col gap-2" role="list" aria-label="Recent activity log">
             {visible.map(item => {
               const { icon: Icon, tone } = activityIcon(item.type);
+              const formattedMessage = formatActivityMessage(item.message);
               return (
                 <li key={item.id} role="listitem">
                   <Link
@@ -506,9 +609,9 @@ function ActivityTimeline() {
                       <div className="flex items-center justify-between gap-2">
                         <p
                           className="truncate text-xs font-medium text-foreground"
-                          title={item.message}
+                          title={formattedMessage}
                         >
-                          {item.message}
+                          {formattedMessage}
                         </p>
                         <span className="shrink-0 text-2xs tabular-nums text-muted-foreground">
                           {formatIncidentAge(item.createdAt, now)} ago

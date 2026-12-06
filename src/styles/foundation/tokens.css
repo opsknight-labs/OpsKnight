@@ -28,14 +28,14 @@
       these variables). Steps from sm upward grow by ~1.13–1.2; 4xl/5xl are
       display steps for hero numerals. Each step carries its line height and
       tracking. Sizes are rem, so they follow the density root below. */
-   --font-size-2xs: 0.6875rem;
-   --font-size-2xs--line-height: 1rem;
-   --font-size-2xs--letter-spacing: 0.02em;
-   --font-size-xs: 0.75rem;
-   --font-size-xs--line-height: 1.1rem;
-   --font-size-xs--letter-spacing: 0.01em;
-   --font-size-sm: 0.8125rem;
-   --font-size-sm--line-height: 1.25rem;
+   --font-size-2xs: 0.75rem;
+   --font-size-2xs--line-height: 1.05rem;
+   --font-size-2xs--letter-spacing: 0.015em;
+   --font-size-xs: 0.8125rem;
+   --font-size-xs--line-height: 1.15rem;
+   --font-size-xs--letter-spacing: 0.005em;
+   --font-size-sm: 0.875rem;
+   --font-size-sm--line-height: 1.3rem;
    --font-size-sm--letter-spacing: 0;
    --font-size-base: 0.9375rem;
    --font-size-base--line-height: 1.5rem;
@@ -312,14 +312,14 @@
 @media (min-width: 769px) and (max-width: 1536px) and (pointer: fine),
        (min-width: 769px) and (max-height: 860px) and (pointer: fine) {
    :root {
-      --density-scale: 0.9;
+      --density-scale: 0.95;
    }
 }
 
 @media (min-width: 769px) and (max-width: 1280px) and (pointer: fine),
        (min-width: 769px) and (max-height: 740px) and (pointer: fine) {
    :root {
-      --density-scale: 0.875;
+      --density-scale: 0.92;
    }
 }
 
@@ -333,7 +333,7 @@ html[data-density='compact'] {
 
 @media (min-width: 769px) and (pointer: fine) {
    html[data-density='compact'] {
-      --density-scale: 0.9;
+      --density-scale: 0.92;
    }
 }
 

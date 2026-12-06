@@ -372,7 +372,7 @@ export default function StatusBar({ shifts, counts, health, renderedAt }: Status
     <footer
       id="status-bar"
       aria-label="Status bar"
-      className="status-bar ok-inverse-surface fixed bottom-0 right-0 z-40 hidden h-7 select-none items-center gap-1 border-t border-border bg-background px-2 text-xs text-muted-foreground lg:flex lg:[html[data-squire-bar=on]_&]:pr-[5rem]"
+      className="status-bar ok-inverse-surface fixed bottom-0 right-0 z-40 hidden h-7 select-none items-center gap-1 border-t border-border bg-background px-2 text-xs text-muted-foreground lg:flex lg:[html[data-squire-bar=on]_&]:pr-[5.25rem]"
     >
       <OnCallItem shifts={shifts} renderedAt={renderedAt} />
       <MyWorkItem counts={stats.counts} />

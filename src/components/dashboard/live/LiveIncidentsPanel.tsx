@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowDownWideNarrow,
   ArrowRight,
+  Check,
   CheckCircle2,
   Download,
   Keyboard,
@@ -12,6 +13,7 @@ import {
   MoreHorizontal,
   Play,
   RefreshCw,
+  UserPlus,
   X,
 } from 'lucide-react';
 import {
@@ -47,7 +49,12 @@ import {
 import { useLiveDashboard, type LiveDensity } from './LiveDashboardProvider';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { LIVE_ROW_GRID, LIVE_ROW_GRID_TV, LiveIncidentRow } from './LiveIncidentRow';
-import { LiveActiveFilters, LiveToolbar, type LiveDirectoryOption } from './LiveFilterBar';
+import {
+  LiveActiveFilters,
+  LiveQuickViews,
+  LiveToolbar,
+  type LiveDirectoryOption,
+} from './LiveFilterBar';
 import { enterFullscreen, isFullscreenSupported } from '@/lib/fullscreen';
 
 function healthCopy(health: LiveConnectionHealth): { label: string; dot: string; text: string } {
@@ -217,6 +224,9 @@ export default function LiveIncidentsPanel({
     olderError,
     loadOlder,
     catchingUp,
+    bulkAcknowledge,
+    bulkAssignToMe,
+    bulkResolve,
   } = live;
   const wallboard = variant === 'wallboard';
   // Desktop cockpit: the panel is viewport-sized and scrolls internally, so render every loaded
@@ -224,7 +234,9 @@ export default function LiveIncidentsPanel({
   const fill = useMediaQuery('(min-width: 1280px)') || wallboard;
   const [expanded, setExpanded] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-  const [busy, setBusy] = useState<Record<string, 'ack' | 'assign'>>({});
+  const [busy, setBusy] = useState<Record<string, 'ack' | 'assign' | 'resolve' | 'note'>>({});
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const listRef = useRef<HTMLUListElement | null>(null);
 
   const visible = useMemo(
@@ -239,12 +251,65 @@ export default function LiveIncidentsPanel({
   const health_ = healthCopy(health);
   const isQueryLoading = loading && snapshot !== null;
 
-  // Reset keyboard focus whenever the query changes.
+  // Reset keyboard focus and selection whenever the query changes.
   const [focusQueryKey, setFocusQueryKey] = useState(() => liveQueryKey(query));
   if (focusQueryKey !== liveQueryKey(query)) {
     setFocusQueryKey(liveQueryKey(query));
     setFocusedIndex(null);
+    if (selectedIds.size > 0) setSelectedIds(new Set());
   }
+
+  const toggleChecked = useCallback((id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const selectedIncidents = useMemo(
+    () => visible.filter(item => selectedIds.has(item.id)),
+    [selectedIds, visible]
+  );
+
+  const runBulk = useCallback(
+    async (action: 'ack' | 'assign' | 'resolve') => {
+      if (bulkBusy || selectedIncidents.length === 0) return;
+      setBulkBusy(true);
+      try {
+        if (action === 'ack') {
+          const ackable = selectedIncidents.filter(
+            item => item.status === 'OPEN' && canAcknowledgeIncident(item)
+          );
+          if (ackable.length > 0) await bulkAcknowledge?.(ackable);
+        } else if (action === 'assign') {
+          const assignable = selectedIncidents.filter(
+            item => canAssignSelf && item.assignee?.id !== currentUserId
+          );
+          if (assignable.length > 0) await bulkAssignToMe?.(assignable);
+        } else if (action === 'resolve') {
+          const resolvable = selectedIncidents.filter(
+            item => String(item.status) !== 'RESOLVED' && canAcknowledgeIncident(item)
+          );
+          if (resolvable.length > 0) await bulkResolve?.(resolvable);
+        }
+        setSelectedIds(new Set());
+      } finally {
+        setBulkBusy(false);
+      }
+    },
+    [
+      bulkAcknowledge,
+      bulkAssignToMe,
+      bulkBusy,
+      bulkResolve,
+      canAcknowledgeIncident,
+      canAssignSelf,
+      currentUserId,
+      selectedIncidents,
+    ]
+  );
 
   const acknowledge = useCallback(
     async (incident: LiveIncident) => {
@@ -477,7 +542,7 @@ export default function LiveIncidentsPanel({
     >
       <header
         className={
-          wallboard ? 'sr-only' : 'shrink-0 space-y-2 border-b border-border px-3 py-2.5 sm:px-4'
+          wallboard ? 'sr-only' : 'shrink-0 space-y-1.5 border-b border-border px-3 py-2 sm:px-4'
         }
       >
         {wallboard ? (
@@ -649,8 +714,77 @@ export default function LiveIncidentsPanel({
             </div>
           </div>
         )}
+        {!wallboard && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <LiveQuickViews />
+          </div>
+        )}
         {!wallboard && <LiveActiveFilters services={services} teams={teams} />}
       </header>
+
+      {!wallboard && selectedIncidents.length > 0 && (
+        <div
+          data-testid="live-bulk-bar"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-primary/20 bg-primary/5 px-3 py-1.5 sm:px-4"
+        >
+          <span className="text-xs font-semibold tabular-nums text-foreground">
+            {selectedIncidents.length} selected
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {canAcknowledge && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void runBulk('ack')}
+                data-testid="live-bulk-ack"
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors hover:brightness-95 disabled:opacity-50',
+                  toneClasses('elevated').soft
+                )}
+              >
+                <Check className="h-3 w-3" aria-hidden />
+                Acknowledge
+              </button>
+            )}
+            {canAssignSelf && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void runBulk('assign')}
+                data-testid="live-bulk-assign"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+              >
+                <UserPlus className="h-3 w-3" aria-hidden />
+                Assign to me
+              </button>
+            )}
+            {canAcknowledge && (
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => void runBulk('resolve')}
+                data-testid="live-bulk-resolve"
+                className={cn(
+                  'inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium hover:brightness-95 disabled:opacity-50',
+                  toneClasses('ok').soft
+                )}
+              >
+                <CheckCircle2 className="h-3 w-3" aria-hidden />
+                Resolve
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => setSelectedIds(new Set())}
+              data-testid="live-bulk-clear"
+              className="rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
 
       {!wallboard && snapshot && snapshot.pinned.length > 0 && (
         <div
@@ -795,6 +929,8 @@ export default function LiveIncidentsPanel({
                 highlighted={highlighted.has(incident.id)}
                 focused={focusedIndex === index}
                 isSelected={selectedIncidentId === incident.id}
+                checked={selectedIds.has(incident.id)}
+                onToggleChecked={toggleChecked}
                 canAcknowledge={canAcknowledge && !wallboard && canAcknowledgeIncident(incident)}
                 canAssignSelf={canAssignSelf && !wallboard}
                 isMine={incident.assignee?.id === currentUserId}

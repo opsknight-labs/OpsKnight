@@ -80,6 +80,8 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
     );
   }
 
+  const maxLoad = Math.max(5, ...activeAssignees.map(assignee => assignee.count));
+
   return (
     <div className="flex flex-col gap-2" role="list" aria-label="Team incident load">
       {activeAssignees.map(assignee => {
@@ -87,11 +89,14 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
         const loadTone = getLoadTone(assignee.count);
         const loadLabel =
           assignee.count >= 5 ? 'overloaded' : assignee.count >= 3 ? 'busy' : 'normal';
+        const pct = Math.max(6, Math.min(100, Math.round((assignee.count / maxLoad) * 100)));
 
         return (
-          <div
+          <Link
             key={assignee.id}
-            className="flex flex-col gap-2 rounded-md border border-border bg-card p-2.5"
+            href={`/incidents?filter=all_open&assignee=${encodeURIComponent(assignee.id)}`}
+            title={`Inspect open incidents assigned to ${displayName}`}
+            className="group flex flex-col gap-2 rounded-md border border-border bg-card p-2.5 outline-hidden transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
             role="listitem"
             aria-label={`${displayName}: ${assignee.count} incidents, ${loadLabel}`}
           >
@@ -99,7 +104,10 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
               {/* Name */}
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <UserAvatar userId={assignee.id} name={assignee.name} size="xs" aria-hidden />
-                <span className="truncate text-xs font-medium text-foreground" title={displayName}>
+                <span
+                  className="truncate text-xs font-medium text-foreground group-hover:underline"
+                  title={displayName}
+                >
                   {displayName}
                 </span>
               </div>
@@ -114,17 +122,17 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
                 {assignee.count}
               </div>
             </div>
-            {/* Progress bar */}
+            {/* Relative workload bar with threshold tone */}
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className={cn(
                   'h-full rounded-full transition-[width] duration-200',
                   loadTone.solid
                 )}
-                style={{ width: `${Math.min(100, (assignee.count / 5) * 100)}%` }}
+                style={{ width: `${pct}%` }}
               />
             </div>
-          </div>
+          </Link>
         );
       })}
     </div>

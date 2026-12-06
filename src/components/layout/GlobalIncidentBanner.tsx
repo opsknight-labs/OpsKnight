@@ -168,7 +168,7 @@ export default function GlobalIncidentBanner() {
             </span>
 
             {isAcked ? (
-              <span className="px-1.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+              <span className="px-1.5 py-0.5 rounded text-2xs font-bold uppercase tracking-wider bg-amber-950/90 text-amber-200 border border-amber-500/45">
                 Acknowledged
               </span>
             ) : (

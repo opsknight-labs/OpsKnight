@@ -243,9 +243,9 @@ steps.
 
 | Step   | rem    | px @16 | Line height | Typical use                                              |
 | ------ | ------ | ------ | ----------- | -------------------------------------------------------- |
-| `2xs`  | 0.6875 | 11     | 1rem        | Badge text, chart ticks                                  |
-| `xs`   | 0.75   | 12     | 1.1rem      | Meta, captions, table headers, helper text               |
-| `sm`   | 0.8125 | 13     | 1.25rem     | **Default UI text**: table cells, inputs, buttons, menus |
+| `2xs`  | 0.75   | 12     | 1.05rem     | Badge text, chart ticks, eyebrows                        |
+| `xs`   | 0.8125 | 13     | 1.15rem     | Meta, captions, table headers, helper text               |
+| `sm`   | 0.875  | 14     | 1.3rem      | **Default UI text**: table cells, inputs, buttons, menus |
 | `base` | 0.9375 | 15     | 1.5rem      | Prose, descriptions, long-form                           |
 | `lg`   | 1.0625 | 17     | 1.625rem    | Section and dialog titles                                |
 | `xl`   | 1.25   | 20     | 1.75rem     | Card hero titles, mobile page titles                     |
@@ -294,8 +294,8 @@ px tokens (legacy radius, shadows, hairlines) stay fixed.
 
 | `html[data-density]`      | Phones (≤768px) | Small laptops (≤1280w or ≤740h) | Laptops (≤1536w or ≤860h) | Large displays |
 | ------------------------- | --------------- | ------------------------------- | ------------------------- | -------------- |
-| absent / `auto` (default) | 16px            | 14px                            | 14.4px                    | 16px           |
-| `compact`                 | 16px            | 14.4px                          | 14.4px                    | 14.4px         |
+| absent / `auto` (default) | 16px            | 14.72px                         | 15.2px                    | 16px           |
+| `compact`                 | 16px            | 14.72px                         | 14.72px                   | 14.72px        |
 | `comfortable`             | 16px            | 16px                            | 16px                      | 16px           |
 
 Phones always get 16px so iOS never zooms a focused field, and only fine pointers (mouse, trackpad)
