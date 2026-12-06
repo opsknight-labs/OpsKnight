@@ -48,8 +48,10 @@ import { Badge } from '@/components/ui/shadcn/badge';
 import { EmptyState } from './feedback/EmptyState';
 import OneTimeSecretBanner from './OneTimeSecretBanner';
 import ScopeSelectorGrouped from './ScopeSelectorGrouped';
+import { SettingsSelect } from './form-kit';
 import {
   Key,
+  Search,
   XCircle,
   Loader2,
   Terminal,
@@ -260,26 +262,32 @@ export default function ApiKeysPanel({
           >
             <input type="hidden" name="tab" value="api-keys" />
             <div className="relative flex-1 min-w-[200px]">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
+                aria-hidden="true"
+              />
               <Input
                 name="kq"
                 defaultValue={inventory.q}
                 aria-label="Search keys"
                 placeholder="Search by name, prefix, or owner..."
-                className="h-9 text-xs bg-background"
+                className="h-9 pl-8 text-xs"
               />
             </div>
-            <select
+            <SettingsSelect
               name="kstatus"
               defaultValue={inventory.status}
               aria-label="Key status"
-              className="h-9 text-xs rounded-md border border-input bg-background px-2 min-w-[140px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="ALL">All statuses</option>
-              <option value="ACTIVE">Active only</option>
-              <option value="REVOKED">Revoked</option>
-              <option value="EXPIRED">Expired</option>
-            </select>
-            <Button type="submit" variant="outline" size="sm" className="h-9">
+              submitOnChange
+              className="h-9 text-xs sm:w-[155px]"
+              options={[
+                { value: 'ALL', label: 'All statuses' },
+                { value: 'ACTIVE', label: 'Active only' },
+                { value: 'REVOKED', label: 'Revoked' },
+                { value: 'EXPIRED', label: 'Expired' },
+              ]}
+            />
+            <Button type="submit" variant="outline" size="sm" className="sr-only">
               Apply
             </Button>
             {(isFiltered || inventory.hasCursor) && (
@@ -525,18 +533,19 @@ export default function ApiKeysPanel({
                 <Label htmlFor="modal-expiration-days" className="text-xs font-semibold">
                   Expiration Duration
                 </Label>
-                <select
+                <SettingsSelect
                   id="modal-expiration-days"
                   name="expirationDays"
                   defaultValue="90"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-2xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <option value="7">7 days (Short-lived test)</option>
-                  <option value="30">30 days</option>
-                  <option value="90">90 days (Recommended)</option>
-                  <option value="180">180 days</option>
-                  <option value="365">1 year</option>
-                </select>
+                  className="h-9 text-xs"
+                  options={[
+                    { value: '7', label: '7 days (Short-lived test)' },
+                    { value: '30', label: '30 days' },
+                    { value: '90', label: '90 days (Recommended)' },
+                    { value: '180', label: '180 days' },
+                    { value: '365', label: '1 year' },
+                  ]}
+                />
                 <p className="text-2xs text-muted-foreground">
                   Key is automatically rejected after expiration
                 </p>

@@ -653,7 +653,7 @@ print(response.json())`;
           className="w-full"
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-            <TabsList className="h-8 bg-muted/60">
+            <TabsList className="flex h-auto w-full flex-wrap gap-1 bg-muted/60 sm:w-auto">
               <TabsTrigger value="curl" className="text-xs gap-1.5 h-7">
                 <Terminal className="h-3 w-3" />
                 cURL

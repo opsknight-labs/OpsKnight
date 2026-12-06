@@ -24,6 +24,7 @@ import {
   initialActionState,
   labelClass,
   ReplaySummary,
+  SettingsSelect,
   touchButton,
   useFormatAt,
   type Option,
@@ -319,30 +320,30 @@ export default function SuppressionRuleBuilder({
           <label htmlFor={`${id}-effect`} className={labelClass}>
             Effect
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-effect`}
             value={effect}
-            onChange={event => setEffect(event.target.value as 'SUPPRESS' | 'DOWNGRADE')}
-            className={fieldClass}
-          >
-            <option value="SUPPRESS">Suppress (never page)</option>
-            <option value="DOWNGRADE">Downgrade urgency</option>
-          </select>
+            onValueChange={next => setEffect(next as 'SUPPRESS' | 'DOWNGRADE')}
+            options={[
+              { value: 'SUPPRESS', label: 'Suppress (never page)' },
+              { value: 'DOWNGRADE', label: 'Downgrade urgency' },
+            ]}
+          />
         </div>
         {effect === 'DOWNGRADE' && (
           <div className="space-y-1">
             <label htmlFor={`${id}-du`} className={labelClass}>
               Downgrade to
             </label>
-            <select
+            <SettingsSelect
               id={`${id}-du`}
               value={downgradeUrgency}
-              onChange={event => setDowngradeUrgency(event.target.value as 'LOW' | 'MEDIUM')}
-              className={fieldClass}
-            >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-            </select>
+              onValueChange={next => setDowngradeUrgency(next as 'LOW' | 'MEDIUM')}
+              options={[
+                { value: 'LOW', label: 'LOW' },
+                { value: 'MEDIUM', label: 'MEDIUM' },
+              ]}
+            />
           </div>
         )}
         <CoversCriticalField
@@ -370,23 +371,20 @@ export default function SuppressionRuleBuilder({
           <label htmlFor={`${id}-expiry`} className={labelClass}>
             Expires
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-expiry`}
             value={expiry}
-            onChange={event => {
-              setExpiry(event.target.value as ExpiryPreset);
+            onValueChange={next => {
+              setExpiry(next as ExpiryPreset);
               setErrors(current => ({ ...current, expiry: undefined }));
             }}
-            className={fieldClass}
             aria-invalid={errors.expiry ? true : undefined}
             aria-describedby={errors.expiry ? `${id}-expiry-error` : undefined}
-          >
-            {EXPIRY_PRESETS.map(preset => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
+            options={EXPIRY_PRESETS.map(preset => ({
+              value: preset.id,
+              label: preset.label,
+            }))}
+          />
           <FieldError id={`${id}-expiry-error`} message={errors.expiry} />
         </div>
         {expiry === 'custom' && (

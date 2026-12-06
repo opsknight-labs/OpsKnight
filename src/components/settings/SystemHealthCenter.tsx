@@ -722,7 +722,7 @@ function HealthHistoryRibbon({
             <div
               role="group"
               aria-label="History range"
-              className="flex rounded-md border border-border"
+              className="flex rounded-md border border-border bg-background/60 p-0.5"
             >
               {(['24h', '7d'] as const).map(option => (
                 <button
@@ -734,8 +734,10 @@ function HealthHistoryRibbon({
                     setSelectedIndex(null);
                   }}
                   className={cn(
-                    'px-1.5 py-0.5 font-mono text-2xs',
-                    range === option ? 'bg-muted text-foreground' : 'text-muted-foreground'
+                    'h-7 rounded-sm px-2.5 font-mono text-2xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    range === option
+                      ? 'bg-muted text-foreground shadow-2xs'
+                      : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
                   {option}

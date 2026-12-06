@@ -186,7 +186,7 @@ export default function McpConnectGuide({
     <div className="space-y-5">
       <DetailTabs
         label="Assistant"
-        layout="auto"
+        layout="grid"
         syncWithUrl={false}
         activeTab={tab}
         onTabChange={choose}

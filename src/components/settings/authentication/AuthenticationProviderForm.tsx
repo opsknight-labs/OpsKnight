@@ -3,6 +3,7 @@ import { copyAuthenticationText } from './clipboard';
 import { useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import {
   Dialog,
   DialogContent,
@@ -523,29 +524,33 @@ export default function AuthenticationProviderForm() {
                   'Optional Auth0 Organization ID. It is never sent for another provider.'
                 )}
 
-              <label className="block space-y-1.5 text-sm">
-                <span className="font-semibold text-foreground text-xs uppercase tracking-wider">
+              <div className="space-y-1.5 text-sm">
+                <label
+                  htmlFor="auth-token-endpoint-method"
+                  className="block font-semibold text-foreground text-xs uppercase tracking-wider"
+                >
                   Client authentication at the token endpoint
-                </span>
-                <select
-                  className={inputClass}
+                </label>
+                <SettingsSelect
+                  id="auth-token-endpoint-method"
                   value={configuration.tokenEndpointAuthMethod}
                   disabled={pending}
-                  onChange={event =>
+                  onValueChange={next =>
                     update(
                       'tokenEndpointAuthMethod',
-                      event.target.value as 'client_secret_basic' | 'client_secret_post'
+                      next as 'client_secret_basic' | 'client_secret_post'
                     )
                   }
-                >
-                  <option value="client_secret_basic">HTTP Basic · client_secret_basic</option>
-                  <option value="client_secret_post">Request body · client_secret_post</option>
-                </select>
+                  options={[
+                    { value: 'client_secret_basic', label: 'HTTP Basic · client_secret_basic' },
+                    { value: 'client_secret_post', label: 'Request body · client_secret_post' },
+                  ]}
+                />
                 <span className="text-xs text-muted-foreground block">
                   Choose the method your provider advertises. Discovery checks support before
                   staging.
                 </span>
-              </label>
+              </div>
 
               {field(
                 'Additional scopes',

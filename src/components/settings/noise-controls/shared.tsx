@@ -8,7 +8,12 @@ import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
 import type { SimulationOutcome } from '@/lib/intelligence/noise-controls/simulation';
 
-export { ActionMessage, fieldClass, labelClass } from '@/components/settings/form-kit';
+export {
+  ActionMessage,
+  SettingsSelect,
+  fieldClass,
+  labelClass,
+} from '@/components/settings/form-kit';
 
 /** Buttons: 44 px on touch screens. */
 export const touchButton = 'h-11 sm:h-10';

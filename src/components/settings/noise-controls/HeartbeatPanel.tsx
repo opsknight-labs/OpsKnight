@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   ActionMessage,
+  SettingsSelect,
   fieldClass,
   initialActionState,
   labelClass,
@@ -192,11 +193,16 @@ export default function HeartbeatPanel({
             <label htmlFor={`${id}-urg`} className={labelClass}>
               Urgency when missing
             </label>
-            <select id={`${id}-urg`} name="urgency" className={fieldClass} defaultValue="MEDIUM">
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-            </select>
+            <SettingsSelect
+              id={`${id}-urg`}
+              name="urgency"
+              defaultValue="MEDIUM"
+              options={[
+                { value: 'LOW', label: 'LOW' },
+                { value: 'MEDIUM', label: 'MEDIUM' },
+                { value: 'HIGH', label: 'HIGH' },
+              ]}
+            />
           </div>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-5">
             <Button type="submit" disabled={pending} className={touchButton}>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import {
   getScimRoleMappingAction,
   previewScimRoleMappingAction,
@@ -34,6 +35,7 @@ export default function ScimRoleMapping({
   const [impact, setImpact] = useState<Impact | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const roleSelectId = useId();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   useEffect(() => {
@@ -86,27 +88,30 @@ export default function ScimRoleMapping({
           {notice}
         </p>
       )}
-      <label className="block text-sm">
-        OpsKnight system role
-        <select
+      <div className="space-y-1 text-sm">
+        <label htmlFor={roleSelectId} className="block font-medium">
+          OpsKnight system role
+        </label>
+        <SettingsSelect
+          id={roleSelectId}
           aria-label="OpsKnight system role"
-          className="w-full rounded-md border bg-background px-3 py-2 text-sm"
           disabled={!group || busy}
           value={role}
-          onChange={e => {
-            setRole(e.target.value as Role | '');
+          onValueChange={next => {
+            setRole(next as Role | '');
             setImpact(null);
             setNotice('');
           }}
-        >
-          <option value="">No role mapping</option>
-          <option value="ADMIN">Admin</option>
-          <option value="RESPONDER">Responder</option>
-          <option value="AUDITOR">Auditor</option>
-          <option value="USER">User</option>
-          <option value="STAKEHOLDER">Stakeholder</option>
-        </select>
-      </label>
+          options={[
+            { value: '', label: 'No role mapping' },
+            { value: 'ADMIN', label: 'Admin' },
+            { value: 'RESPONDER', label: 'Responder' },
+            { value: 'AUDITOR', label: 'Auditor' },
+            { value: 'USER', label: 'User' },
+            { value: 'STAKEHOLDER', label: 'Stakeholder' },
+          ]}
+        />
+      </div>
       <Button
         type="button"
         variant="outline"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useId } from 'react';
 import {
   adoptResponseWeightsAction,
   adoptRunbookWeightsAction,
@@ -16,7 +16,7 @@ import {
 } from '@/app/(app)/settings/intelligence/insights/actions';
 import { Button } from '@/components/ui/shadcn/button';
 import { DIGEST_DAYS } from '@/lib/intelligence/digest/contract';
-import { ActionMessage as Message } from '@/components/settings/form-kit';
+import { ActionMessage as Message, SettingsSelect } from '@/components/settings/form-kit';
 
 const initial: InsightsActionState = { message: '', ok: false };
 
@@ -108,8 +108,6 @@ export function ApplySuggestionForm({
 }
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const selectClass =
-  'h-9 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
 export function DigestSettingsForm({
   settings,
@@ -119,6 +117,7 @@ export function DigestSettingsForm({
   canManage: boolean;
 }) {
   const [state, action, pending] = useActionState(saveDigestSettingsAction, initial);
+  const selectId = useId();
   const disabled = !canManage || pending;
   return (
     <form action={action} className="space-y-4 py-3">
@@ -140,36 +139,38 @@ export function DigestSettingsForm({
         </span>
       </label>
       <div className="flex flex-wrap items-end gap-4">
-        <label className="space-y-1 text-sm">
-          <span className="block font-medium">Day</span>
-          <select
+        <div className="space-y-1 text-sm">
+          <label htmlFor={`${selectId}-day`} className="block font-medium">
+            Day
+          </label>
+          <SettingsSelect
+            id={`${selectId}-day`}
             name="dayOfWeek"
-            defaultValue={settings.dayOfWeek}
+            defaultValue={String(settings.dayOfWeek)}
             disabled={disabled}
-            className={selectClass}
-          >
-            {DIGEST_DAYS.map((day, index) => (
-              <option key={day} value={index}>
-                {day}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
-          <span className="block font-medium">Time (UTC)</span>
-          <select
+            className="sm:w-[150px]"
+            options={DIGEST_DAYS.map((day, index) => ({
+              value: String(index),
+              label: day,
+            }))}
+          />
+        </div>
+        <div className="space-y-1 text-sm">
+          <label htmlFor={`${selectId}-hour`} className="block font-medium">
+            Time (UTC)
+          </label>
+          <SettingsSelect
+            id={`${selectId}-hour`}
             name="hourUtc"
-            defaultValue={settings.hourUtc}
+            defaultValue={String(settings.hourUtc)}
             disabled={disabled}
-            className={selectClass}
-          >
-            {HOURS.map(hour => (
-              <option key={hour} value={hour}>
-                {String(hour).padStart(2, '0')}:00
-              </option>
-            ))}
-          </select>
-        </label>
+            className="sm:w-[120px]"
+            options={HOURS.map(hour => ({
+              value: String(hour),
+              label: `${String(hour).padStart(2, '0')}:00`,
+            }))}
+          />
+        </div>
         {canManage && (
           <Button type="submit" size="sm" disabled={pending}>
             {pending ? 'Saving…' : 'Save schedule'}

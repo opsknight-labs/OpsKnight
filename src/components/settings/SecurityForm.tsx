@@ -12,6 +12,8 @@ import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, KeyRound, Loader2, Lock } from 'lucide-react';
 import { isPasswordStrong } from '@/lib/password-strength';
 import { notify } from '@/lib/toast';
+import { appRoutes } from '@/lib/app-routes';
+import { captureCurrentReturnTarget, currentClientCallbackUrl } from '@/lib/auth-return-target';
 
 type Props = {
   hasPassword: boolean;
@@ -63,7 +65,10 @@ export default function SecurityForm({ hasPassword }: Props) {
         description: 'Signing you out so you can sign in with the new password.',
       });
       const timer = setTimeout(async () => {
-        await signOut({ callbackUrl: '/login' });
+        captureCurrentReturnTarget();
+        await signOut({
+          callbackUrl: appRoutes.login('desktop', currentClientCallbackUrl() || undefined),
+        });
       }, 1800);
       return () => clearTimeout(timer);
     }

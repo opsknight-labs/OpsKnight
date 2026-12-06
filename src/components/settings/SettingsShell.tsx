@@ -34,7 +34,7 @@ export default function SettingsShell({ children, isAdmin, isResponderOrAbove, i
       {hasContextualRail ? (
         children
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[212px_minmax(0,1fr)]">
+        <div className="grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
           <aside className={pathname === '/settings' ? 'hidden min-w-0 lg:block' : 'min-w-0'}>
             <WorkspaceSettingsNav
               isAdmin={isAdmin}

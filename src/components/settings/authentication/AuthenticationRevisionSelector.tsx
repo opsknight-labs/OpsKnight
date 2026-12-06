@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import {
   Dialog,
   DialogContent,
@@ -184,46 +185,37 @@ export default function AuthenticationRevisionSelector({
         </p>
       )}
 
-      <select
+      <SettingsSelect
+        native
         aria-label={label}
         value={selected?.id ?? ''}
         disabled={pending}
-        onChange={event => select(event.target.value)}
-        className="block h-11 w-full min-w-0 truncate rounded-xl border border-input bg-background px-3 text-sm shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-      >
-        {data.revisions.length === 0 && (
-          <option value="" disabled>
-            No saved configurations yet — save your provider connection first
-          </option>
-        )}
-        {activeRevisions.length > 0 && (
-          <optgroup label="Active">
-            {activeRevisions.map(revision => (
-              <option key={revision.id} value={revision.id}>
-                {optionLabel(revision)}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {stagedRevisions.length > 0 && (
-          <optgroup label={`Drafts — never activated (${stagedRevisions.length})`}>
-            {stagedRevisions.map((revision, index) => (
-              <option key={revision.id} value={revision.id}>
-                {`Draft ${stagedRevisions.length - index} · ${optionLabel(revision)}`}
-              </option>
-            ))}
-          </optgroup>
-        )}
-        {previousRevisions.length > 0 && (
-          <optgroup label="Previously active — rollback history">
-            {previousRevisions.map(revision => (
-              <option key={revision.id} value={revision.id}>
-                {optionLabel(revision)}
-              </option>
-            ))}
-          </optgroup>
-        )}
-      </select>
+        placeholder="No saved configurations yet — save your provider connection first"
+        onValueChange={select}
+        groups={[
+          {
+            label: 'Active',
+            options: activeRevisions.map(revision => ({
+              value: revision.id,
+              label: optionLabel(revision),
+            })),
+          },
+          {
+            label: `Drafts — never activated (${stagedRevisions.length})`,
+            options: stagedRevisions.map((revision, index) => ({
+              value: revision.id,
+              label: `Draft ${stagedRevisions.length - index} · ${optionLabel(revision)}`,
+            })),
+          },
+          {
+            label: 'Previously active — rollback history',
+            options: previousRevisions.map(revision => ({
+              value: revision.id,
+              label: optionLabel(revision),
+            })),
+          },
+        ]}
+      />
 
       {selected && (
         <div

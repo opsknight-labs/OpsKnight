@@ -98,11 +98,11 @@ export function useAuthenticationController({
     if (typeof window !== 'undefined') {
       const search = new URLSearchParams(window.location.search);
       search.set('authTab', tab);
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}?${search}${window.location.hash}`
-      );
+      const nextUrl = `${window.location.pathname}?${search}${window.location.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(window.history.state, '', nextUrl);
+      }
     }
   }, []);
   const [messageError, setMessageErrorState] = useState(false);
@@ -408,12 +408,18 @@ export function useAuthenticationController({
       : ['overview', 'connection', 'access', 'roles', 'policy', 'emergency', 'diagnostics'];
     const sync = () => {
       const tab = new URLSearchParams(window.location.search).get('authTab');
-      if (tab && allowed.includes(tab)) setActiveTab(tab as AuthenticationSection);
+      if (tab && allowed.includes(tab)) {
+        setActiveTabState(tab as AuthenticationSection);
+        setFailedSection(null);
+      } else {
+        setActiveTabState(initialData.section);
+        setFailedSection(null);
+      }
     };
     sync();
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, [emergencyOnly, setActiveTab]);
+  }, [emergencyOnly, initialData.section]);
   const update = <K extends keyof ProviderConfiguration>(
     key: K,
     value: ProviderConfiguration[K]

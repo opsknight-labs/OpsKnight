@@ -2,6 +2,11 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import {
+  underlineTabItemClass,
+  underlineTabListClass,
+  underlineTabNavClass,
+} from '@/components/ui/underline-tab-styles';
 import { cn } from '@/lib/utils';
 
 export type LinkTabItem = { href: string; label: string; icon?: ReactNode };
@@ -41,23 +46,21 @@ export function LinkTabs({
   const currentValue = (href: string) =>
     href !== activeHref ? undefined : href.startsWith('#') ? 'location' : 'page';
   return (
-    <nav aria-label={label} className={cn('min-w-0', className)}>
-      <div className="overflow-x-auto scrollbar-none rounded-xl border border-border/80 bg-muted/60 p-1">
-        <ul className="flex flex-nowrap items-center gap-1 md:flex-wrap">
+    <nav aria-label={label} className={cn('min-w-0 w-full', className)}>
+      <div className={underlineTabNavClass}>
+        <ul className={underlineTabListClass}>
           {items.map(item => {
             const active = item.href === activeHref;
             return (
-              <li key={item.href} className="shrink-0">
+              <li key={item.href} className="flex flex-1 shrink-0 p-0">
                 <Link
                   ref={active ? activeLinkRef : undefined}
                   href={item.href}
                   aria-current={currentValue(item.href)}
                   className={cn(
-                    'group inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none',
-                    compact ? 'gap-1.5 px-2.5 text-xs md:min-h-8' : 'gap-2 px-3 text-sm md:min-h-9',
-                    active
-                      ? 'bg-card text-foreground ring-1 ring-border'
-                      : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
+                    underlineTabItemClass(active, { compact }),
+                    compact ? 'min-h-11 gap-1.5 md:min-h-9' : 'min-h-11 gap-2 md:min-h-10',
+                    'rounded-none'
                   )}
                 >
                   {item.icon && (
@@ -65,7 +68,7 @@ export function LinkTabs({
                       className={cn(
                         iconSlot,
                         active
-                          ? 'text-foreground'
+                          ? 'text-primary'
                           : 'text-muted-foreground group-hover:text-foreground'
                       )}
                       aria-hidden="true"
@@ -73,7 +76,7 @@ export function LinkTabs({
                       {item.icon}
                     </span>
                   )}
-                  {item.label}
+                  <span>{item.label}</span>
                 </Link>
               </li>
             );
@@ -116,7 +119,7 @@ export function SectionLinkTabs({
   }, [ids]);
 
   return (
-    <div className="sticky top-0 z-20 -mx-1 border-b border-border/60 bg-background/95 px-1 py-1.5 backdrop-blur-sm supports-backdrop-filter:bg-background/85">
+    <div className="sticky top-0 z-20 -mx-1 bg-background/95 px-1 pt-1 backdrop-blur-sm supports-backdrop-filter:bg-background/85">
       <LinkTabs
         compact
         label="On this page"

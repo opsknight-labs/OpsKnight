@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Input } from '@/components/ui/shadcn/input';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { Loader2, Search } from 'lucide-react';
 
 type Admin = { id: string; email: string; name: string | null };
@@ -20,6 +21,7 @@ export default function AuthenticationAdminPicker({
   disabled?: boolean;
   disabledReason?: string;
 }) {
+  const selectId = useId();
   const [query, setQuery] = useState('');
   const [users, setUsers] = useState(initialAdmins);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -90,26 +92,28 @@ export default function AuthenticationAdminPicker({
           </div>
         </label>
       )}
-      <label className="block space-y-2 text-sm">
-        <span className="font-medium">{label}</span>
-        <select
-          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      <div className="space-y-2 text-sm">
+        <label htmlFor={selectId} className="block font-medium">
+          {label}
+        </label>
+        <SettingsSelect
+          id={selectId}
           value={value}
-          onChange={event => onChange(event.target.value)}
+          onValueChange={onChange}
           disabled={disabled}
-        >
-          <option value="">Select an active administrator</option>
-          {value && !users.some(user => user.id === value) && (
-            <option value={value}>{selected?.email ?? value}</option>
-          )}
-          {users.map(user => (
-            <option key={user.id} value={user.id}>
-              {user.name ? `${user.name} · ` : ''}
-              {user.email}
-            </option>
-          ))}
-        </select>
-      </label>
+          placeholder="Select an active administrator"
+          options={[
+            { value: '', label: 'Select an active administrator' },
+            ...(value && !users.some(user => user.id === value)
+              ? [{ value, label: selected?.email ?? value }]
+              : []),
+            ...users.map(user => ({
+              value: user.id,
+              label: `${user.name ? `${user.name} · ` : ''}${user.email}`,
+            })),
+          ]}
+        />
+      </div>
       {loading && (
         <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="h-3 w-3 animate-spin" />

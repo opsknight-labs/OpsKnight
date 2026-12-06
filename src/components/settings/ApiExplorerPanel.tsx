@@ -565,7 +565,7 @@ export default function ApiExplorerPanel({
                         Example Request
                       </h4>
                       <Tabs defaultValue="curl" className="w-full">
-                        <TabsList className="h-8 bg-muted/60 mb-2">
+                        <TabsList className="flex h-auto w-full flex-wrap gap-1 bg-muted/60 mb-2 sm:w-auto">
                           <TabsTrigger value="curl" className="text-xs gap-1.5 py-1">
                             <Terminal className="h-3 w-3" />
                             cURL

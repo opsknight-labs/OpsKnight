@@ -463,9 +463,13 @@ export default function JiraIntegrationPage({
                 type="button"
                 onClick={() => setShowApiToken(v => !v)}
                 aria-label={showApiToken ? 'Hide API token' : 'Show API token'}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {showApiToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showApiToken ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
@@ -546,9 +550,13 @@ export default function JiraIntegrationPage({
               type="button"
               onClick={() => setShowWebhookSecret(v => !v)}
               aria-label={showWebhookSecret ? 'Hide webhook secret' : 'Show webhook secret'}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {showWebhookSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showWebhookSecret ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
           <p id="webhookSecret-help" className="text-xs text-muted-foreground">
@@ -610,7 +618,7 @@ export default function JiraIntegrationPage({
         )}
       </section>
 
-      <div className="sticky bottom-4 z-10 rounded-lg border border-border bg-card p-4 shadow-md flex items-center justify-between gap-3">
+      <div className="rounded-lg border border-border bg-card p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-muted-foreground">
           {isDirty && (
             <Badge variant="outline" className="mr-2">

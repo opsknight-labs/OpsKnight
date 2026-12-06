@@ -13,6 +13,7 @@ import type { ComplianceEvaluationStatus, ComplianceFramework } from '@/lib/comp
 import { RuntimeStatusBadge } from './RuntimeStatusBadge';
 import { EvidenceIntegrityBadge } from './EvidenceIntegrityBadge';
 import { ControlDetailDrawer } from './ControlDetailDrawer';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { toneClasses } from '@/components/patterns';
 
 interface ControlsViewProps {
@@ -144,18 +145,19 @@ export function ControlsView({
           </div>
 
           {/* Status Filter */}
-          <select
+          <SettingsSelect
             value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value as ComplianceEvaluationStatus | 'ALL')}
+            onValueChange={next => setStatusFilter(next as ComplianceEvaluationStatus | 'ALL')}
             aria-label="Filter controls by status"
-            className="h-9 px-3 py-1 rounded-lg border bg-background/80 text-xs font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="IMPLEMENTED">Implemented</option>
-            <option value="PARTIAL">Partial</option>
-            <option value="ACTION_REQUIRED">Action Required</option>
-            <option value="UNVERIFIED">Unverified</option>
-          </select>
+            className="h-9 text-xs font-medium sm:w-[165px]"
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'IMPLEMENTED', label: 'Implemented' },
+              { value: 'PARTIAL', label: 'Partial' },
+              { value: 'ACTION_REQUIRED', label: 'Action Required' },
+              { value: 'UNVERIFIED', label: 'Unverified' },
+            ]}
+          />
         </div>
       </div>
 

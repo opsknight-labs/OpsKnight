@@ -146,7 +146,7 @@ export default function FormField(props: FormFieldProps) {
           style={{
             width: '100%',
             padding: 'var(--spacing-3) var(--spacing-4)',
-            border: `1px solid ${hasError ? 'var(--color-error, #ef4444)' : 'hsl(var(--border, 214.3 28% 86%))'}`,
+            border: `1px solid ${hasError ? 'var(--color-error, #ef4444)' : 'hsl(var(--ui-border))'}`,
             borderRadius: 'var(--radius-md)',
             backgroundColor: 'var(--bg-secondary)',
             color: 'var(--text-primary)',
@@ -158,7 +158,7 @@ export default function FormField(props: FormFieldProps) {
           onFocus={e => {
             e.currentTarget.style.borderColor = hasError
               ? 'var(--color-error, #ef4444)'
-              : 'hsl(var(--primary))';
+              : 'hsl(var(--ui-primary))';
             e.currentTarget.style.boxShadow = hasError
               ? '0 0 0 3px rgba(239, 68, 68, 0.15)'
               : '0 0 0 3px rgba(99, 102, 241, 0.18)';
@@ -166,7 +166,7 @@ export default function FormField(props: FormFieldProps) {
           onBlur={e => {
             e.currentTarget.style.borderColor = hasError
               ? 'var(--color-error, #ef4444)'
-              : 'hsl(var(--border, 214.3 28% 86%))';
+              : 'hsl(var(--ui-border))';
             e.currentTarget.style.boxShadow = 'none';
           }}
           aria-invalid={hasError}

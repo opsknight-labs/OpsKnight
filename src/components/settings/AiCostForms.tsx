@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useId, useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   deleteBudgetAction,
@@ -11,7 +11,11 @@ import {
 } from '@/app/(app)/settings/intelligence/ai/cost-actions';
 import type { AiBudgetView } from '@/lib/intelligence/ai/cost';
 import { formatUsd, PROVIDER_KINDS, type ModelPriceOverride } from '@/lib/intelligence/ai/pricing';
-import { ActionMessage as Status, fieldClass as inputClass } from '@/components/settings/form-kit';
+import {
+  ActionMessage as Status,
+  SettingsSelect,
+  fieldClass as inputClass,
+} from '@/components/settings/form-kit';
 
 const idle: CostActionState = { message: '', ok: true };
 const CAPABILITY_OPTIONS = [
@@ -35,6 +39,7 @@ function BudgetForm({
 }) {
   const [state, action, pending] = useActionState(saveBudgetAction, idle);
   const [scope, setScope] = useState<'TEAM' | 'CAPABILITY'>(budget?.scope ?? 'TEAM');
+  const formId = useId();
   return (
     <form action={action} className="grid gap-3 py-3 sm:grid-cols-2 lg:grid-cols-4">
       <input type="hidden" name="expectedRevision" value={budget?.revision ?? 0} />
@@ -46,42 +51,56 @@ function BudgetForm({
         </>
       ) : (
         <>
-          <label className="text-sm">
-            <span className={labelClass}>Applies to</span>
-            <select
+          <div className="text-sm">
+            <label htmlFor={`${formId}-scope`} className={labelClass}>
+              Applies to
+            </label>
+            <SettingsSelect
+              native
+              id={`${formId}-scope`}
               name="scope"
               value={scope}
-              onChange={event => setScope(event.target.value as 'TEAM' | 'CAPABILITY')}
+              onValueChange={next => setScope(next as 'TEAM' | 'CAPABILITY')}
               disabled={!canManage}
-              className={inputClass}
-            >
-              <option value="TEAM">A team</option>
-              <option value="CAPABILITY">A capability</option>
-            </select>
-          </label>
+              options={[
+                { value: 'TEAM', label: 'A team' },
+                { value: 'CAPABILITY', label: 'A capability' },
+              ]}
+            />
+          </div>
           {scope === 'TEAM' ? (
-            <label className="text-sm">
-              <span className={labelClass}>Team</span>
-              <select name="teamId" required disabled={!canManage} className={inputClass}>
-                <option value="">Choose a team</option>
-                {teams.map(team => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="text-sm">
+              <label htmlFor={`${formId}-team`} className={labelClass}>
+                Team
+              </label>
+              <SettingsSelect
+                native
+                id={`${formId}-team`}
+                name="teamId"
+                required
+                disabled={!canManage}
+                placeholder="Choose a team"
+                options={teams.map(team => ({ value: team.id, label: team.name }))}
+              />
+            </div>
           ) : (
-            <label className="text-sm">
-              <span className={labelClass}>Capability</span>
-              <select name="capability" required disabled={!canManage} className={inputClass}>
-                {CAPABILITY_OPTIONS.map(capability => (
-                  <option key={capability} value={capability}>
-                    {capability}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="text-sm">
+              <label htmlFor={`${formId}-cap`} className={labelClass}>
+                Capability
+              </label>
+              <SettingsSelect
+                native
+                id={`${formId}-cap`}
+                name="capability"
+                required
+                defaultValue={CAPABILITY_OPTIONS[0]}
+                disabled={!canManage}
+                options={CAPABILITY_OPTIONS.map(capability => ({
+                  value: capability,
+                  label: capability,
+                }))}
+              />
+            </div>
           )}
         </>
       )}
@@ -220,24 +239,23 @@ export interface ConfiguredModelPrice {
 
 function PriceForm({ price, canManage }: { price?: ModelPriceOverride; canManage: boolean }) {
   const [state, action, pending] = useActionState(saveModelPriceAction, idle);
+  const formId = useId();
   return (
     <form action={action} className="grid gap-3 py-3 sm:grid-cols-2 lg:grid-cols-4">
-      <label className="text-sm">
-        <span className={labelClass}>Provider kind</span>
-        <select
+      <div className="text-sm">
+        <label htmlFor={`${formId}-kind`} className={labelClass}>
+          Provider kind
+        </label>
+        <SettingsSelect
+          native
+          id={`${formId}-kind`}
           name="providerKind"
           defaultValue={price?.providerKind ?? 'OPENAI'}
           disabled={!canManage || Boolean(price)}
-          className={inputClass}
-        >
-          {PROVIDER_KINDS.map(kind => (
-            <option key={kind} value={kind}>
-              {kind}
-            </option>
-          ))}
-        </select>
+          options={PROVIDER_KINDS.map(kind => ({ value: kind, label: kind }))}
+        />
         {price && <input type="hidden" name="providerKind" value={price.providerKind} />}
-      </label>
+      </div>
       <label className="text-sm">
         <span className={labelClass}>Model (exact id)</span>
         <input

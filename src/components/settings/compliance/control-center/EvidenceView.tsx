@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { ShieldCheck, ShieldAlert, RefreshCw, Filter, Loader2, X } from 'lucide-react';
 import type { ComplianceEvidenceRecord } from '@/lib/compliance/evidence/types';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { ComplianceEvidenceViewer } from '../ComplianceEvidenceViewer';
 
 interface EvidenceViewProps {
@@ -195,32 +196,34 @@ export function EvidenceView({
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Type Filter */}
-          <select
+          <SettingsSelect
             value={typeFilter}
-            onChange={e => setTypeFilter(e.target.value)}
+            onValueChange={setTypeFilter}
             aria-label="Filter evidence by type"
-            className="h-9 px-3 py-1 rounded-lg border bg-background/80 text-xs font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
-          >
-            <option value="ALL">All Types</option>
-            <option value="VERIFICATION_RESULT">Verification Result</option>
-            <option value="CONFIGURATION_SNAPSHOT">Config Snapshot</option>
-            <option value="SYSTEM_STATE">System State</option>
-            <option value="CAPABILITY_CHECK">Capability Check</option>
-            <option value="EXECUTION_SUMMARY">Execution Summary</option>
-            <option value="EVALUATION_FAILURE">Evaluation Failure</option>
-          </select>
+            className="h-9 text-xs font-medium sm:w-[180px]"
+            options={[
+              { value: 'ALL', label: 'All Types' },
+              { value: 'VERIFICATION_RESULT', label: 'Verification Result' },
+              { value: 'CONFIGURATION_SNAPSHOT', label: 'Config Snapshot' },
+              { value: 'SYSTEM_STATE', label: 'System State' },
+              { value: 'CAPABILITY_CHECK', label: 'Capability Check' },
+              { value: 'EXECUTION_SUMMARY', label: 'Execution Summary' },
+              { value: 'EVALUATION_FAILURE', label: 'Evaluation Failure' },
+            ]}
+          />
 
           {/* Integrity Filter */}
-          <select
+          <SettingsSelect
             value={integrityFilter}
-            onChange={e => setIntegrityFilter(e.target.value as 'ALL' | 'VALID' | 'MISMATCH')}
+            onValueChange={next => setIntegrityFilter(next as 'ALL' | 'VALID' | 'MISMATCH')}
             aria-label="Filter evidence by cryptographic integrity"
-            className="h-9 px-3 py-1 rounded-lg border bg-background/80 text-xs font-medium text-foreground focus:outline-hidden focus:ring-1 focus:ring-ring"
-          >
-            <option value="ALL">All Integrity</option>
-            <option value="VALID">Verified Only</option>
-            <option value="MISMATCH">Mismatches Only</option>
-          </select>
+            className="h-9 text-xs font-medium sm:w-[155px]"
+            options={[
+              { value: 'ALL', label: 'All Integrity' },
+              { value: 'VALID', label: 'Verified Only' },
+              { value: 'MISMATCH', label: 'Mismatches Only' },
+            ]}
+          />
 
           {/* Refresh */}
           <Button

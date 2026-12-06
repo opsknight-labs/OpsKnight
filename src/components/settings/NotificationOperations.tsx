@@ -5,15 +5,18 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpDown,
+  BellRing,
   Clock3,
   Download,
+  ExternalLink,
   Loader2,
+  Radio,
   RefreshCw,
   RotateCcw,
-  Radio,
+  Search,
   SlidersHorizontal,
-  ExternalLink,
 } from 'lucide-react';
+import HelpHint from '@/components/settings/authentication/HelpHint';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
@@ -64,27 +67,42 @@ type Props = {
   onStatsChange?: (stats: Record<string, number>) => void;
 };
 
-const CHANNELS = [
-  'EMAIL',
-  'SMS',
-  'VOICE',
-  'PUSH',
-  'SLACK',
-  'MICROSOFT_TEAMS',
-  'WEBHOOK',
-  'WHATSAPP',
+const CHANNEL_OPTIONS = [
+  { value: 'EMAIL', label: 'Email' },
+  { value: 'SMS', label: 'SMS' },
+  { value: 'VOICE', label: 'Voice' },
+  { value: 'PUSH', label: 'Web Push' },
+  { value: 'SLACK', label: 'Slack' },
+  { value: 'MICROSOFT_TEAMS', label: 'Microsoft Teams' },
+  { value: 'WEBHOOK', label: 'Webhook' },
+  { value: 'WHATSAPP', label: 'WhatsApp' },
 ] as const;
 /** Requests in flight at once during "Retry all failed". */
 const BULK_RETRY_CONCURRENCY = 5;
-const STATUSES = ['PENDING', 'SENT', 'DELIVERED', 'FAILED', 'SKIPPED', 'UNKNOWN'] as const;
-const CATEGORIES = [
-  'INCIDENT',
-  'SECURITY',
-  'STATUS_PAGE',
-  'SLA',
-  'ADMINISTRATION',
-  'SYSTEM',
+const STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'SENT', label: 'Accepted' },
+  { value: 'DELIVERED', label: 'Delivered' },
+  { value: 'FAILED', label: 'Failed' },
+  { value: 'SKIPPED', label: 'Skipped' },
+  { value: 'UNKNOWN', label: 'Unknown' },
 ] as const;
+const CATEGORY_OPTIONS = [
+  { value: 'INCIDENT', label: 'Incident' },
+  { value: 'SECURITY', label: 'Security' },
+  { value: 'STATUS_PAGE', label: 'Status Page' },
+  { value: 'SLA', label: 'SLA' },
+  { value: 'ADMINISTRATION', label: 'Administration' },
+  { value: 'SYSTEM', label: 'System' },
+] as const;
+
+function formatChannelLabel(channel: string): string {
+  return CHANNEL_OPTIONS.find(c => c.value === channel.toUpperCase())?.label ?? channel;
+}
+
+function formatCategoryLabel(category: string): string {
+  return CATEGORY_OPTIONS.find(c => c.value === category.toUpperCase())?.label ?? category;
+}
 
 const PAGE_SIZE = 20;
 // The operations API returns at most 100 rows per request (notification-operations.ts).
@@ -439,19 +457,46 @@ export default function NotificationOperations({
     }
   };
 
+  const hasActiveFilters =
+    channel !== 'all' ||
+    status !== 'all' ||
+    category !== 'all' ||
+    Boolean(query.trim()) ||
+    Boolean(from) ||
+    Boolean(to);
+
+  const resetFilters = () => {
+    setChannel('all');
+    setStatus('all');
+    setCategory('all');
+    setQuery('');
+    setDebouncedQuery('');
+    setFrom('');
+    setTo('');
+    setPage(1);
+  };
+
   return (
     <div className="space-y-0">
       {/* Filters & Operations Table Card */}
       <Card className="border-border/80 shadow-2xs bg-card overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 pb-3 border-b border-border/60">
+        <CardHeader className="p-4 sm:p-5 pb-4 border-b border-border/60">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-primary" />
-                Delivery Telemetry &amp; Queue Log
+                <span>Delivery Telemetry &amp; Queue Log</span>
+                <HelpHint
+                  title="About this delivery log"
+                  label="About Delivery Telemetry & Queue Log"
+                >
+                  Inspect recent outbound alerts across Email, SMS, Push, Slack, Teams, and
+                  Webhooks. Failed rows show the provider reason and can be safely requeued with one
+                  click.
+                </HelpHint>
               </CardTitle>
-              <CardDescription className="text-xs">
-                Real-time queue tracking across all outbound notification integrations.
+              <CardDescription className="text-xs mt-0.5">
+                Inspect delivery attempts, troubleshoot provider errors, and retry failed alerts.
               </CardDescription>
             </div>
 
@@ -500,76 +545,81 @@ export default function NotificationOperations({
           </div>
 
           {/* Filter Toolbar */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-3">
-            <div className="relative sm:col-span-2">
-              <Input
-                aria-label="Search delivery operations"
-                className="text-xs h-8 bg-background border-border/80"
-                placeholder="Search source, incident, or recipient..."
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-              />
+          <div className="space-y-2.5 pt-3">
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  aria-label="Search delivery operations"
+                  className="h-9 pl-8 text-xs sm:text-sm"
+                  placeholder="Search source, incident, or masked recipient..."
+                  value={query}
+                  onChange={event => setQuery(event.target.value)}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:flex lg:shrink-0 lg:items-center">
+                <div className="lg:w-[146px]">
+                  <Select value={channel} onValueChange={setChannel}>
+                    <SelectTrigger aria-label="Filter by channel" className="h-9 text-xs">
+                      <SelectValue placeholder="All Channels" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Channels</SelectItem>
+                      {CHANNEL_OPTIONS.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="lg:w-[142px]">
+                  <Select
+                    value={status}
+                    onValueChange={v => {
+                      setStatus(v);
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger aria-label="Filter by status" className="h-9 text-xs">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      {STATUS_OPTIONS.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="lg:w-[148px]">
+                  <Select value={category} onValueChange={setCategory}>
+                    <SelectTrigger aria-label="Filter by category" className="h-9 text-xs">
+                      <SelectValue placeholder="All Categories" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Categories</SelectItem>
+                      {CATEGORY_OPTIONS.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
 
-            <Select value={channel} onValueChange={setChannel}>
-              <SelectTrigger
-                aria-label="Filter by channel"
-                className="text-xs h-8 bg-background border-border/80"
-              >
-                <SelectValue placeholder="All Channels" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Channels</SelectItem>
-                {CHANNELS.map(value => (
-                  <SelectItem key={value} value={value}>
-                    {value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={status}
-              onValueChange={v => {
-                setStatus(v);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger
-                aria-label="Filter by status"
-                className="text-xs h-8 bg-background border-border/80"
-              >
-                <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                {STATUSES.map(value => (
-                  <SelectItem key={value} value={value}>
-                    {value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger
-                aria-label="Filter by category"
-                className="text-xs h-8 bg-background border-border/80"
-              >
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {CATEGORIES.map(value => (
-                  <SelectItem key={value} value={value}>
-                    {value}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="flex flex-col gap-1.5 sm:col-span-2 lg:col-span-1">
-              <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { id: 'today', label: 'Today', days: 0 },
                   { id: '7d', label: 'Last 7d', days: 6 },
@@ -588,33 +638,47 @@ export default function NotificationOperations({
                       key={preset.id}
                       type="button"
                       onClick={() => applyDatePreset(preset.id as 'today' | '7d' | '30d')}
-                      className={`text-2xs font-semibold px-2 py-1 rounded-md border transition-all ${
+                      className={`h-8 rounded-md border px-2.5 text-xs font-medium transition-colors ${
                         isActive
-                          ? 'bg-primary/10 border-primary/40 text-primary'
-                          : 'bg-background border-border/80 text-muted-foreground hover:text-foreground hover:border-border'
+                          ? 'border-primary/40 bg-primary/10 text-primary'
+                          : 'border-border/80 bg-background text-muted-foreground hover:border-border hover:text-foreground'
                       }`}
                     >
                       {preset.label}
                     </button>
                   );
                 })}
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    aria-label="From date"
+                    type="date"
+                    className="h-8 w-[142px] text-xs"
+                    value={from}
+                    onChange={event => setFrom(event.target.value)}
+                  />
+                  <span className="text-xs text-muted-foreground">to</span>
+                  <Input
+                    aria-label="To date"
+                    type="date"
+                    className="h-8 w-[142px] text-xs"
+                    value={to}
+                    onChange={event => setTo(event.target.value)}
+                  />
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  aria-label="From date"
-                  type="date"
-                  className="text-xs h-8 bg-background border-border/80 w-1/2"
-                  value={from}
-                  onChange={event => setFrom(event.target.value)}
-                />
-                <Input
-                  aria-label="To date"
-                  type="date"
-                  className="text-xs h-8 bg-background border-border/80 w-1/2"
-                  value={to}
-                  onChange={event => setTo(event.target.value)}
-                />
-              </div>
+
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetFilters}
+                  className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Clear filters
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -635,13 +699,23 @@ export default function NotificationOperations({
               <TableHeader>
                 <TableRow className="border-b border-border/60 hover:bg-transparent bg-muted/30">
                   <TableHead className="text-xs font-bold text-foreground py-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleSort('status')}
-                      className="inline-flex items-center gap-1 hover:text-primary transition-colors"
-                    >
-                      Status <ArrowUpDown className="h-3 w-3" />
-                    </button>
+                    <span className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('status')}
+                        className="inline-flex items-center gap-1 hover:text-primary transition-colors"
+                      >
+                        Status <ArrowUpDown className="h-3 w-3" />
+                      </button>
+                      <HelpHint
+                        title="Delivery status meaning"
+                        label="About delivery status column"
+                      >
+                        <strong>Accepted:</strong> Received by provider. <strong>Delivered:</strong>{' '}
+                        Confirmed received. <strong>Pending:</strong> Queued for retry.{' '}
+                        <strong>Failed:</strong> Reached max attempts.
+                      </HelpHint>
+                    </span>
                   </TableHead>
                   <TableHead className="text-xs font-bold text-foreground py-3">
                     <button
@@ -653,7 +727,13 @@ export default function NotificationOperations({
                     </button>
                   </TableHead>
                   <TableHead className="text-xs font-bold text-foreground py-3">
-                    Masked Destination
+                    <span className="inline-flex items-center gap-1">
+                      <span>Masked Destination</span>
+                      <HelpHint title="Privacy protection" label="About masked destinations">
+                        Addresses and phone numbers are masked automatically in telemetry logs so
+                        personally identifiable information stays protected.
+                      </HelpHint>
+                    </span>
                   </TableHead>
                   <TableHead className="text-xs font-bold text-foreground py-3">
                     Trigger Source
@@ -697,15 +777,45 @@ export default function NotificationOperations({
                   </TableRow>
                 ) : pagedRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={canRetry ? 7 : 6} className="h-36 text-center">
-                      <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
+                    <TableCell colSpan={canRetry ? 7 : 6} className="h-44 text-center">
+                      <div className="mx-auto flex max-w-sm flex-col items-center justify-center gap-2 text-muted-foreground">
                         <Activity className="h-5 w-5 opacity-40" />
                         <p className="text-xs font-semibold text-foreground">
-                          No operations match these filters
+                          {hasActiveFilters
+                            ? 'No deliveries match these filters'
+                            : 'No notifications dispatched yet'}
                         </p>
                         <p className="text-2xs">
-                          Try adjusting your search query, status, or date range.
+                          {hasActiveFilters
+                            ? 'Try broadening your search, status, channel, or date range.'
+                            : 'Once incidents page responders or status updates go out, every attempt appears here.'}
                         </p>
+                        <div className="pt-1">
+                          {hasActiveFilters ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={resetFilters}
+                              className="h-8 gap-1.5 text-xs"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                              Clear filters
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              asChild
+                              className="h-8 gap-1.5 text-xs"
+                            >
+                              <Link href="/settings/notifications">
+                                <BellRing className="h-3.5 w-3.5" />
+                                Configure Providers
+                              </Link>
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -766,10 +876,12 @@ export default function NotificationOperations({
                         <TableCell className="py-2.5">
                           <div className="flex items-center gap-1.5">
                             {getChannelIcon(row.channel)}
-                            <span className="text-xs font-bold text-foreground">{row.channel}</span>
+                            <span className="text-xs font-bold text-foreground">
+                              {formatChannelLabel(row.channel)}
+                            </span>
                           </div>
                           <div className="text-2xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                            <span>{row.category}</span>
+                            <span>{formatCategoryLabel(row.category)}</span>
                             <span>·</span>
                             <code className="text-2xs font-mono bg-muted/60 px-1 rounded border border-border/40">
                               {row.templateKey || 'direct_dispatch'}

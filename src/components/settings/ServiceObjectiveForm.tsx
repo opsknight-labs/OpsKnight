@@ -23,6 +23,7 @@ import { SERVICE_OBJECTIVE_CONTRACT } from '@/lib/slo/contract';
 import { formatObjectiveWindow } from '@/components/settings/serviceObjectiveSummary';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/shadcn/tabs';
 import { SloAlertingStep } from '@/components/settings/SloAlertingStep';
+import { SettingsSelect } from '@/components/settings/form-kit';
 
 type Definition = {
   id: string;
@@ -35,10 +36,6 @@ type Definition = {
   windowType: string;
   windowValue: number | null;
 };
-
-// Native select styled like the shadcn Input so the form reads as one control set.
-const selectClass =
-  'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 function Field({
   id,
@@ -177,20 +174,17 @@ export function ServiceObjectiveForm({
                 label="Measurement"
                 hint="Uptime and availability use percent; MTTA and MTTR use minutes."
               >
-                <select
-                  className={selectClass}
+                <SettingsSelect
                   id={id('metric')}
                   name="metricType"
                   value={metric}
-                  onChange={event => setMetric(event.target.value)}
+                  onValueChange={setMetric}
+                  options={SERVICE_OBJECTIVE_CONTRACT.metrics.map(item => ({
+                    value: item.id,
+                    label: `${item.id} (${item.unit})`,
+                  }))}
                   {...describe('metric')}
-                >
-                  {SERVICE_OBJECTIVE_CONTRACT.metrics.map(metric => (
-                    <option key={metric.id} value={metric.id}>
-                      {metric.id} ({metric.unit})
-                    </option>
-                  ))}
-                </select>
+                />
               </Field>
             </>
           )}
@@ -263,20 +257,17 @@ export function ServiceObjectiveForm({
             label="Window"
             hint="Elapsed rolling days, not calendar periods."
           >
-            <select
-              className={selectClass}
+            <SettingsSelect
               id={id('window')}
               name="windowType"
               value={windowType}
-              onChange={event => setWindowType(event.target.value)}
+              onValueChange={setWindowType}
+              options={SERVICE_OBJECTIVE_CONTRACT.windows.map(window => ({
+                value: window,
+                label: formatObjectiveWindow(window, null),
+              }))}
               {...describe('window')}
-            >
-              {SERVICE_OBJECTIVE_CONTRACT.windows.map(window => (
-                <option key={window} value={window}>
-                  {formatObjectiveWindow(window, null)}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
           {windowType === 'ROLLING_DAYS' && (
             <Field
@@ -347,7 +338,7 @@ export function ServiceObjectiveForm({
   // Editing: the definition, then the optional burn-rate alerting step (saved separately, off by default).
   return (
     <Tabs defaultValue="definition" className="space-y-4">
-      <TabsList>
+      <TabsList className="grid w-full grid-cols-2">
         <TabsTrigger value="definition">Definition</TabsTrigger>
         <TabsTrigger value="alerting">Alerting</TabsTrigger>
       </TabsList>

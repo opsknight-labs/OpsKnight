@@ -291,8 +291,8 @@ export default function GuidedSlackSetup({ baseUrl: initialBaseUrl }: GuidedSlac
                     <strong>channels:manage</strong> creates incident war-room channels,{' '}
                     <strong>users:read.email</strong> matches Slack users to OpsKnight accounts so
                     responders are auto-invited, and <strong>reactions:read</strong> plus{' '}
-                    <strong>channels:history</strong> capture 📌 pinned messages as incident notes.
-                    The <strong>groups:*</strong> scopes add private channel support.{' '}
+                    <strong>channels:history</strong> capture pinned messages as incident notes. The{' '}
+                    <strong>groups:*</strong> scopes add private channel support.{' '}
                     <strong>app_mentions:read</strong> lets Squire answer @OpsKnight mentions, and
                     the optional <strong>chat:write.customize</strong> posts Squire&apos;s messages
                     under its own name and avatar; without it they post as OpsKnight with a Squire
@@ -325,8 +325,8 @@ export default function GuidedSlackSetup({ baseUrl: initialBaseUrl }: GuidedSlac
                 <Alert>
                   <Info className="h-4 w-4" />
                   <AlertDescription>
-                    Without this, reacting 📌 to a message will not save it to the incident. This is
-                    separate from Interactivity — buttons can work while events do not.
+                    Without this, pin reactions to a message will not save it to the incident. This
+                    is separate from Interactivity — buttons can work while events do not.
                   </AlertDescription>
                 </Alert>
               </div>
@@ -433,7 +433,7 @@ export default function GuidedSlackSetup({ baseUrl: initialBaseUrl }: GuidedSlac
                     </p>
                     {secretsIdentical && (
                       <p id="signingSecret-error" className="text-xs text-destructive font-medium">
-                        ⚠️ Client Secret and Signing Secret are identical. In Slack under Basic
+                        Client Secret and Signing Secret are identical. In Slack under Basic
                         Information &gt; App Credentials, Client Secret and Signing Secret are two
                         distinct keys. Click &quot;Show&quot; next to each to copy their separate
                         values.

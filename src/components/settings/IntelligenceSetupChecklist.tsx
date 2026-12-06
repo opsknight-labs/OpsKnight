@@ -151,7 +151,7 @@ export default function IntelligenceSetupChecklist({
         )}
       </div>
 
-      <details className="mt-4 rounded-lg border border-border">
+      <details open className="mt-4 rounded-lg border border-border">
         <summary className="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium sm:min-h-10">
           What is on
         </summary>

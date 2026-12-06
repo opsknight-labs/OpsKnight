@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Clock, AlertTriangle, Info, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { useAuthenticationWorkspace } from './useAuthenticationController';
 
 export function readableDuration(seconds: number | undefined) {
@@ -63,9 +64,10 @@ function DurationField({
         {label}
       </label>
 
-      <select
+      <SettingsSelect
+        native
         id={id}
-        className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-2xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        disabled={disabled}
         value={
           custom
             ? 'custom'
@@ -75,26 +77,26 @@ function DurationField({
                 ? String(value)
                 : 'custom'
         }
-        onChange={event => {
-          if (event.target.value === 'custom') {
+        onValueChange={next => {
+          if (next === 'custom') {
             setCustom(true);
             onChange(value ?? inherited ?? min);
           } else {
             setCustom(false);
-            onChange(event.target.value === 'default' ? null : Number(event.target.value));
+            onChange(next === 'default' ? null : Number(next));
           }
         }}
-        aria-invalid={Boolean(error)}
+        aria-invalid={Boolean(error) || undefined}
         aria-describedby={`${id}-help`}
-      >
-        <option value="default">Inherited default · {readableDuration(inherited)}</option>
-        {presets.map(seconds => (
-          <option key={seconds} value={seconds}>
-            {readableDuration(seconds)}
-          </option>
-        ))}
-        <option value="custom">Custom duration</option>
-      </select>
+        options={[
+          { value: 'default', label: `Inherited default · ${readableDuration(inherited)}` },
+          ...presets.map(seconds => ({
+            value: String(seconds),
+            label: readableDuration(seconds),
+          })),
+          { value: 'custom', label: 'Custom duration' },
+        ]}
+      />
 
       {isCustomActive && (
         <div className="grid grid-cols-2 gap-2.5 pt-1">
@@ -115,19 +117,24 @@ function DurationField({
               }
             />
           </label>
-          <label className="text-xs font-medium text-muted-foreground space-y-1 block">
-            <span>Unit</span>
-            <select
+          <div className="text-xs font-medium text-muted-foreground space-y-1 block">
+            <label htmlFor={`${id}-unit`} className="block">
+              Unit
+            </label>
+            <SettingsSelect
+              native
+              id={`${id}-unit`}
               aria-label={`${label} unit`}
-              value={unit}
-              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-2xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              onChange={event => setUnit(Number(event.target.value))}
-            >
-              <option value={60}>Minutes</option>
-              <option value={3600}>Hours</option>
-              <option value={86400}>Days</option>
-            </select>
-          </label>
+              value={String(unit)}
+              disabled={disabled}
+              onValueChange={next => setUnit(Number(next))}
+              options={[
+                { value: '60', label: 'Minutes' },
+                { value: '3600', label: 'Hours' },
+                { value: '86400', label: 'Days' },
+              ]}
+            />
+          </div>
         </div>
       )}
 

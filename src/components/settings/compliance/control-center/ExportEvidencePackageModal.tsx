@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/shadcn/dialog';
 import { Button } from '@/components/ui/shadcn/button';
 import { Label } from '@/components/ui/shadcn/label';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import {
   Download,
   FileArchive,
@@ -282,16 +283,14 @@ export function ExportEvidencePackageModal({
           {scopeType === 'FRAMEWORK' && (
             <div className="space-y-2 p-3 rounded-lg border bg-card">
               <Label className="text-xs font-semibold">Select Compliance Framework</Label>
-              <select
+              <SettingsSelect
                 aria-label="Compliance framework"
                 value={selectedFramework}
-                onChange={e => setSelectedFramework(e.target.value as ComplianceFramework)}
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm"
-              >
-                {COMPLIANCE_FRAMEWORK_ENUM.map(fw => (
-                  <option key={fw} value={fw}>
-                    {fw} —{' '}
-                    {fw === 'GDPR'
+                onValueChange={next => setSelectedFramework(next as ComplianceFramework)}
+                options={COMPLIANCE_FRAMEWORK_ENUM.map(fw => ({
+                  value: fw,
+                  label: `${fw} — ${
+                    fw === 'GDPR'
                       ? 'General Data Protection Regulation'
                       : fw === 'CRA'
                         ? 'Cyber Resilience Act'
@@ -303,10 +302,10 @@ export function ExportEvidencePackageModal({
                               ? 'ISO/IEC 27701:2019 (Legacy)'
                               : fw === 'DPDP'
                                 ? 'Digital Personal Data Protection (India)'
-                                : 'California Consumer Privacy Act'}
-                  </option>
-                ))}
-              </select>
+                                : 'California Consumer Privacy Act'
+                  }`,
+                }))}
+              />
             </div>
           )}
 

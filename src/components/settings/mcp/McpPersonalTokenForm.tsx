@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import McpCopyField from '@/components/settings/mcp/McpCopyField';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import type { McpPatCreateResult } from '@/lib/mcp/auth/personal-tokens';
 
@@ -155,20 +156,18 @@ export default function McpPersonalTokenForm({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="mcp-pat-expiry">Expires after</Label>
-            <select
+            <SettingsSelect
+              native
               id="mcp-pat-expiry"
               name="expiresInDays"
               defaultValue={String(defaultDays)}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              aria-invalid={Boolean(fieldError('expiresInDays'))}
+              aria-invalid={Boolean(fieldError('expiresInDays')) || undefined}
               aria-describedby={fieldError('expiresInDays') ? ids.expiry : undefined}
-            >
-              {expiryChoices.map(days => (
-                <option key={days} value={days}>
-                  {days} days
-                </option>
-              ))}
-            </select>
+              options={expiryChoices.map(days => ({
+                value: String(days),
+                label: `${days} days`,
+              }))}
+            />
             {fieldError('expiresInDays') && (
               <p id={ids.expiry} role="alert" className="text-xs text-destructive">
                 {fieldError('expiresInDays')}

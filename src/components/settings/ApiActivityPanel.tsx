@@ -18,6 +18,7 @@ import {
   TableCell,
 } from '@/components/ui/shadcn/table';
 import { EmptyState } from './feedback/EmptyState';
+import { SettingsSelect } from './form-kit';
 import { API_ACTIVITY_ENTITY_TYPES } from '@/lib/api-v2/activity-query';
 import { Activity, Search, Terminal, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -42,9 +43,6 @@ export type ApiActivityFilterValues = {
   to: string;
   hasCursor: boolean;
 };
-
-const SELECT_CLASS =
-  'h-9 text-xs rounded-md border border-input bg-background px-2 min-w-[150px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 function activityHref(filters: ApiActivityFilterValues, cursor?: string | null): string {
   const params = new URLSearchParams({ tab: 'activity' });
@@ -110,19 +108,19 @@ export default function ApiActivityPanel({
             placeholder="API key ID"
             className="h-9 text-xs bg-background sm:w-[180px]"
           />
-          <select
+          <SettingsSelect
             name="entity"
             defaultValue={filters.entity}
             aria-label="Resource type"
-            className={SELECT_CLASS}
-          >
-            <option value="">All resources</option>
-            {API_ACTIVITY_ENTITY_TYPES.map(type => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
+            className="h-9 text-xs sm:w-[175px]"
+            options={[
+              { value: '', label: 'All resources' },
+              ...API_ACTIVITY_ENTITY_TYPES.map(type => ({
+                value: type,
+                label: type,
+              })),
+            ]}
+          />
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-2xs text-muted-foreground flex flex-col gap-1">

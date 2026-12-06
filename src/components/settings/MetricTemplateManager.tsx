@@ -14,7 +14,11 @@ import {
   METRIC_TEMPLATE_BOUNDS,
   type MetricTemplateView,
 } from '@/lib/intelligence/metric-anomaly/contract';
-import { ActionMessage as Status, fieldClass } from '@/components/settings/form-kit';
+import {
+  ActionMessage as Status,
+  SettingsSelect,
+  fieldClass,
+} from '@/components/settings/form-kit';
 
 const initial: MetricTemplateActionState = { message: '', ok: false };
 
@@ -82,43 +86,30 @@ export function MetricTemplateForm({
           <label htmlFor={`${id}-service`} className="text-sm font-medium">
             Service
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-service`}
             name="serviceId"
             required
             defaultValue={template?.serviceId ?? ''}
-            className={fieldClass}
-          >
-            <option value="" disabled>
-              Choose a service
-            </option>
-            {services.map(service => (
-              <option key={service.id} value={service.id}>
-                {service.name}
-              </option>
-            ))}
-          </select>
+            placeholder="Choose a service"
+            options={services.map(service => ({ value: service.id, label: service.name }))}
+          />
         </div>
         <div className="space-y-1">
           <label htmlFor={`${id}-connection`} className="text-sm font-medium">
             Connection
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-connection`}
             name="connectionId"
             required
             defaultValue={template?.connectionId ?? ''}
-            className={fieldClass}
-          >
-            <option value="" disabled>
-              Choose a connection
-            </option>
-            {connections.map(connection => (
-              <option key={connection.id} value={connection.id}>
-                {connection.name}
-              </option>
-            ))}
-          </select>
+            placeholder="Choose a connection"
+            options={connections.map(connection => ({
+              value: connection.id,
+              label: connection.name,
+            }))}
+          />
         </div>
         <div className="space-y-1">
           <label htmlFor={`${id}-name`} className="text-sm font-medium">
@@ -161,16 +152,16 @@ export function MetricTemplateForm({
           <label htmlFor={`${id}-direction`} className="text-sm font-medium">
             Counts when it
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-direction`}
             name="direction"
             defaultValue={template?.direction ?? 'BOTH'}
-            className={fieldClass}
-          >
-            <option value="BOTH">Rises or drops</option>
-            <option value="UP">Rises</option>
-            <option value="DOWN">Drops</option>
-          </select>
+            options={[
+              { value: 'BOTH', label: 'Rises or drops' },
+              { value: 'UP', label: 'Rises' },
+              { value: 'DOWN', label: 'Drops' },
+            ]}
+          />
         </div>
         <NumberField
           id={id}

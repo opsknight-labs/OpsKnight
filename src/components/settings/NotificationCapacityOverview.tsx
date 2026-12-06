@@ -1,8 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Gauge,
   Loader2,
   PauseCircle,
@@ -16,6 +18,7 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Switch } from '@/components/ui/shadcn/switch';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
+import HelpHint from '@/components/settings/authentication/HelpHint';
 import {
   Card,
   CardContent,
@@ -67,11 +70,41 @@ type QueueHealth = {
   hasCapacity: boolean;
 } | null;
 
+const QUEUE_PRESETS = [
+  {
+    id: 'standard',
+    label: 'Safe Default',
+    desc: '5k / 25k · 80%',
+    low: '5000',
+    high: '25000',
+    share: 80,
+  },
+  {
+    id: 'conservative',
+    label: 'Strict Guard',
+    desc: '1.5k / 8k · 60%',
+    low: '1500',
+    high: '8000',
+    share: 60,
+  },
+  {
+    id: 'high',
+    label: 'High Volume',
+    desc: '10k / 50k · 85%',
+    low: '10000',
+    high: '50000',
+    share: 85,
+  },
+] as const;
+
 export default function NotificationCapacityOverview({
   capacities,
   workerCount,
   campaigns,
   initialPaused,
+  paused: controlledPaused,
+  onPausedChange,
+  hideSummaryCards = false,
   canManage,
   watermarks,
   runtime,
@@ -88,12 +121,20 @@ export default function NotificationCapacityOverview({
     failedTargets: number;
   }>;
   initialPaused: boolean;
+  paused?: boolean;
+  onPausedChange?: (nextPaused: boolean) => void;
+  hideSummaryCards?: boolean;
   canManage: boolean;
   watermarks?: Watermarks;
   runtime?: Runtime;
   queueHealth?: QueueHealth;
 }) {
-  const [paused, setPaused] = useState(initialPaused);
+  const [localPaused, setLocalPaused] = useState(initialPaused);
+  const paused = controlledPaused ?? localPaused;
+  const setPaused = (next: boolean) => {
+    setLocalPaused(next);
+    onPausedChange?.(next);
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,12 +165,18 @@ export default function NotificationCapacityOverview({
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [runtimeSuccess, setRuntimeSuccess] = useState(false);
 
+  const sourceLabel = (source?: string) => {
+    if (source === 'DATABASE') return 'Saved';
+    if (source === 'ENV') return 'Env var';
+    return 'Default';
+  };
+
   const sourceBadge = (source?: string) => {
     if (!source) return null;
-    const variant = source === 'DATABASE' ? 'secondary' : source === 'ENV' ? 'outline' : 'outline';
+    const variant = source === 'DATABASE' ? 'secondary' : 'outline';
     return (
-      <Badge variant={variant as never} className="text-2xs font-bold uppercase tracking-wider">
-        {source}
+      <Badge variant={variant as never} className="text-2xs font-semibold">
+        {sourceLabel(source)}
       </Badge>
     );
   };
@@ -145,7 +192,7 @@ export default function NotificationCapacityOverview({
       });
       const body = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) throw new Error(body.error || 'Capacity update failed');
-      setPaused(value => !value);
+      setPaused(!paused);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Capacity update failed');
     } finally {
@@ -214,10 +261,16 @@ export default function NotificationCapacityOverview({
     const dbCount = capacities.filter(c => c.source === 'DATABASE').length;
     const envCount = capacities.filter(c => c.source === 'ENV').length;
     if (dbCount > 0)
-      return `${dbCount} DB-managed · ${envCount} legacy env · workers refresh within ~5s`;
-    if (envCount > 0) return `Legacy environment — save in OpsKnight to take ownership`;
-    return 'Safe defaults — configure per-provider capacity when ready';
+      return `${dbCount} custom saved · ${envCount} from environment · workers sync within ~5s.`;
+    if (envCount > 0) return `Using environment settings — save to manage directly in OpsKnight.`;
+    return 'Using safe defaults out of the box. Override any channel only if your provider plan requires it.';
   }, [capacities]);
+
+  const activeHighLimit = queueHealth?.high ?? (Number(high) || 25000);
+  const fillPercent =
+    queueHealth && activeHighLimit > 0
+      ? Math.min(100, Math.round((queueHealth.depth / activeHighLimit) * 100))
+      : 0;
 
   return (
     <div className="space-y-4">
@@ -226,85 +279,109 @@ export default function NotificationCapacityOverview({
           {error}
         </p>
       )}
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card className="border-border/80 shadow-2xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Bulk delivery</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Gauge className="h-4 w-4 text-primary" />
-              Capacity control
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between">
-            <Badge variant={paused ? 'destructive' : 'secondary'}>
-              {paused ? 'Paused' : 'Running'}
-            </Badge>
-            {canManage && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={saving}
-                onClick={() => void togglePause()}
-              >
-                {paused ? (
-                  <PlayCircle className="mr-1.5 h-4 w-4" />
-                ) : (
-                  <PauseCircle className="mr-1.5 h-4 w-4" />
-                )}
-                {paused ? 'Resume bulk' : 'Pause bulk'}
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-        <Card className="border-border/80 shadow-2xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Active worker leases</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-2xl">
-              <ServerCog className="h-5 w-5 text-emerald-500" />
-              {workerCount}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            Expiring distributed provider reservations
-          </CardContent>
-        </Card>
-        <Card className="border-border/80 shadow-2xs">
-          <CardHeader className="pb-2">
-            <CardDescription>Recent campaigns</CardDescription>
-            <CardTitle className="flex items-center gap-2 text-2xl">
-              <Users className="h-5 w-5 text-indigo-500" />
-              {campaigns.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            Resumable status subscriber fanouts
-          </CardContent>
-        </Card>
-      </div>
+      {!hideSummaryCards && (
+        <div className="grid gap-3 md:grid-cols-3">
+          <Card className="border-border/80 shadow-2xs">
+            <CardHeader className="pb-2">
+              <CardDescription>Bulk delivery</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Gauge className="h-4 w-4 text-primary" />
+                Capacity control
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex items-center justify-between">
+              <Badge variant={paused ? 'destructive' : 'secondary'}>
+                {paused ? 'Paused' : 'Running'}
+              </Badge>
+              {canManage && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => void togglePause()}
+                >
+                  {paused ? (
+                    <PlayCircle className="mr-1.5 h-4 w-4" />
+                  ) : (
+                    <PauseCircle className="mr-1.5 h-4 w-4" />
+                  )}
+                  {paused ? 'Resume bulk' : 'Pause bulk'}
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+          <Card className="border-border/80 shadow-2xs">
+            <CardHeader className="pb-2">
+              <CardDescription>Active worker leases</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-2xl">
+                <ServerCog className="h-5 w-5 text-emerald-500" />
+                {workerCount}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              Expiring distributed provider reservations
+            </CardContent>
+          </Card>
+          <Card className="border-border/80 shadow-2xs">
+            <CardHeader className="pb-2">
+              <CardDescription>Recent campaigns</CardDescription>
+              <CardTitle className="flex items-center gap-2 text-2xl">
+                <Users className="h-5 w-5 text-indigo-500" />
+                {campaigns.length}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground">
+              Resumable status subscriber fanouts
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <Card className="border-border/80 shadow-2xs">
-        <CardHeader>
-          <CardTitle className="text-sm">Queue & backpressure</CardTitle>
-          <CardDescription>
-            Watermarks gate new bulk fanout while critical/transactional delivery continues. DB wins
-            over legacy env; no restart required.
-          </CardDescription>
+        <CardHeader className="pb-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <span>Bulk Queue Protection</span>
+                <HelpHint title="How queue protection works" label="About queue protection">
+                  Urgent incident alerts always send right away. These limits only hold back large
+                  bulk broadcasts (like status-page emails) if the queue builds up, keeping critical
+                  paging fast.
+                </HelpHint>
+              </CardTitle>
+              <CardDescription>
+                Choose a quick preset or tune when OpsKnight pauses bulk broadcasts to keep urgent
+                incident pages fast.
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {watermarks ? sourceBadge(watermarks.source) : null}
+              <Badge variant="outline" className="text-2xs tabular-nums">
+                rev {currentRevision ?? runtime?.revision ?? watermarks?.revision ?? '—'}
+              </Badge>
+              <HelpHint title="Where these settings come from" label="About queue setting source">
+                <strong>Default:</strong> Built-in safe thresholds. <strong>Env var:</strong> Read
+                from environment variables. <strong>Saved:</strong> Managed in the OpsKnight
+                database (takes effect across workers within ~5 seconds without restarting).
+              </HelpHint>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-4">
           {queueHealth && (
             <div
-              className={`rounded-lg border p-2.5 text-xs flex items-center justify-between gap-2 ${queueHealth.state === 'PAUSED' ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30' : queueHealth.depth >= queueHealth.high * 0.8 ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20' : 'border-border/60 bg-muted/20'}`}
+              className={`rounded-xl border p-3 text-xs space-y-2 ${queueHealth.state === 'PAUSED' ? 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30' : queueHealth.depth >= queueHealth.high * 0.8 ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900 dark:bg-amber-950/20' : 'border-border/70 bg-muted/25'}`}
             >
-              <div>
-                <span className="font-bold">{queueHealth.depth.toLocaleString()}</span>
-                <span className="text-muted-foreground"> pending bulk</span>
-                <span className="text-muted-foreground">
-                  {' '}
-                  · {queueHealth.low.toLocaleString()} low / {queueHealth.high.toLocaleString()}{' '}
-                  high
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold tabular-nums text-foreground">
+                    {queueHealth.depth.toLocaleString()} pending bulk
+                  </span>
+                  <span className="text-muted-foreground">
+                    · resumes &lt; {queueHealth.low.toLocaleString()} · pauses ≥{' '}
+                    {queueHealth.high.toLocaleString()}
+                  </span>
+                </div>
                 <Badge
                   variant={
                     queueHealth.state === 'PAUSED'
@@ -316,91 +393,118 @@ export default function NotificationCapacityOverview({
                   className="text-2xs font-bold uppercase"
                 >
                   {queueHealth.state === 'PAUSED'
-                    ? 'Backpressure — paused'
+                    ? 'Paused (Backpressure)'
                     : queueHealth.hasCapacity
                       ? 'Healthy'
                       : 'Throttled'}
                 </Badge>
-                <span className="text-2xs text-muted-foreground">
-                  {queueHealth.hasCapacity ? 'allow' : 'pause new bulk'} ·{' '}
-                  {queueHealth.state === 'PAUSED'
-                    ? `resumes < ${queueHealth.low.toLocaleString()}`
-                    : `pauses ≥ ${queueHealth.high.toLocaleString()}`}
-                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={`h-full transition-all ${queueHealth.state === 'PAUSED' || !queueHealth.hasCapacity ? 'bg-amber-500' : 'bg-primary'}`}
+                  style={{ width: `${Math.max(fillPercent, queueHealth.depth > 0 ? 2 : 0)}%` }}
+                />
               </div>
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-3 text-xs">
-            <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-muted-foreground text-2xs font-semibold uppercase tracking-wider">
-                Low watermark
-              </div>
-              <div className="text-lg font-bold">{Number(low).toLocaleString()}</div>
-              <div className="text-2xs text-muted-foreground">
-                Queue must drain below this to resume
-              </div>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-muted-foreground text-2xs font-semibold uppercase tracking-wider">
-                High watermark
-              </div>
-              <div className="text-lg font-bold">{Number(high).toLocaleString()}</div>
-              <div className="text-2xs text-muted-foreground">
-                Hit high → pause; hysteresis prevents flap
-              </div>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-muted-foreground text-2xs font-semibold uppercase tracking-wider">
-                Source
-              </div>
-              <div className="mt-1 flex gap-1.5 flex-wrap">
-                {watermarks ? sourceBadge(watermarks.source) : null}
-                <Badge variant="outline" className="text-2xs">
-                  rev {currentRevision ?? runtime?.revision ?? watermarks?.revision ?? '—'}
-                </Badge>
-              </div>
-              <div className="text-2xs text-muted-foreground mt-1">
-                {runtime
-                  ? 'DB-managed'
-                  : watermarks?.source === 'ENV'
-                    ? `Legacy env — save to own · ${effectiveShare}% bulk · ${effectiveAdaptive ? 'Adaptive' : 'Fixed'}`
-                    : 'Defaults'}
-              </div>
-            </div>
-          </div>
-
           {canManage ? (
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 space-y-3">
-              <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border/70 bg-muted/20 p-4 space-y-4">
+              {/* 1-Click Presets */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <span>Quick Setup Presets</span>
+                  <HelpHint title="Quick presets" label="About quick queue presets">
+                    Pick a preset to fill recommended limits automatically, then adjust individual
+                    numbers below if needed.
+                  </HelpHint>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {QUEUE_PRESETS.map(preset => {
+                    const isSelected =
+                      low === preset.low && high === preset.high && defaultShare === preset.share;
+                    return (
+                      <Button
+                        key={preset.id}
+                        type="button"
+                        size="sm"
+                        variant={isSelected ? 'default' : 'outline'}
+                        onClick={() => {
+                          setLow(preset.low);
+                          setHigh(preset.high);
+                          setDefaultShare(preset.share);
+                          setAdaptive(true);
+                        }}
+                        className="h-7 gap-1.5 text-2xs"
+                      >
+                        <span className="font-semibold">{preset.label}</span>
+                        <span className={isSelected ? 'opacity-80' : 'text-muted-foreground'}>
+                          {preset.desc}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="wm-low" className="text-xs font-semibold">
-                    Low watermark
-                  </Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="wm-low" className="text-xs font-semibold">
+                      Resume bulk below
+                    </Label>
+                    <HelpHint
+                      title="Low watermark (resume threshold)"
+                      label="About Resume bulk below threshold"
+                    >
+                      Once bulk sending pauses due to backlog, the queue must drain below this count
+                      before bulk broadcasts start again. Prevents rapid pause/resume flickering.
+                    </HelpHint>
+                  </div>
                   <Input
                     id="wm-low"
                     inputMode="numeric"
                     value={low}
                     onChange={e => setLow(e.target.value)}
-                    className="h-8 text-xs font-mono"
+                    className="h-9 text-xs font-mono"
                   />
+                  <p className="text-2xs text-muted-foreground">Default: 5,000 messages</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="wm-high" className="text-xs font-semibold">
-                    High watermark
-                  </Label>
+                  <div className="flex items-center gap-1.5">
+                    <Label htmlFor="wm-high" className="text-xs font-semibold">
+                      Pause bulk at
+                    </Label>
+                    <HelpHint
+                      title="High watermark (pause threshold)"
+                      label="About Pause bulk at threshold"
+                    >
+                      When pending bulk broadcasts hit this number, new bulk fanouts pause
+                      automatically while critical incident pages continue sending unobstructed.
+                    </HelpHint>
+                  </div>
                   <Input
                     id="wm-high"
                     inputMode="numeric"
                     value={high}
                     onChange={e => setHigh(e.target.value)}
-                    className="h-8 text-xs font-mono"
+                    className="h-9 text-xs font-mono"
                   />
+                  <p className="text-2xs text-muted-foreground">Default: 25,000 messages</p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="wm-share" className="text-xs font-semibold">
-                    Default bulk share — {defaultShare}%
-                  </Label>
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <Label htmlFor="wm-share" className="text-xs font-semibold">
+                        Bulk share — {defaultShare}%
+                      </Label>
+                      <HelpHint title="Critical alert reserve" label="About bulk bandwidth share">
+                        Limits bulk broadcasts to {defaultShare}% of each provider&apos;s rate limit
+                        so at least <strong>{100 - defaultShare}%</strong> always stays free for
+                        urgent incident alerts.
+                      </HelpHint>
+                    </div>
+                  </div>
                   <input
                     id="wm-share"
                     type="range"
@@ -408,18 +512,29 @@ export default function NotificationCapacityOverview({
                     max={95}
                     value={defaultShare}
                     onChange={e => setDefaultShare(Number(e.target.value))}
-                    className="w-full accent-primary"
+                    className="w-full accent-primary pt-1"
                   />
                   <div className="flex justify-between text-2xs text-muted-foreground">
-                    <span>5% bulk</span>
-                    <span>95% bulk</span>
+                    <span>{defaultShare}% bulk</span>
+                    <span className="font-medium text-foreground">
+                      {100 - defaultShare}% urgent reserve
+                    </span>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
                 <div className="flex items-center gap-2 text-xs">
-                  <Switch checked={adaptive} onCheckedChange={setAdaptive} />
-                  <span className="font-semibold">Adaptive backpressure</span>
+                  <Switch id="wm-adaptive" checked={adaptive} onCheckedChange={setAdaptive} />
+                  <Label htmlFor="wm-adaptive" className="font-semibold cursor-pointer">
+                    Auto slow-down on rate limits
+                  </Label>
+                  <HelpHint
+                    title="Adaptive backpressure"
+                    label="About auto slow-down on rate limits"
+                  >
+                    Automatically cuts sending speed in half if a provider returns HTTP 429 rate
+                    limits or Retry-After headers, then gradually speeds back up when errors stop.
+                  </HelpHint>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -452,50 +567,69 @@ export default function NotificationCapacityOverview({
       </Card>
 
       <Card className="border-border/80 shadow-2xs">
-        <CardHeader>
-          <CardTitle className="text-sm">Provider capacity</CardTitle>
-          <CardDescription>
-            Configured vs effective rate, bulk share, and in-flight. Effective halves on
-            429/Retry-After and recovers gradually. {effectiveNote}
-          </CardDescription>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <span>Channel Speed Limits</span>
+                <HelpHint title="Per-channel speed limits" label="About channel speed limits">
+                  Each channel has a safe automatic speed limit out of the box. You only need Custom
+                  limits if your provider account (like Twilio or SMTP) enforces a lower
+                  requests/sec quota.
+                </HelpHint>
+              </CardTitle>
+              <CardDescription>{effectiveNote}</CardDescription>
+            </div>
+            {canManage && (
+              <Button variant="outline" size="sm" asChild className="h-8 text-xs gap-1.5">
+                <Link href="/settings/notifications">
+                  Tune provider overrides
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {capacities.map(item => (
             <div
               key={`${item.channel}:${item.provider ?? 'default'}`}
-              className="rounded-lg border border-border/70 bg-muted/20 p-3"
+              className="rounded-lg border border-border/70 bg-muted/20 p-3.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <strong className="text-sm">
-                  {!item.provider || item.provider === 'default'
-                    ? item.channel
-                    : `${item.provider} · ${item.channel}`}
-                </strong>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <strong className="text-sm truncate">{item.channel}</strong>
+                  {item.provider && item.provider !== 'default' && (
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
+                      {item.provider}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 flex-wrap shrink-0">
                   {item.mode ? (
-                    <Badge
-                      variant="outline"
-                      className="text-2xs font-bold uppercase tracking-wider"
-                    >
-                      {item.mode}
+                    <Badge variant="outline" className="text-2xs font-semibold">
+                      {item.mode === 'AUTO' ? 'Auto' : 'Custom'}
                     </Badge>
                   ) : null}
                   {sourceBadge(item.source)}
-                  <Badge variant="outline" className="text-2xs">
-                    {item.adaptiveBackpressure ? 'Adaptive' : 'Fixed'}
-                  </Badge>
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                 <div>
-                  <span className="text-muted-foreground">Configured</span>
-                  <div className="font-bold font-mono">{item.configuredRatePerSecond}/s</div>
-                  <span className="text-2xs text-muted-foreground">
-                    effective {item.effectiveRatePerSecond}/s
-                  </span>
+                  <span className="text-muted-foreground">Max speed</span>
+                  <div className="font-bold font-mono">{item.effectiveRatePerSecond}/s</div>
+                  {item.effectiveRatePerSecond !== item.configuredRatePerSecond ? (
+                    <span className="text-2xs text-muted-foreground">
+                      cfg {item.configuredRatePerSecond}/s
+                    </span>
+                  ) : (
+                    <span className="text-2xs text-muted-foreground">
+                      {item.adaptiveBackpressure ? 'Adaptive' : 'Fixed'}
+                    </span>
+                  )}
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Bulk max</span>
+                  <span className="text-muted-foreground">Bulk cap</span>
                   <div className="font-bold font-mono">{item.bulkRatePerSecond}/s</div>
                   <span className="text-2xs text-muted-foreground">
                     {item.bulkShare != null
@@ -510,10 +644,6 @@ export default function NotificationCapacityOverview({
                     bulk {item.bulkMaxInFlight ?? '—'}
                   </span>
                 </div>
-              </div>
-              <div className="mt-2 text-2xs text-muted-foreground">
-                Per-provider overrides live on the Providers page (Capacity section in each card).
-                Use CUSTOM only when provider quota demands it.
               </div>
             </div>
           ))}

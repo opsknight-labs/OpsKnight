@@ -44,6 +44,8 @@ function TabUrlSync({
     if (urlTab && validTabIds.has(urlTab) && urlTab !== lastParamRef.current) {
       lastParamRef.current = urlTab;
       onUrlTabChangeRef.current(urlTab);
+    } else if (!urlTab) {
+      lastParamRef.current = null;
     }
   }, [searchParams, urlParamName, validTabIds]);
   return null;
@@ -384,26 +386,38 @@ export default function DetailTabs({
   const serverTab = controlledActiveTab || initialTab;
   const loadingTab = serverMode && isNavigating && pendingTab !== serverTab ? pendingTab : null;
 
-  // Listen to popstate (browser back/forward) to update optimistic state
+  const popSyncRef = useRef({ urlParamName, validTabIds, initialTab, onTabChange });
+  useEffect(() => {
+    popSyncRef.current = { urlParamName, validTabIds, initialTab, onTabChange };
+  }, [urlParamName, validTabIds, initialTab, onTabChange]);
+
+  // Listen to popstate (browser back/forward) with a stable subscription so parent re-renders
+  // during Next.js router transitions never tear down the listener mid-dispatch.
   useEffect(() => {
     if (!syncWithUrl || serverMode) return;
 
     const handlePopState = () => {
       if (typeof window !== 'undefined') {
+        const {
+          urlParamName: paramName,
+          validTabIds: validIds,
+          initialTab: defaultTabId,
+          onTabChange: notifyChange,
+        } = popSyncRef.current;
         const urlParams = new URLSearchParams(window.location.search);
-        const urlTab = urlParams.get(urlParamName);
-        const targetTab = urlTab && validTabIds.has(urlTab) ? urlTab : initialTab;
+        const urlTab = urlParams.get(paramName);
+        const targetTab = urlTab && validIds.has(urlTab) ? urlTab : defaultTabId;
         selection.current = targetTab;
         setSelectedTab(targetTab);
-        if (onTabChange) {
-          onTabChange(targetTab);
+        if (notifyChange) {
+          notifyChange(targetTab);
         }
       }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [syncWithUrl, serverMode, urlParamName, validTabIds, initialTab, onTabChange]);
+  }, [syncWithUrl, serverMode]);
 
   const currentTab = serverMode ? serverTab : controlledActiveTab || selectedTab;
 
@@ -464,8 +478,12 @@ export default function DetailTabs({
 
     setSelectedTab(nextTabId);
     if (syncWithUrl && typeof window !== 'undefined') {
-      // Shallow: update the URL without a server round trip.
-      window.history.replaceState(null, '', hrefFor(nextTabId));
+      // Shallow: push history without a server round trip so Back returns to the previous tab.
+      const nextUrl = hrefFor(nextTabId);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(window.history.state, '', nextUrl);
+      }
     }
   };
 

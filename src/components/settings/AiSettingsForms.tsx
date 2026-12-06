@@ -29,7 +29,12 @@ import {
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { AI_SETTINGS_BOUNDS, type SquireLauncherStyle } from '@/lib/intelligence/ai/contract';
 import SquireAppearancePreview from '@/components/squire/SquireAppearancePreview';
-import { ActionMessage as Status, fieldClass, UnsavedNotice } from '@/components/settings/form-kit';
+import {
+  ActionMessage as Status,
+  SettingsSelect,
+  fieldClass,
+  UnsavedNotice,
+} from '@/components/settings/form-kit';
 
 const initial: AiActionState = { message: '', ok: false };
 
@@ -178,19 +183,13 @@ function SelectField({
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <select
+      <SettingsSelect
         id={id}
         name={name}
         defaultValue={defaultValue}
         disabled={disabled}
-        className={fieldClass}
-      >
-        {options.map(([value, text]) => (
-          <option key={value} value={value}>
-            {text}
-          </option>
-        ))}
-      </select>
+        options={options.map(([value, text]) => ({ value, label: text }))}
+      />
     </div>
   );
 }
@@ -673,20 +672,14 @@ export function ProviderForm({
           <label htmlFor={kindId} className="text-sm font-medium">
             Provider
           </label>
-          <select
+          <SettingsSelect
             id={kindId}
             name="kind"
             value={kind}
-            onChange={event => setKind(event.target.value as ProviderKind)}
+            onValueChange={next => setKind(next as ProviderKind)}
             disabled={disabled}
-            className={fieldClass}
-          >
-            {KINDS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+            options={KINDS.map(([value, label]) => ({ value, label }))}
+          />
         </div>
         <Field
           name="model"
@@ -820,21 +813,25 @@ export function ProviderForm({
           <label htmlFor={classId} className="text-sm font-medium">
             Most sensitive data it may receive
           </label>
-          <select
+          <SettingsSelect
             id={classId}
             name="maxDataClass"
             defaultValue={provider?.maxDataClass ?? 'INTERNAL'}
             disabled={disabled}
-            className={fieldClass}
-          >
-            <option value="PUBLIC">Public</option>
-            <option value="INTERNAL">Internal (incident titles and operational data)</option>
-            <option value="PERSONAL">
-              Personal (notes, timelines and people: needed for incident summaries, stakeholder
-              updates, postmortem drafts and the assistant&apos;s timeline and on-call tools)
-            </option>
-            <option value="SENSITIVE">Sensitive</option>
-          </select>
+            options={[
+              { value: 'PUBLIC', label: 'Public' },
+              {
+                value: 'INTERNAL',
+                label: 'Internal (incident titles and operational data)',
+              },
+              {
+                value: 'PERSONAL',
+                label:
+                  "Personal (notes, timelines and people: needed for incident summaries, stakeholder updates, postmortem drafts and the assistant's timeline and on-call tools)",
+              },
+              { value: 'SENSITIVE', label: 'Sensitive' },
+            ]}
+          />
         </div>
         <Field
           name="dataRegion"

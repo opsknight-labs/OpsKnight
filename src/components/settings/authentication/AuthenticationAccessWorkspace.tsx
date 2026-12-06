@@ -12,6 +12,7 @@ import {
   previewOidcLinkingBulk,
 } from '@/app/(app)/users/oidc-actions';
 import { Users, UserCheck, Inbox, ShieldCheck } from 'lucide-react';
+import { SettingsSelect } from '@/components/settings/form-kit';
 
 type BulkPreview = {
   count: number;
@@ -179,38 +180,43 @@ export default function AuthenticationAccessWorkspace() {
             once.
           </p>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1 text-xs font-medium">
-              Who
-              <select
-                className={inputClass}
+            <div className="space-y-1 text-xs font-medium">
+              <label htmlFor="auth-bulk-scope" className="block">
+                Who
+              </label>
+              <SettingsSelect
+                id="auth-bulk-scope"
+                className="sm:w-[230px]"
                 value={scope}
                 disabled={pending}
-                onChange={event => {
-                  setScope(event.target.value as 'domain' | 'all');
+                onValueChange={next => {
+                  setScope(next as 'domain' | 'all');
                   setPreview(null);
                 }}
-              >
-                {configuration.allowedDomains.length > 0 && (
-                  <option value="domain">Everyone in the allowed domains</option>
-                )}
-                <option value="all">Everyone</option>
-              </select>
-            </label>
-            <label className="space-y-1 text-xs font-medium">
-              Approval lasts
-              <select
-                className={inputClass}
-                value={expiryDays}
+                options={[
+                  ...(configuration.allowedDomains.length > 0
+                    ? [{ value: 'domain', label: 'Everyone in the allowed domains' }]
+                    : []),
+                  { value: 'all', label: 'Everyone' },
+                ]}
+              />
+            </div>
+            <div className="space-y-1 text-xs font-medium">
+              <label htmlFor="auth-bulk-expiry" className="block">
+                Approval lasts
+              </label>
+              <SettingsSelect
+                id="auth-bulk-expiry"
+                className="sm:w-[130px]"
+                value={String(expiryDays)}
                 disabled={pending}
-                onChange={event => setExpiryDays(Number(event.target.value))}
-              >
-                {[7, 14, 30].map(days => (
-                  <option key={days} value={days}>
-                    {days} days
-                  </option>
-                ))}
-              </select>
-            </label>
+                onValueChange={next => setExpiryDays(Number(next))}
+                options={[7, 14, 30].map(days => ({
+                  value: String(days),
+                  label: `${days} days`,
+                }))}
+              />
+            </div>
             <Button
               variant="outline"
               size="sm"

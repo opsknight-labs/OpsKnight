@@ -744,7 +744,7 @@ export default function SlackIntegrationPage({
                     return (
                       <div
                         key={ep.name}
-                        className="p-3.5 rounded-lg border bg-muted/20 flex flex-col justify-between gap-2.5"
+                        className="min-w-0 p-3.5 rounded-lg border bg-muted/20 flex flex-col justify-between gap-2.5"
                       >
                         <div className="space-y-1">
                           <span className="text-2xs font-semibold text-foreground block">
@@ -752,7 +752,7 @@ export default function SlackIntegrationPage({
                           </span>
                           <p className="text-2xs text-muted-foreground leading-snug">{ep.desc}</p>
                         </div>
-                        <div className="flex items-center gap-1.5 pt-1">
+                        <div className="flex min-w-0 items-center gap-1.5 pt-1">
                           <code className="text-2xs font-mono bg-background px-2 py-1 rounded border flex-1 truncate text-foreground">
                             {ep.url}
                           </code>

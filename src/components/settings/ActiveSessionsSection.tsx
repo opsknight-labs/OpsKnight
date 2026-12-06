@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { signOut } from 'next-auth/react';
+import { appRoutes } from '@/lib/app-routes';
+import { captureCurrentReturnTarget, currentClientCallbackUrl } from '@/lib/auth-return-target';
 import { Button } from '@/components/ui/shadcn/button';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -174,7 +176,12 @@ export default function ActiveSessionsSection({ tokenVersion = 1 }: Props) {
         };
         if (!response.ok) throw new Error(payload.error || 'Unable to revoke session.');
         if (payload.current) {
-          await signOut({ callbackUrl: '/login?error=SessionExpired' });
+          captureCurrentReturnTarget();
+          const returnUrl = currentClientCallbackUrl();
+          const loginUrl = appRoutes.login('desktop', returnUrl || undefined);
+          await signOut({
+            callbackUrl: `${loginUrl}${loginUrl.includes('?') ? '&' : '?'}error=SessionExpired`,
+          });
           return;
         }
         setActionSuccess('Session revoked. That browser will be rejected on its next request.');
@@ -200,7 +207,10 @@ export default function ActiveSessionsSection({ tokenVersion = 1 }: Props) {
         const payload = (await response.json().catch(() => ({}))) as { error?: string };
         if (!response.ok) throw new Error(payload.error || 'Unable to revoke sessions.');
         setActionSuccess('All sessions revoked. Redirecting to sign in…');
-        await signOut({ callbackUrl: '/login' });
+        captureCurrentReturnTarget();
+        await signOut({
+          callbackUrl: appRoutes.login('desktop', currentClientCallbackUrl() || undefined),
+        });
       } catch (err) {
         setActionError(err instanceof Error ? err.message : 'Unable to revoke sessions.');
       }
