@@ -76,7 +76,7 @@ export function LogTimestamp({
       <RelativeTime
         date={date}
         timeZone={timeZone}
-        format="long"
+        format="short"
         className="text-sm font-medium text-foreground"
       />
       <div className="text-xs tabular-nums text-muted-foreground">{absolute}</div>

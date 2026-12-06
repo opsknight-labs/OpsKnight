@@ -33,6 +33,7 @@ import {
   initialActionState,
   labelClass,
   ReplaySummary,
+  SettingsSelect,
   RowAction,
   toLocalInput,
   touchButton,
@@ -317,31 +318,31 @@ export function MaintenanceWindowBuilder({
           <label htmlFor={`${id}-scope`} className={labelClass}>
             Applies to
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-scope`}
             value={draft.scope}
-            onChange={event => set('scope', event.target.value as Scope)}
-            className={fieldClass}
-          >
-            <option value="SERVICE">One service</option>
-            <option value="TEAM">A team&apos;s services</option>
-            <option value="LABEL">Alerts with a label</option>
-            <option value="ALL">Everything</option>
-          </select>
+            onValueChange={next => set('scope', next as Scope)}
+            options={[
+              { value: 'SERVICE', label: 'One service' },
+              { value: 'TEAM', label: "A team's services" },
+              { value: 'LABEL', label: 'Alerts with a label' },
+              { value: 'ALL', label: 'Everything' },
+            ]}
+          />
         </div>
         <div className="space-y-1">
           <label htmlFor={`${id}-effect`} className={labelClass}>
             Effect
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-effect`}
             value={draft.effect}
-            onChange={event => set('effect', event.target.value as Effect)}
-            className={fieldClass}
-          >
-            <option value="SUPPRESS">Suppress (never page)</option>
-            <option value="DOWNGRADE">Downgrade urgency</option>
-          </select>
+            onValueChange={next => set('effect', next as Effect)}
+            options={[
+              { value: 'SUPPRESS', label: 'Suppress (never page)' },
+              { value: 'DOWNGRADE', label: 'Downgrade urgency' },
+            ]}
+          />
         </div>
         {draft.scope === 'SERVICE' && (
           <div className="space-y-1 sm:col-span-2">
@@ -414,15 +415,15 @@ export function MaintenanceWindowBuilder({
             <label htmlFor={`${id}-du`} className={labelClass}>
               Downgrade to
             </label>
-            <select
+            <SettingsSelect
               id={`${id}-du`}
               value={draft.downgradeUrgency}
-              onChange={event => set('downgradeUrgency', event.target.value as 'LOW' | 'MEDIUM')}
-              className={fieldClass}
-            >
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-            </select>
+              onValueChange={next => set('downgradeUrgency', next as 'LOW' | 'MEDIUM')}
+              options={[
+                { value: 'LOW', label: 'LOW' },
+                { value: 'MEDIUM', label: 'MEDIUM' },
+              ]}
+            />
           </div>
         )}
         <CoversCriticalField
@@ -466,19 +467,16 @@ export function MaintenanceWindowBuilder({
           <label htmlFor={`${id}-repeat`} className={labelClass}>
             Repeats
           </label>
-          <select
+          <SettingsSelect
             id={`${id}-repeat`}
             value={draft.preset}
-            onChange={event => set('preset', event.target.value as RecurrencePreset)}
-            className={fieldClass}
+            onValueChange={next => set('preset', next as RecurrencePreset)}
             aria-describedby={`${id}-repeat-help`}
-          >
-            {RECURRENCE_PRESETS.map(preset => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
+            options={RECURRENCE_PRESETS.map(preset => ({
+              value: preset.id,
+              label: preset.label,
+            }))}
+          />
           <p id={`${id}-repeat-help`} className="text-xs text-muted-foreground">
             Repeats are evaluated in UTC; each occurrence lasts as long as the first.
           </p>

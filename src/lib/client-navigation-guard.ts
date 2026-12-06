@@ -39,12 +39,17 @@ export function installNavigationHistoryTracking() {
     ...(state && typeof state === 'object' ? state : {}),
     __opsknightHistoryIndex: { session: sessionId, index },
   });
+  const emitUrlChange = () => {
+    window.dispatchEvent(new CustomEvent('opsknight:navigation-url-change'));
+  };
   const push: History['pushState'] = function (state, unused, url) {
     originalPush.call(history, withIndex(state, currentIndex + 1), unused, url);
     currentIndex++;
+    queueMicrotask(emitUrlChange);
   };
   const replace: History['replaceState'] = function (state, unused, url) {
     originalReplace.call(history, withIndex(state, currentIndex), unused, url);
+    queueMicrotask(emitUrlChange);
   };
   history.pushState = push;
   history.replaceState = replace;

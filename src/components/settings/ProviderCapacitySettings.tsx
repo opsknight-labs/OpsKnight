@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Switch } from '@/components/ui/shadcn/switch';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
+import HelpHint from '@/components/settings/authentication/HelpHint';
 
 type Mode = 'AUTO' | 'CUSTOM';
 
@@ -369,12 +370,20 @@ export default function ProviderCapacitySettings({
         <div className="flex items-center gap-2">
           <Gauge className="h-4 w-4 text-primary" />
           <span className="text-xs font-bold tracking-tight">Delivery Capacity</span>
-          <Badge variant="outline" className="text-2xs font-bold uppercase tracking-wider">
+          <Badge variant="outline" className="text-2xs font-semibold">
             {channel} · {provider}
           </Badge>
+          <HelpHint
+            title={`${channel} delivery capacity`}
+            label={`About ${channel} delivery capacity`}
+          >
+            Choose <strong>Automatic</strong> for safe default throttling, or{' '}
+            <strong>Custom</strong> to enforce exact per-second and concurrency limits required by
+            your provider plan.
+          </HelpHint>
         </div>
         {row && (
-          <Badge variant="outline" className="text-2xs font-bold uppercase tracking-wider">
+          <Badge variant="outline" className="text-2xs font-semibold tabular-nums">
             rev {row.revision}
           </Badge>
         )}
@@ -388,8 +397,7 @@ export default function ProviderCapacitySettings({
         >
           <div className="text-xs font-bold">Automatic — Recommended</div>
           <div className="text-2xs text-muted-foreground leading-snug mt-1">
-            OpsKnight uses safe defaults and automatically throttles when provider pressure is
-            detected.
+            Uses safe defaults and slows down automatically if the provider pushes back.
           </div>
         </button>
         <button
@@ -397,9 +405,9 @@ export default function ProviderCapacitySettings({
           onClick={() => setMode('CUSTOM')}
           className={`rounded-lg border p-3 text-left transition-colors ${mode === 'CUSTOM' ? 'bg-primary/10 border-primary/30 ring-1 ring-primary/20' : 'bg-background border-border/60 hover:bg-muted/40'}`}
         >
-          <div className="text-xs font-bold">Custom</div>
+          <div className="text-xs font-bold">Custom Limit</div>
           <div className="text-2xs text-muted-foreground leading-snug mt-1">
-            Set explicit rate and concurrency. Bulk share reserves critical capacity.
+            Set explicit speed and concurrency limits while reserving urgent capacity.
           </div>
         </button>
       </div>
@@ -407,9 +415,14 @@ export default function ProviderCapacitySettings({
       {mode === 'CUSTOM' && (
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label htmlFor={`rate-${provider}-${channel}`} className="text-xs font-semibold">
-              Rate / sec
-            </Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor={`rate-${provider}-${channel}`} className="text-xs font-semibold">
+                Rate / sec
+              </Label>
+              <HelpHint title="Messages per second" label="About messages per second limit">
+                Maximum outbound messages sent every second through this channel.
+              </HelpHint>
+            </div>
             <Input
               id={`rate-${provider}-${channel}`}
               inputMode="numeric"
@@ -422,9 +435,14 @@ export default function ProviderCapacitySettings({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={`inflight-${provider}-${channel}`} className="text-xs font-semibold">
-              Max in-flight
-            </Label>
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor={`inflight-${provider}-${channel}`} className="text-xs font-semibold">
+                Max in-flight
+              </Label>
+              <HelpHint title="Concurrent requests" label="About max in-flight requests">
+                Maximum simultaneous open connections allowed to this provider at one moment.
+              </HelpHint>
+            </div>
             <Input
               id={`inflight-${provider}-${channel}`}
               inputMode="numeric"
@@ -443,17 +461,23 @@ export default function ProviderCapacitySettings({
         <div className="flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-2xs text-muted-foreground">
           <Info className="h-3.5 w-3.5 mt-0.5 text-primary shrink-0" />
           <span>
-            When pressure (429 / Retry-After / latency) is detected, effective rate halves and
-            recovers gradually. No restart required.
+            Safe automatic defaults active. Speed halves if rate-limit errors occur and recovers
+            gradually with zero downtime.
           </span>
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
         <div className="space-y-1.5">
-          <Label htmlFor={`bulkshare-${provider}-${channel}`} className="text-xs font-semibold">
-            Bulk allocation — {bulkSharePercent}% (reserve {100 - bulkSharePercent}% for critical)
-          </Label>
+          <div className="flex items-center gap-1.5">
+            <Label htmlFor={`bulkshare-${provider}-${channel}`} className="text-xs font-semibold">
+              Bulk limit — {bulkSharePercent}%
+            </Label>
+            <HelpHint title="Urgent incident reserve" label="About channel bulk allocation">
+              Caps bulk broadcasts at {bulkSharePercent}% of this channel&apos;s capacity so{' '}
+              <strong>{100 - bulkSharePercent}%</strong> is always free for urgent incident alerts.
+            </HelpHint>
+          </div>
           <input
             id={`bulkshare-${provider}-${channel}`}
             type="range"
@@ -464,14 +488,22 @@ export default function ProviderCapacitySettings({
             className="w-full accent-primary"
           />
           <div className="flex justify-between text-2xs text-muted-foreground">
-            <span>5% bulk</span>
-            <span>95% bulk</span>
+            <span>{bulkSharePercent}% bulk</span>
+            <span className="font-medium text-foreground">
+              {100 - bulkSharePercent}% urgent reserve
+            </span>
           </div>
         </div>
         <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background px-3 py-2">
           <div>
-            <div className="text-xs font-semibold">Adaptive throttling</div>
-            <div className="text-2xs text-muted-foreground">Halve on 429, recover slowly</div>
+            <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <span>Adaptive throttling</span>
+              <HelpHint title="Adaptive throttling" label="About adaptive throttling">
+                Automatically slows down on HTTP 429 rate-limit responses and ramps back up once
+                healthy.
+              </HelpHint>
+            </div>
+            <div className="text-2xs text-muted-foreground">Auto slow-down on 429</div>
           </div>
           <Switch checked={adaptiveBackpressure} onCheckedChange={setAdaptiveBackpressure} />
         </div>

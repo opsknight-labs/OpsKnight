@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ScimRoleMapping from './ScimRoleMapping';
 import DetailTabs from '@/components/ui/DetailTabs';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   AlertDialog,
@@ -337,7 +338,7 @@ export default function ScimSettingsSection({
       </div>
       <DetailTabs
         label="SCIM sections"
-        layout="auto"
+        layout="grid"
         syncWithUrl={false}
         activeTab={tab}
         onTabChange={next => {
@@ -361,16 +362,18 @@ export default function ScimSettingsSection({
           {notice}
         </p>
       )}
-      <label className="block text-sm">
-        Connection
-        <select
+      <div className="space-y-1 text-sm">
+        <label htmlFor="scim-connection-select" className="block font-medium">
+          Connection
+        </label>
+        <SettingsSelect
+          id="scim-connection-select"
           disabled={busy}
           aria-label="SCIM connection"
-          className={fieldClass}
           value={selected}
-          onChange={e => {
+          onValueChange={next => {
             connectionEpoch.current++;
-            setSelected(e.target.value);
+            setSelected(next);
             setOverviewLoading(true);
             setCredentialPage(1);
             setCredentialList({ rows: [], total: 0 });
@@ -389,17 +392,15 @@ export default function ScimSettingsSection({
             setSecret(null);
             setGroupId('');
           }}
-        >
-          {[
+          options={[
             ...connectionList.rows,
             ...connectors.filter(item => !connectionList.rows.some(row => row.id === item.id)),
-          ].map(c => (
-            <option value={c.id} key={c.id}>
-              {c.name} ({c.provider})
-            </option>
-          ))}
-        </select>
-      </label>
+          ].map(c => ({
+            value: c.id,
+            label: `${c.name} (${c.provider})`,
+          }))}
+        />
+      </div>
       <label className="block text-sm">
         Find a connection
         <input
@@ -537,19 +538,22 @@ export default function ScimSettingsSection({
                   defaultValue={connector?.name}
                 />
               </label>
-              <label className="text-sm">
-                Provider
-                <select
+              <div className="space-y-1 text-sm">
+                <label htmlFor="scim-provider-select" className="block font-medium">
+                  Provider
+                </label>
+                <SettingsSelect
+                  id="scim-provider-select"
                   name="provider"
                   aria-label="Provider"
-                  className={fieldClass}
                   defaultValue={connector?.provider ?? 'GENERIC'}
-                >
-                  <option value="ENTRA">Microsoft Entra</option>
-                  <option value="OKTA">Okta</option>
-                  <option value="GENERIC">Generic SCIM 2.0</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'ENTRA', label: 'Microsoft Entra' },
+                    { value: 'OKTA', label: 'Okta' },
+                    { value: 'GENERIC', label: 'Generic SCIM 2.0' },
+                  ]}
+                />
+              </div>
               <label className="text-sm">
                 Entra tenant ID
                 <input
@@ -654,21 +658,24 @@ export default function ScimSettingsSection({
         <div className="space-y-3">
           <div className="flex flex-wrap gap-3">
             {tab === 'Users & Groups' && (
-              <label className="text-sm">
-                Resource
-                <select
-                  className={fieldClass}
+              <div className="space-y-1 text-sm sm:w-[160px]">
+                <label htmlFor="scim-resource-select" className="block font-medium">
+                  Resource
+                </label>
+                <SettingsSelect
+                  id="scim-resource-select"
                   value={kind}
                   aria-label="Resource"
-                  onChange={e => {
-                    setKind(e.target.value as typeof kind);
+                  onValueChange={next => {
+                    setKind(next as typeof kind);
                     setPage(1);
                   }}
-                >
-                  <option value="users">Users</option>
-                  <option value="groups">Groups</option>
-                </select>
-              </label>
+                  options={[
+                    { value: 'users', label: 'Users' },
+                    { value: 'groups', label: 'Groups' },
+                  ]}
+                />
+              </div>
             )}
             <label className="grow text-sm">
               Search
@@ -803,27 +810,27 @@ export default function ScimSettingsSection({
                   }}
                 />
               </label>
-              <label className="block text-sm">
-                Operational team
-                <select
-                  className={fieldClass}
+              <div className="space-y-1 text-sm">
+                <label htmlFor="scim-op-team-select" className="block font-medium">
+                  Operational team
+                </label>
+                <SettingsSelect
+                  id="scim-op-team-select"
                   value={teamId}
                   aria-label="Operational team"
                   disabled={busy}
-                  onChange={e => {
-                    setTeamId(e.target.value);
+                  placeholder="Select team"
+                  onValueChange={next => {
+                    setTeamId(next);
                     setAdoptMemberIds([]);
                     setImpact(null);
                   }}
-                >
-                  <option value="">Select team</option>
-                  {teams.map(team => (
-                    <option key={team.id} value={team.id}>
-                      {team.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  options={[
+                    { value: '', label: 'Select team' },
+                    ...teams.map(team => ({ value: team.id, label: team.name })),
+                  ]}
+                />
+              </div>
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="outline"
@@ -1086,24 +1093,27 @@ export default function ScimSettingsSection({
               </Button>
             </div>
           )}
-          <label className="block text-sm">
-            Credential status
-            <select
+          <div className="space-y-1 text-sm sm:w-[200px]">
+            <label htmlFor="scim-cred-status-select" className="block font-medium">
+              Credential status
+            </label>
+            <SettingsSelect
+              id="scim-cred-status-select"
               aria-label="Credential status"
-              className={fieldClass}
               value={credentialStatus}
-              onChange={e => {
-                setCredentialStatus(e.target.value as typeof credentialStatus);
+              onValueChange={next => {
+                setCredentialStatus(next as typeof credentialStatus);
                 setCredentialPage(1);
                 setCredentialLoading(true);
               }}
-            >
-              <option value="active">Active</option>
-              <option value="expired">Expired</option>
-              <option value="revoked">Revoked</option>
-              <option value="all">All</option>
-            </select>
-          </label>
+              options={[
+                { value: 'active', label: 'Active' },
+                { value: 'expired', label: 'Expired' },
+                { value: 'revoked', label: 'Revoked' },
+                { value: 'all', label: 'All' },
+              ]}
+            />
+          </div>
           {credentialLoading && <p role="status">Loading credentials…</p>}
           <ul className="divide-y rounded-lg border">
             {credentialList.rows.map(credential => (

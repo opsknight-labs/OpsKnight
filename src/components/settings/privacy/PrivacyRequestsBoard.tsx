@@ -592,9 +592,14 @@ export default function PrivacyRequestsBoard({
                             </span>
                           </>
                         ) : (
-                          <span className="font-mono text-xs font-medium">
-                            {req.subjectType}: {req.subjectId}
-                          </span>
+                          <>
+                            <span className="text-sm font-medium text-foreground">
+                              {req.subjectType === 'USER' ? 'Deleted User' : 'Status Subscriber'}
+                            </span>
+                            <span className="font-mono text-2xs text-muted-foreground/70">
+                              ID: {req.subjectId}
+                            </span>
+                          </>
                         )}
                       </div>
                     </TableCell>
@@ -666,8 +671,20 @@ export default function PrivacyRequestsBoard({
                         (req.assignedTo?.name ?? '—')
                       )}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {new Date(req.requestedAt).toLocaleString()}
+                    <TableCell className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                      <span className="block text-foreground/90 font-medium">
+                        {new Date(req.requestedAt).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
+                      <span className="text-2xs text-muted-foreground/75">
+                        {new Date(req.requestedAt).toLocaleTimeString(undefined, {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                      </span>
                     </TableCell>
                     <TableCell>
                       <PrivacyRequestDetailDialog
@@ -692,7 +709,7 @@ export default function PrivacyRequestsBoard({
                     {canManage && (
                       <TableCell className="text-right">
                         {isTerminal ? (
-                          <span className="text-xs text-muted-foreground">Terminal</span>
+                          <span className="text-xs text-muted-foreground">Closed</span>
                         ) : (
                           <div className="flex items-center justify-end gap-1.5">
                             {nextStatuses

@@ -3,7 +3,12 @@
 import { useActionState, useId } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
-import { ActionMessage, fieldClass, labelClass } from '@/components/settings/form-kit';
+import {
+  ActionMessage,
+  SettingsSelect,
+  fieldClass,
+  labelClass,
+} from '@/components/settings/form-kit';
 import {
   addDocSourceAction,
   deleteDocSourceAction,
@@ -44,10 +49,16 @@ export function AddDocSourceForm({ teams }: { teams: Array<{ id: string; name: s
         <label htmlFor={`${id}-kind`} className={labelClass}>
           Kind
         </label>
-        <select id={`${id}-kind`} name="kind" className={fieldClass} disabled={pending}>
-          <option value="GIT">Git repository (GitHub or GitLab)</option>
-          <option value="ARCHIVE">Archive URL (.tar.gz)</option>
-        </select>
+        <SettingsSelect
+          id={`${id}-kind`}
+          name="kind"
+          defaultValue="GIT"
+          disabled={pending}
+          options={[
+            { value: 'GIT', label: 'Git repository (GitHub or GitLab)' },
+            { value: 'ARCHIVE', label: 'Archive URL (.tar.gz)' },
+          ]}
+        />
       </div>
       {field(
         'url',
@@ -70,14 +81,16 @@ export function AddDocSourceForm({ teams }: { teams: Array<{ id: string; name: s
         <label htmlFor={`${id}-team`} className={labelClass}>
           Readers
         </label>
-        <select id={`${id}-team`} name="teamId" className={fieldClass} disabled={pending}>
-          <option value="">Everyone signed in</option>
-          {teams.map(team => (
-            <option key={team.id} value={team.id}>
-              {team.name} only
-            </option>
-          ))}
-        </select>
+        <SettingsSelect
+          id={`${id}-team`}
+          name="teamId"
+          defaultValue=""
+          disabled={pending}
+          options={[
+            { value: '', label: 'Everyone signed in' },
+            ...teams.map(team => ({ value: team.id, label: `${team.name} only` })),
+          ]}
+        />
       </div>
       <div className="flex items-end">
         <Button type="submit" size="sm" disabled={pending}>

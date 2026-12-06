@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, Clock, Flame, ShieldCheck, UserX } from 'lucide-react';
-import StatusBadge from '@/components/incident/StatusBadge';
+import StatusBadge from '@/components/patterns/StatusBadge';
 import UserAvatar from '@/components/UserAvatar';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { Badge } from '@/components/ui/shadcn/badge';
@@ -225,7 +225,12 @@ export function OverviewIncidentsCard({
               </div>
 
               <div className="flex shrink-0 items-center gap-2.5">
-                <StatusBadge status={incident.status} size="sm" />
+                <StatusBadge
+                  status={incident.status}
+                  size="xs"
+                  variant="solid"
+                  live={incident.status === 'OPEN'}
+                />
                 <ChevronRight
                   className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
                   aria-hidden="true"

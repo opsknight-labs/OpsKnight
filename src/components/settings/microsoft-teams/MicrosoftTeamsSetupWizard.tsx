@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { notify as toast } from '@/lib/toast';
 import {
   ExternalLink,
@@ -421,15 +422,14 @@ export default function MicrosoftTeamsSetupWizard({
                 <Label htmlFor="mt-tenantMode" className="text-xs font-semibold">
                   Tenant Mode
                 </Label>
-                <select
+                <SettingsSelect
                   id="mt-tenantMode"
                   name="tenantMode"
                   defaultValue="SINGLE"
                   disabled={!isAdmin}
-                  className="h-9 w-full rounded-md border bg-background px-3 text-xs"
-                >
-                  <option value="SINGLE">SINGLE (Your Organization Only)</option>
-                </select>
+                  className="h-9 text-xs"
+                  options={[{ value: 'SINGLE', label: 'SINGLE (Your Organization Only)' }]}
+                />
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
@@ -800,7 +800,7 @@ export default function MicrosoftTeamsSetupWizard({
                   return (
                     <div
                       key={inst.teamId}
-                      className="flex items-center justify-between p-3 rounded-lg border bg-background text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border bg-background text-xs"
                     >
                       <div className="min-w-0">
                         <div className="font-semibold text-foreground truncate">
@@ -864,14 +864,16 @@ export default function MicrosoftTeamsSetupWizard({
                     key={d.id}
                     variant="outline"
                     size="sm"
-                    className="h-8 text-xs gap-1.5"
+                    className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-left text-xs gap-1.5"
                     onClick={() => onTest(d.id)}
                     disabled={testingDestinationId === d.id}
                   >
-                    <Send className="h-3 w-3" />
-                    {testingDestinationId === d.id
-                      ? 'Sending…'
-                      : `Test ${d.service?.name ?? 'Service'} → ${d.channelName ?? d.channelId}`}
+                    <Send className="h-3 w-3 shrink-0" />
+                    <span className="wrap-anywhere">
+                      {testingDestinationId === d.id
+                        ? 'Sending…'
+                        : `Test ${d.service?.name ?? 'Service'} → ${d.channelName ?? d.channelId}`}
+                    </span>
                   </Button>
                 ))}
               </div>

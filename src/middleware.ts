@@ -897,8 +897,10 @@ export default async function middleware(req: NextRequest) {
       : crypto.randomUUID();
   const forwardedHeaders = new Headers(req.headers);
   forwardedHeaders.set('x-request-id', requestId);
-  // Lets server components explain access decisions for the page being rendered (403 page).
+  // Lets server components explain access decisions for the page being rendered (403 page),
+  // and preserve the full route + query string on server-initiated login redirects.
   forwardedHeaders.set('x-opsknight-pathname', pathname);
+  forwardedHeaders.set('x-opsknight-search', req.nextUrl.search);
 
   let response = NextResponse.next({ request: { headers: forwardedHeaders } });
   response.headers.set('x-request-id', requestId);
@@ -1268,8 +1270,7 @@ export default async function middleware(req: NextRequest) {
     statusConfig,
     usedConfiguredForwardedHost
   );
-  const loginPath =
-    isMobileRoute(pathname) || (isMobile && !preferDesktop) ? '/m/login' : '/login';
+  const loginPath = isMobileRoute(pathname) || (isMobile && !preferDesktop) ? '/m/login' : '/login';
   const url = new URL(loginPath, authoritativeOrigin);
   url.searchParams.set('callbackUrl', req.nextUrl.pathname + req.nextUrl.search);
   // Tell the person why their session ended. Only allow-listed reasons are forwarded.

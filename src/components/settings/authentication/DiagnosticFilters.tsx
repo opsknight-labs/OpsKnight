@@ -1,6 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import {
   diagnosticQuerySchema,
   type DiagnosticQuery,
@@ -19,6 +20,7 @@ export default function DiagnosticFilters({
   query: DiagnosticQuery;
   onApply: (query: DiagnosticQuery) => void;
 }) {
+  const filterId = useId();
   const [draft, setDraft] = useState(query);
   const [error, setError] = useState('');
   const change = <K extends keyof DiagnosticQuery>(key: K, value: DiagnosticQuery[K]) => {
@@ -63,50 +65,61 @@ export default function DiagnosticFilters({
         />
       </label>
       {query.view === 'sessions' && (
-        <label className="text-sm">
-          Authentication method
-          <select
-            className={inputClass}
+        <div className="space-y-1 text-sm">
+          <label htmlFor={`${filterId}-method`} className="block font-medium">
+            Authentication method
+          </label>
+          <SettingsSelect
+            native
+            id={`${filterId}-method`}
             value={draft.method}
-            onChange={event => change('method', event.target.value as DiagnosticQuery['method'])}
-          >
-            <option value="all">All methods</option>
-            <option value="credentials">Password</option>
-            <option value="oidc">OIDC</option>
-          </select>
-        </label>
+            onValueChange={next => change('method', next as DiagnosticQuery['method'])}
+            options={[
+              { value: 'all', label: 'All methods' },
+              { value: 'credentials', label: 'Password' },
+              { value: 'oidc', label: 'OIDC' },
+            ]}
+          />
+        </div>
       )}
       {states.length > 0 && (
-        <label className="text-sm">
-          Record status
-          <select
-            className={inputClass}
+        <div className="space-y-1 text-sm">
+          <label htmlFor={`${filterId}-state`} className="block font-medium">
+            Record status
+          </label>
+          <SettingsSelect
+            native
+            id={`${filterId}-state`}
             value={draft.state}
-            onChange={event => change('state', event.target.value as DiagnosticQuery['state'])}
-          >
-            <option value="all">All statuses</option>
-            {states.map(state => (
-              <option key={state} value={state}>
-                {state === 'ACCEPTED' ? 'Sent to provider' : state.replaceAll('_', ' ')}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={next => change('state', next as DiagnosticQuery['state'])}
+            options={[
+              { value: 'all', label: 'All statuses' },
+              ...states.map(state => ({
+                value: state,
+                label: state === 'ACCEPTED' ? 'Sent to provider' : state.replaceAll('_', ' '),
+              })),
+            ]}
+          />
+        </div>
       )}
-      <label className="text-sm">
-        {query.view === 'replicas' ? 'Reports within' : 'Records created within'}
-        <select
-          className={inputClass}
+      <div className="space-y-1 text-sm">
+        <label htmlFor={`${filterId}-range`} className="block font-medium">
+          {query.view === 'replicas' ? 'Reports within' : 'Records created within'}
+        </label>
+        <SettingsSelect
+          native
+          id={`${filterId}-range`}
           value={draft.range}
-          onChange={event => change('range', event.target.value as DiagnosticQuery['range'])}
-        >
-          <option value="24h">Last 24 hours</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-          <option value="all">All retained records</option>
-          <option value="custom">Custom date range</option>
-        </select>
-      </label>
+          onValueChange={next => change('range', next as DiagnosticQuery['range'])}
+          options={[
+            { value: '24h', label: 'Last 24 hours' },
+            { value: '7d', label: 'Last 7 days' },
+            { value: '30d', label: 'Last 30 days' },
+            { value: 'all', label: 'All retained records' },
+            { value: 'custom', label: 'Custom date range' },
+          ]}
+        />
+      </div>
       {draft.range === 'custom' && (
         <>
           <label className="min-w-0 text-sm">
@@ -140,18 +153,22 @@ export default function DiagnosticFilters({
         </>
       )}
       {query.view === 'sessions' && (
-        <label className="text-sm">
-          Sort by
-          <select
-            className={inputClass}
+        <div className="space-y-1 text-sm">
+          <label htmlFor={`${filterId}-sort`} className="block font-medium">
+            Sort by
+          </label>
+          <SettingsSelect
+            native
+            id={`${filterId}-sort`}
             value={draft.sort}
-            onChange={event => change('sort', event.target.value as DiagnosticQuery['sort'])}
-          >
-            <option value="activity">Last activity · newest first</option>
-            <option value="created">Created · newest first</option>
-            <option value="expires">Expiration · latest first</option>
-          </select>
-        </label>
+            onValueChange={next => change('sort', next as DiagnosticQuery['sort'])}
+            options={[
+              { value: 'activity', label: 'Last activity · newest first' },
+              { value: 'created', label: 'Created · newest first' },
+              { value: 'expires', label: 'Expiration · latest first' },
+            ]}
+          />
+        </div>
       )}
       {query.view === 'audit' && (
         <>
@@ -165,21 +182,24 @@ export default function DiagnosticFilters({
               onChange={event => change('eventType', event.target.value)}
             />
           </label>
-          <label className="text-sm">
-            Recorded outcome
-            <select
-              className={inputClass}
+          <div className="space-y-1 text-sm">
+            <label htmlFor={`${filterId}-outcome`} className="block font-medium">
+              Recorded outcome
+            </label>
+            <SettingsSelect
+              native
+              id={`${filterId}-outcome`}
               value={draft.outcome}
-              onChange={event => change('outcome', event.target.value)}
-            >
-              <option value="">All outcomes</option>
-              {['success', 'failure', 'denied', 'revoked'].map(value => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={next => change('outcome', next)}
+              options={[
+                { value: '', label: 'All outcomes' },
+                ...['success', 'failure', 'denied', 'revoked'].map(value => ({
+                  value,
+                  label: value,
+                })),
+              ]}
+            />
+          </div>
           <label className="text-sm">
             Recorded principal identifier
             <input
@@ -192,35 +212,38 @@ export default function DiagnosticFilters({
         </>
       )}
       {query.view === 'replicas' && (
-        <label className="text-sm">
-          Observation window
-          <select
-            className={inputClass}
+        <div className="space-y-1 text-sm">
+          <label htmlFor={`${filterId}-obs`} className="block font-medium">
+            Observation window
+          </label>
+          <SettingsSelect
+            native
+            id={`${filterId}-obs`}
             value={draft.observation}
-            onChange={event =>
-              change('observation', event.target.value as DiagnosticQuery['observation'])
-            }
-          >
-            <option value="active">Active · reported within ten minutes</option>
-            <option value="historical">Historical observations</option>
-            <option value="all">All retained observations</option>
-          </select>
-        </label>
+            onValueChange={next => change('observation', next as DiagnosticQuery['observation'])}
+            options={[
+              { value: 'active', label: 'Active · reported within ten minutes' },
+              { value: 'historical', label: 'Historical observations' },
+              { value: 'all', label: 'All retained observations' },
+            ]}
+          />
+        </div>
       )}
-      <label className="text-sm">
-        Page size
-        <select
-          className={inputClass}
-          value={draft.pageSize}
-          onChange={event => change('pageSize', Number(event.target.value))}
-        >
-          {[25, 50, 100].map(size => (
-            <option key={size} value={size}>
-              {size} records
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="space-y-1 text-sm">
+        <label htmlFor={`${filterId}-pagesize`} className="block font-medium">
+          Page size
+        </label>
+        <SettingsSelect
+          native
+          id={`${filterId}-pagesize`}
+          value={String(draft.pageSize)}
+          onValueChange={next => change('pageSize', Number(next))}
+          options={[25, 50, 100].map(size => ({
+            value: String(size),
+            label: `${size} records`,
+          }))}
+        />
+      </div>
       <div className="flex items-end gap-2">
         <Button type="submit" variant="outline">
           Apply filters

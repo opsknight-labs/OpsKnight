@@ -169,22 +169,28 @@ async function InsightsSection({
       aria-labelledby="insights-heading"
       className="min-w-0 rounded-xl border border-border/80 bg-card text-card-foreground shadow-2xs"
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2">
         <h2
           id="insights-heading"
-          className="flex shrink-0 items-center gap-1.5 text-sm font-semibold"
+          className="flex shrink-0 items-center gap-2 text-xs font-semibold"
         >
-          <Mark className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          Insights
+          <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-status-elevated/25 bg-status-elevated-soft text-status-elevated-deep dark:bg-status-elevated/15 dark:text-status-elevated">
+            <Mark className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <span>Insights</span>
         </h2>
-        {/* Nothing written yet: the chips share the heading's row so the card stays one line. */}
-        {!answer && <div className="min-w-0 flex-1">{strip}</div>}
+        {/* Nothing written yet: on narrow viewports, drop chips onto row 2 so they never crowd "Open all insights". */}
+        {!answer && (
+          <div className="order-3 basis-full min-w-0 sm:order-none sm:basis-auto sm:flex-1">
+            {strip}
+          </div>
+        )}
         <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
           {firstSection && (
             <a
               href={`?insights=${firstSection}`}
               data-insights-open={firstSection}
-              className="inline-flex h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-7.5 items-center gap-1 rounded-md border border-transparent px-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-border/70 hover:bg-muted/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               Open all insights
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

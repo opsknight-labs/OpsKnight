@@ -196,7 +196,7 @@ export function AutomationTest({
           </div>
           <Badge
             variant="outline"
-            className="bg-background font-mono text-[10px] uppercase tracking-wide text-muted-foreground shadow-2xs"
+            className="bg-background font-mono text-2xs uppercase tracking-wide text-muted-foreground shadow-2xs"
           >
             Sandbox
           </Badge>
@@ -213,7 +213,7 @@ export function AutomationTest({
           <div className="space-y-1.5 rounded-lg border border-border/60 bg-muted/20 p-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-foreground">Simulation Presets</span>
-              <span className="text-[10px] text-muted-foreground">1-click test events</span>
+              <span className="text-2xs text-muted-foreground">1-click test events</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {SIMULATION_PRESETS.map(preset => (
@@ -355,7 +355,7 @@ export function AutomationTest({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-6 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+                    className="h-6 px-1.5 text-2xs text-muted-foreground hover:text-foreground"
                     onClick={() => formatJson(sample, setSample, 'Normalized event')}
                   >
                     <Code2 className="mr-1 h-3 w-3" />
@@ -382,7 +382,7 @@ export function AutomationTest({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-6 px-1.5 text-[10px] text-muted-foreground hover:text-foreground"
+                    className="h-6 px-1.5 text-2xs text-muted-foreground hover:text-foreground"
                     onClick={() => formatJson(providerSample, setProviderSample, 'Provider')}
                   >
                     <Code2 className="mr-1 h-3 w-3" />
@@ -432,7 +432,7 @@ export function AutomationTest({
           {result && (
             <Badge
               variant="outline"
-              className="bg-background font-mono text-[10px] font-medium text-muted-foreground tabular-nums shadow-2xs"
+              className="bg-background font-mono text-2xs font-medium text-muted-foreground tabular-nums shadow-2xs"
             >
               {result.durationMs.toFixed(2)} ms
             </Badge>
@@ -466,7 +466,7 @@ export function AutomationTest({
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                       </div>
                       <div>
-                        <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <h4 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                           Simulation Decision
                         </h4>
                         <p className="text-sm font-bold text-foreground">
@@ -482,7 +482,7 @@ export function AutomationTest({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-6 gap-1 px-2 text-[10px] font-medium bg-background/80 shadow-2xs hover:bg-background"
+                        className="h-6 gap-1 px-2 text-2xs font-medium bg-background/80 shadow-2xs hover:bg-background"
                         onClick={() => {
                           const traceSummary = {
                             decision:
@@ -505,7 +505,7 @@ export function AutomationTest({
                       </Button>
                       <Badge
                         variant="outline"
-                        className="border-primary/30 bg-primary/10 text-primary font-mono text-[10px]"
+                        className="border-primary/30 bg-primary/10 text-primary font-mono text-2xs"
                       >
                         {result.durationMs.toFixed(2)} ms
                       </Badge>
@@ -514,7 +514,7 @@ export function AutomationTest({
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     <div className="rounded-lg border border-border/60 bg-background/60 p-2">
-                      <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                      <span className="text-2xs uppercase font-semibold text-muted-foreground block">
                         Routing Match
                       </span>
                       <span className="font-medium text-foreground truncate block mt-0.5">
@@ -522,7 +522,7 @@ export function AutomationTest({
                       </span>
                     </div>
                     <div className="rounded-lg border border-border/60 bg-background/60 p-2">
-                      <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                      <span className="text-2xs uppercase font-semibold text-muted-foreground block">
                         Priority / Urgency
                       </span>
                       <span className="font-medium text-foreground truncate block mt-0.5">
@@ -531,7 +531,7 @@ export function AutomationTest({
                       </span>
                     </div>
                     <div className="rounded-lg border border-border/60 bg-background/60 p-2 col-span-2 sm:col-span-1">
-                      <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+                      <span className="text-2xs uppercase font-semibold text-muted-foreground block">
                         Context Writes
                       </span>
                       <span className="font-medium text-foreground truncate block mt-0.5">

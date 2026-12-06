@@ -131,7 +131,7 @@ export default function PageLoadingSkeleton({
             <Skeleton className="h-8 w-48 bg-zinc-800/80" />
             <Skeleton className="h-4 w-64 bg-zinc-800/60" />
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-lg p-3">
                 <Skeleton className="h-6 w-12 bg-zinc-800/90 mb-1" />

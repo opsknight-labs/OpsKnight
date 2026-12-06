@@ -27,6 +27,7 @@ import {
   ChevronDown,
   ShieldAlert,
   Megaphone,
+  Users,
 } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 import IncidentUserPicker from './IncidentUserPicker';
@@ -197,10 +198,15 @@ export default function IncidentWatchers({
   if (followerCount > 0) {
     summaryParts.push(`${followerCount} Follower${followerCount > 1 ? 's' : ''}`);
   }
-  const countsSummary = summaryParts.join(' · ') || `${watchers.length} Subscribed`;
+  const countsSummary = summaryParts.join(' · ');
 
   const roleMenuItems = [
-    { value: 'FOLLOWER', label: 'Follower', icon: Bell, hint: 'All updates & lifecycle transitions' },
+    {
+      value: 'FOLLOWER',
+      label: 'Follower',
+      icon: Bell,
+      hint: 'All updates & lifecycle transitions',
+    },
     {
       value: 'STAKEHOLDER',
       label: 'Stakeholder',
@@ -222,10 +228,13 @@ export default function IncidentWatchers({
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3.5 py-2">
         <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <Users className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
           Subscribers
-          <span className="font-normal tabular-nums text-muted-foreground">{watchers.length}</span>
+          <span className="rounded-full bg-muted px-1.5 py-px text-2xs font-medium tabular-nums text-muted-foreground">
+            {watchers.length}
+          </span>
         </h2>
 
         {canManage && (
@@ -405,7 +414,7 @@ export default function IncidentWatchers({
         )}
 
         {watchers.length === 0 ? (
-          <div className="space-y-1 px-3 py-4 text-center">
+          <div className="space-y-1 px-3.5 py-3 text-center">
             <p className="text-xs font-medium text-foreground">No teammates subscribed yet</p>
             <p className="mx-auto max-w-[220px] text-xs text-muted-foreground">
               Add leads, executives, or team members who need visibility into this incident.
@@ -535,8 +544,12 @@ export default function IncidentWatchers({
       </div>
 
       {/* Cadence legend: one quiet line */}
-      <div className="flex items-center justify-between gap-2 border-t border-border/50 px-3 py-1.5 text-2xs text-muted-foreground">
-        <span className="truncate">{countsSummary}</span>
+      <div className="flex items-center justify-between gap-2 border-t border-border/50 bg-muted/15 px-3.5 py-1.5 text-2xs text-muted-foreground">
+        {countsSummary ? (
+          <span className="truncate">{countsSummary}</span>
+        ) : (
+          <span className="truncate">Notify roles</span>
+        )}
         <span className="flex shrink-0 items-center gap-2">
           <span
             className="inline-flex cursor-help items-center gap-0.5"

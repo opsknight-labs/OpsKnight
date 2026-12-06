@@ -13,7 +13,7 @@ import {
   MATCHER_OPS,
   PREPAGING_LIMITS,
 } from '@/lib/intelligence/noise-controls/contract';
-import { fieldClass, touchButton } from './shared';
+import { SettingsSelect, fieldClass, touchButton } from './shared';
 
 /**
  * Condition rows shared by the suppression and orchestration builders. Every row must match (AND).
@@ -52,18 +52,15 @@ export default function MatcherRows({
                 <label htmlFor={`${base}-field`} className="text-xs font-medium">
                   Field
                 </label>
-                <select
+                <SettingsSelect
                   id={`${base}-field`}
                   value={row.field}
-                  onChange={event => update(index, { field: event.target.value })}
-                  className={fieldClass}
-                >
-                  {MATCHER_FIELDS.map(field => (
-                    <option key={field} value={field}>
-                      {MATCHER_FIELD_LABELS.get(field)}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={next => update(index, { field: next })}
+                  options={MATCHER_FIELDS.map(field => ({
+                    value: field,
+                    label: MATCHER_FIELD_LABELS.get(field) ?? field,
+                  }))}
+                />
               </div>
               {row.field === 'label' ? (
                 <div className="space-y-1">
@@ -85,18 +82,15 @@ export default function MatcherRows({
                 <label htmlFor={`${base}-op`} className="text-xs font-medium">
                   Operator
                 </label>
-                <select
+                <SettingsSelect
                   id={`${base}-op`}
                   value={row.op}
-                  onChange={event => update(index, { op: event.target.value })}
-                  className={fieldClass}
-                >
-                  {MATCHER_OPS.map(op => (
-                    <option key={op} value={op}>
-                      {MATCHER_OP_LABELS.get(op)}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={next => update(index, { op: next })}
+                  options={MATCHER_OPS.map(op => ({
+                    value: op,
+                    label: MATCHER_OP_LABELS.get(op) ?? op,
+                  }))}
+                />
               </div>
               {row.op !== 'exists' ? (
                 <div className="space-y-1">

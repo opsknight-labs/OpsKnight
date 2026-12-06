@@ -17,7 +17,9 @@ export default function MobileThemeToggle() {
 
   return (
     <MobileSettingCard
-      icon={effective === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+      icon={
+        mounted && effective === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />
+      }
       title="Appearance"
       status={status}
     >

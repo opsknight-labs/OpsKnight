@@ -417,11 +417,11 @@ export default function TopbarNotifications() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative h-9 w-9 text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+          className="relative h-8 w-8 rounded-lg border border-transparent text-zinc-400 hover:border-white/[0.1] hover:bg-white/[0.08] hover:text-zinc-100 transition-colors cursor-pointer"
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="h-4 w-4" />
           {unreadCount > 0 && (
-            <span className="absolute top-0 left-[19px] flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none bg-rose-600 text-white ring-2 ring-[#09090b] shadow-2xs tabular-nums select-none pointer-events-none">
+            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-[10px] font-semibold leading-none bg-rose-600 text-white ring-2 ring-[#09090b] shadow-2xs tabular-nums select-none pointer-events-none">
               {unreadCount > 99 ? '99+' : unreadCount}
             </span>
           )}

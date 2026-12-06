@@ -18,7 +18,11 @@ import {
   type ObservabilityConnectionView,
   type ObservabilityKind,
 } from '@/lib/intelligence/connectors/contract';
-import { ActionMessage as Status, fieldClass } from '@/components/settings/form-kit';
+import {
+  ActionMessage as Status,
+  SettingsSelect,
+  fieldClass,
+} from '@/components/settings/form-kit';
 
 const initial: ConnectionActionState = { message: '', ok: false };
 
@@ -244,21 +248,18 @@ export function ConnectionForm({
           <label htmlFor={kindId} className="text-sm font-medium">
             Type
           </label>
-          <select
+          <SettingsSelect
             id={kindId}
             name="kind"
             value={kind}
-            onChange={event => setKind(event.target.value as ObservabilityKind)}
+            onValueChange={next => setKind(next as ObservabilityKind)}
             disabled={disabled}
-            className={fieldClass}
-          >
-            {OBSERVABILITY_KINDS.map(value => (
-              <option key={value} value={value}>
-                {/* eslint-disable-next-line security/detect-object-injection -- closed union */}
-                {KIND_LABELS[value]}
-              </option>
-            ))}
-          </select>
+            options={OBSERVABILITY_KINDS.map(value => ({
+              value,
+              // eslint-disable-next-line security/detect-object-injection -- closed union
+              label: KIND_LABELS[value],
+            }))}
+          />
           <p className="text-xs text-muted-foreground">Answers: {capabilitySummary(kind)}.</p>
         </div>
         {kind !== 'CLOUDWATCH' && (

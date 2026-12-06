@@ -20,6 +20,7 @@ import { useAuthenticationWorkspace } from './useAuthenticationController';
 import { authenticationRequest } from './request';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import AuthenticationAdminPicker from '../AuthenticationAdminPicker';
 import Link from 'next/link';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
@@ -397,24 +398,27 @@ function PasswordAccessRecovery() {
           Prefer repairing and testing a staged provider when the IdP is available.
         </p>
 
-        <label className="block space-y-1.5 text-xs font-medium">
-          <span className="text-foreground">Password recovery scope</span>
-          <select
-            className={inputClass}
+        <div className="space-y-1.5 text-xs font-medium">
+          <label htmlFor="auth-password-recovery-scope" className="block text-foreground">
+            Password recovery scope
+          </label>
+          <SettingsSelect
+            id="auth-password-recovery-scope"
             value={restoreScope}
-            onChange={event => {
-              setRestoreScope(event.target.value as typeof restoreScope);
+            onValueChange={next => {
+              setRestoreScope(next as typeof restoreScope);
               setRestoreConfirmed(false);
             }}
-          >
-            <option value="ADMIN_ONLY">Only this administrator · one hour</option>
-            <option value="INSTANCE">Entire instance · Password Only</option>
-          </select>
-          <p className="text-muted-foreground text-2xs pt-0.5">
+            options={[
+              { value: 'ADMIN_ONLY', label: 'Only this administrator · one hour' },
+              { value: 'INSTANCE', label: 'Entire instance · Password Only' },
+            ]}
+          />
+          <p className="text-muted-foreground text-2xs pt-0.5 font-normal">
             Instance recovery reactivates all existing local passwords and revokes OIDC sessions.
             Choose it only when deliberately abandoning SSO enforcement.
           </p>
-        </label>
+        </div>
 
         {selfService ? (
           <div className="space-y-1 text-xs">

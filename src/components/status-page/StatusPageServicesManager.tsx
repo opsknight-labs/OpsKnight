@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/shadcn/badge';
+import Select from '@/components/ui/Select';
 import Switch from '@/components/ui/Switch';
 import type { PrivacySettings } from '@/components/status-page/StatusPagePrivacySettings';
 
@@ -336,25 +337,28 @@ export default function StatusPageServicesManager<TFormData extends ServicesForm
             {/* Region Filter */}
             {uniqueRegions.length > 0 && (
               <div className="flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-muted-foreground" />
-                <select
+                <Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                <Select
+                  aria-label="Filter by region"
+                  size="sm"
                   value={selectedRegionFilter}
                   onChange={e => {
                     setSelectedRegionFilter(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="bg-background border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground font-medium focus:outline-hidden focus:ring-1 focus:ring-primary"
-                >
-                  <option value="ALL">All Regions ({allServices.length})</option>
-                  {uniqueRegions.map(reg => (
-                    <option key={reg} value={reg}>
-                      {reg} ({allServices.filter(s => s.region === reg).length})
-                    </option>
-                  ))}
-                  <option value="NO_REGION">
-                    Unassigned ({allServices.filter(s => !s.region?.trim()).length})
-                  </option>
-                </select>
+                  options={[
+                    { value: 'ALL', label: `All Regions (${allServices.length})` },
+                    ...uniqueRegions.map(reg => ({
+                      value: reg,
+                      label: `${reg} (${allServices.filter(s => s.region === reg).length})`,
+                    })),
+                    {
+                      value: 'NO_REGION',
+                      label: `Unassigned (${allServices.filter(s => !s.region?.trim()).length})`,
+                    },
+                  ]}
+                  className="h-8 rounded-lg border-border bg-background px-2.5 pr-8 py-1 text-xs font-medium"
+                />
               </div>
             )}
 
@@ -718,20 +722,23 @@ export default function StatusPageServicesManager<TFormData extends ServicesForm
 
               <div className="flex items-center gap-1.5 border-l border-border/80 pl-3">
                 <span>Per page:</span>
-                <select
-                  value={pageSize}
+                <Select
+                  aria-label="Services per page"
+                  size="sm"
+                  value={String(pageSize)}
                   onChange={e => {
                     setPageSize(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="bg-background border border-border/80 rounded px-2 py-0.5 text-xs text-foreground font-medium focus:outline-hidden"
-                >
-                  <option value={15}>15</option>
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                  <option value={-1}>All ({allServices.length})</option>
-                </select>
+                  options={[
+                    { value: '15', label: '15' },
+                    { value: '25', label: '25' },
+                    { value: '50', label: '50' },
+                    { value: '100', label: '100' },
+                    { value: '-1', label: `All (${allServices.length})` },
+                  ]}
+                  className="h-7 rounded border-border/80 bg-background px-2 pr-7 py-0.5 text-xs font-medium"
+                />
               </div>
             </div>
 

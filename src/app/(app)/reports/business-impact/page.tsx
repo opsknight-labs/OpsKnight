@@ -10,6 +10,7 @@ import { SectionCard } from '@/components/analytics/SectionCard';
 import { formatDuration } from '@/components/analytics/format';
 import { EmptyState, PageHeader } from '@/components/patterns';
 import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
+import { Button } from '@/components/ui/shadcn/button';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES } from '@/lib/authorization';
@@ -114,9 +115,9 @@ export default async function BusinessImpactPage({
           title="No business services in this view"
           description="Business services you can access appear here. Clear the team or tier filter, or create one."
           primaryAction={
-            <Link className="underline" href="/services/business">
-              Business services
-            </Link>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/services/business">Business services</Link>
+            </Button>
           }
         />
       ) : (

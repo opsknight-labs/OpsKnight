@@ -63,16 +63,34 @@ function summarizeAuditDetails(raw: string | null | undefined): string {
           } else if (typeof value === 'object') {
             const nested = value as Record<string, unknown>;
             const summaryField =
-              nested.name ?? nested.title ?? nested.label ?? nested.email ?? nested.id;
-            formattedValue =
-              typeof summaryField === 'string' || typeof summaryField === 'number'
-                ? String(summaryField)
-                : '{…}';
+              nested.name ??
+              nested.title ??
+              nested.label ??
+              nested.email ??
+              nested.id ??
+              nested.type ??
+              nested.kind ??
+              nested.status;
+            if (typeof summaryField === 'string' || typeof summaryField === 'number') {
+              formattedValue = String(summaryField);
+            } else {
+              const scalars = Object.values(nested)
+                .filter(
+                  entry =>
+                    typeof entry === 'string' ||
+                    typeof entry === 'number' ||
+                    typeof entry === 'boolean'
+                )
+                .map(String)
+                .slice(0, 2);
+              formattedValue = scalars.length > 0 ? scalars.join(', ') : '';
+            }
           } else {
             formattedValue = String(value);
           }
-          return `${label}: ${formattedValue}`;
+          return formattedValue ? `${label}: ${formattedValue}` : '';
         })
+        .filter(Boolean)
         .join(' · ');
       return entries.length > 3 ? `${summary} (+${entries.length - 3})` : summary;
     }

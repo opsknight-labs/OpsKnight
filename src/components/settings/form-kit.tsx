@@ -1,8 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { notify } from '@/lib/toast';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
+import { cn } from '@/lib/utils';
 
 /**
  * Native controls styled like the shadcn `Input` (same height, border, radius and focus ring), for the
@@ -120,5 +130,192 @@ export function UnsavedNotice({ state }: { state: { message: string; ok: boolean
         </span>
       )}
     </span>
+  );
+}
+
+const EMPTY_SELECT_SENTINEL = '__opsknight_empty__';
+
+export interface SettingsSelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface SettingsSelectGroup {
+  label: string;
+  options: SettingsSelectOption[];
+}
+
+function renderSelectOptions(options: SettingsSelectOption[]) {
+  return options.map(option => {
+    const itemValue = option.value === '' ? EMPTY_SELECT_SENTINEL : option.value;
+    return (
+      <SelectItem key={itemValue} value={itemValue} disabled={option.disabled}>
+        {option.label}
+      </SelectItem>
+    );
+  });
+}
+
+/**
+ * Accessible select wrapper matching the shared `SelectTrigger` height, radius, and focus ring
+ * while supporting both controlled (`value` + `onValueChange`) and uncontrolled `FormData` (`name` +
+ * `defaultValue`) forms, including options whose value is `""`. Set `native` for forms or tests
+ * that rely on native `<select>` DOM controls (e.g. `selectOption`, `toHaveValue`, `<optgroup>`).
+ */
+export function SettingsSelect({
+  id,
+  name,
+  value,
+  defaultValue,
+  onValueChange,
+  options = [],
+  groups,
+  placeholder,
+  disabled,
+  required,
+  native = false,
+  className,
+  submitOnChange = false,
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
+}: {
+  id?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: string) => void;
+  options?: SettingsSelectOption[];
+  groups?: SettingsSelectGroup[];
+  placeholder?: string;
+  disabled?: boolean;
+  required?: boolean;
+  native?: boolean;
+  className?: string;
+  submitOnChange?: boolean;
+  'aria-label'?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: boolean;
+}) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [internalValue, setInternalValue] = useState(defaultValue ?? '');
+  const currentValue = value !== undefined ? value : internalValue;
+  const flatOptions = groups ? groups.flatMap(group => group.options) : options;
+  const hasEmptyOption = flatOptions.some(option => option.value === '');
+
+  if (native) {
+    const controlledProps = value !== undefined ? { value } : { defaultValue };
+    return (
+      <div className="relative flex w-full items-center">
+        <select
+          id={id}
+          name={name}
+          {...controlledProps}
+          disabled={disabled}
+          required={required}
+          aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
+          onChange={event => {
+            const nextValue = event.target.value;
+            if (value === undefined) {
+              setInternalValue(nextValue);
+            }
+            onValueChange?.(nextValue);
+            if (submitOnChange) {
+              const form = event.currentTarget.form;
+              requestAnimationFrame(() => {
+                form?.requestSubmit();
+              });
+            }
+          }}
+          className={cn(
+            'flex h-10 sm:h-9 w-full cursor-pointer appearance-none rounded-sm border border-input bg-card dark:bg-background px-3 pr-9 py-1.5 text-sm text-foreground shadow-2xs ring-offset-background transition-colors duration-150 hover:border-foreground/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive',
+            className
+          )}
+        >
+          {placeholder && !hasEmptyOption && (
+            <option value="" disabled>
+              {placeholder}
+            </option>
+          )}
+          {groups
+            ? groups
+                .filter(group => group.options.length > 0)
+                .map(group => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map(option => (
+                      <option key={option.value} value={option.value} disabled={option.disabled}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))
+            : options.map(option => (
+                <option key={option.value} value={option.value} disabled={option.disabled}>
+                  {option.label}
+                </option>
+              ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-3 h-4 w-4 shrink-0 opacity-50"
+          aria-hidden="true"
+        />
+      </div>
+    );
+  }
+
+  const radixValue = currentValue === '' && hasEmptyOption ? EMPTY_SELECT_SENTINEL : currentValue;
+
+  const handleValueChange = (nextRaw: string) => {
+    const nextValue = nextRaw === EMPTY_SELECT_SENTINEL ? '' : nextRaw;
+    if (value === undefined) {
+      setInternalValue(nextValue);
+    }
+    onValueChange?.(nextValue);
+
+    if (submitOnChange) {
+      requestAnimationFrame(() => {
+        triggerRef.current?.closest('form')?.requestSubmit();
+      });
+    }
+  };
+
+  return (
+    <>
+      {hasEmptyOption && name && <input type="hidden" name={name} value={currentValue} />}
+      <Select
+        name={hasEmptyOption ? undefined : name}
+        value={radixValue}
+        onValueChange={handleValueChange}
+        disabled={disabled}
+        required={required && !hasEmptyOption}
+      >
+        <SelectTrigger
+          ref={triggerRef}
+          id={id}
+          aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
+          aria-required={required || undefined}
+          className={cn(className)}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {groups
+            ? groups
+                .filter(group => group.options.length > 0)
+                .map(group => (
+                  <SelectGroup key={group.label}>
+                    <SelectLabel>{group.label}</SelectLabel>
+                    {renderSelectOptions(group.options)}
+                  </SelectGroup>
+                ))
+            : renderSelectOptions(options)}
+        </SelectContent>
+      </Select>
+    </>
   );
 }

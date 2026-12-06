@@ -144,7 +144,9 @@ export default function IncidentContextCard({
     ? 'success'
     : context.reason === 'INTEGRITY_FAILED'
       ? 'critical'
-      : 'warning';
+      : context.reason === 'NO_LIVE_DECISION'
+        ? 'neutral'
+        : 'warning';
 
   const renderField = (field: IncidentContextFieldView) => {
     const typeLabel = TYPE_LABEL.get(field.type) ?? field.type;
@@ -259,6 +261,8 @@ export default function IncidentContextCard({
           >
             {available ? (
               <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+            ) : context.reason === 'NO_LIVE_DECISION' ? (
+              <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
             ) : (
               <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
             )}
@@ -341,6 +345,8 @@ export default function IncidentContextCard({
         >
           {available ? (
             <ShieldCheck className="h-3 w-3 shrink-0" aria-hidden="true" />
+          ) : context.reason === 'NO_LIVE_DECISION' ? (
+            <CircleDashed className="h-3 w-3 shrink-0" aria-hidden="true" />
           ) : (
             <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
           )}

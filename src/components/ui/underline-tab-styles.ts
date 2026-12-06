@@ -17,7 +17,7 @@ export function underlineTabItemClass(
     'after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors',
     active
       ? 'text-foreground after:bg-primary'
-      : 'text-muted-foreground after:bg-transparent hover:text-foreground hover:after:bg-border',
+      : 'text-ink-600 dark:text-muted-foreground after:bg-transparent hover:text-foreground hover:after:bg-border',
     options?.tone === 'danger' && !active && 'hover:text-destructive',
     'focus-visible:rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'
   );

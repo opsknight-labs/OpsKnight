@@ -3,6 +3,7 @@ import { useId } from 'react';
 import type { ProviderConfiguration } from '@/lib/auth-control/provider-config';
 import { Input } from '@/components/ui/shadcn/input';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { Shield, Plus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 
 type Rules = ProviderConfiguration['roleMapping'];
@@ -151,23 +152,22 @@ export default function AuthenticationRoleRules({
                   </p>
                 )}
               </div>
-              <label className="space-y-1 text-xs font-medium">
-                Gives role · rule {index + 1}
-                <select
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+              <div className="space-y-1">
+                <label htmlFor={`${listId}-role-${index}`} className="text-xs font-medium">
+                  Gives role · rule {index + 1}
+                </label>
+                <SettingsSelect
+                  native
+                  id={`${listId}-role-${index}`}
                   disabled={disabled}
                   value={rule.role}
-                  onChange={event =>
-                    change(index, { role: event.target.value as Rules[number]['role'] })
-                  }
-                >
-                  {ROLE_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  onValueChange={next => change(index, { role: next as Rules[number]['role'] })}
+                  options={ROLE_OPTIONS.map(option => ({
+                    value: option.value,
+                    label: option.label,
+                  }))}
+                />
+              </div>
               <div className="flex gap-1 md:pt-5">
                 {ordered && (
                   <>

@@ -13,6 +13,7 @@ import type { RouteSearchParams } from '@/lib/intelligence/settings/routes';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import IntelligenceSubNav from '@/components/settings/layout/IntelligenceSubNav';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import EmptyState from '@/components/patterns/EmptyState';
 import { Button } from '@/components/ui';
 import FeedbackReviewList from './FeedbackReviewList';
@@ -28,8 +29,6 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-const selectClass =
-  'h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** Recent 👍/👎 on Squire answers, for intelligence administrators to turn into knowledge or eval cases. */
 export default async function SquireFeedbackPage({
@@ -65,16 +64,22 @@ export default async function SquireFeedbackPage({
         contentClassName="p-0"
         action={
           <form method="get" className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Status
-              <select name="status" defaultValue={status ?? 'ALL'} className={selectClass}>
-                <option value="NEW">New</option>
-                <option value="LEARNED">Learned</option>
-                <option value="DISMISSED">Dismissed</option>
-                <option value="ALL">Any</option>
-              </select>
-            </label>
-            <Button type="submit" variant="secondary" size="sm">
+            <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:w-[140px]">
+              <label htmlFor="feedback-status-filter">Status</label>
+              <SettingsSelect
+                id="feedback-status-filter"
+                name="status"
+                defaultValue={status ?? 'ALL'}
+                submitOnChange
+                options={[
+                  { value: 'NEW', label: 'New' },
+                  { value: 'LEARNED', label: 'Learned' },
+                  { value: 'DISMISSED', label: 'Dismissed' },
+                  { value: 'ALL', label: 'Any' },
+                ]}
+              />
+            </div>
+            <Button type="submit" variant="secondary" size="sm" className="sr-only">
               Apply
             </Button>
           </form>
@@ -95,7 +100,7 @@ export default async function SquireFeedbackPage({
         ) : (
           <EmptyState
             title="No feedback here"
-            description="Ratings appear when people use 👍 or 👎 under a Squire answer."
+            description="Ratings appear when people use Thumbs Up or Thumbs Down under a Squire answer."
           />
         )}
       </SettingsSection>

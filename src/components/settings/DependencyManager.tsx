@@ -8,7 +8,7 @@ import {
   type DependencyActionState,
 } from '@/app/(app)/settings/intelligence/response/actions';
 import { Button } from '@/components/ui/shadcn/button';
-import { ActionMessage as Status, fieldClass } from '@/components/settings/form-kit';
+import { ActionMessage as Status, SettingsSelect } from '@/components/settings/form-kit';
 
 const initial: DependencyActionState = { message: '', ok: false };
 
@@ -31,43 +31,25 @@ export function DeclareDependencyForm({ services }: { services: ServiceOption[] 
         <label htmlFor={`${id}-down`} className="text-sm font-medium">
           Service
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-down`}
           name="downstreamServiceId"
           required
-          className={fieldClass}
-          defaultValue=""
-        >
-          <option value="" disabled>
-            Select a service
-          </option>
-          {services.map(service => (
-            <option key={service.id} value={service.id}>
-              {service.name}
-            </option>
-          ))}
-        </select>
+          placeholder="Select a service"
+          options={services.map(service => ({ value: service.id, label: service.name }))}
+        />
       </div>
       <div className="space-y-1">
         <label htmlFor={`${id}-up`} className="text-sm font-medium">
           Depends on
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-up`}
           name="upstreamServiceId"
           required
-          className={fieldClass}
-          defaultValue=""
-        >
-          <option value="" disabled>
-            Select a service
-          </option>
-          {services.map(service => (
-            <option key={service.id} value={service.id}>
-              {service.name}
-            </option>
-          ))}
-        </select>
+          placeholder="Select a service"
+          options={services.map(service => ({ value: service.id, label: service.name }))}
+        />
       </div>
       <Button type="submit" disabled={pending}>
         {pending ? 'Saving…' : 'Add'}

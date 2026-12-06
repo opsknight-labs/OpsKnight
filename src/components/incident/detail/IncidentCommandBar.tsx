@@ -431,7 +431,7 @@ export default function IncidentCommandBar({
       </div>
 
       <div
-        className="hidden sm:flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-card px-3.5 py-2 shadow-2xs transition-all text-card-foreground"
+        className="hidden sm:flex sticky top-2 z-20 items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/95 px-3.5 py-2 shadow-xs backdrop-blur-xs transition-all text-card-foreground"
         data-command-bar
       >
         {/* Tags, then the incident's links out (war room, Jira, status page).
@@ -614,9 +614,13 @@ export default function IncidentCommandBar({
                     <span>Reopen</span>
                   </Button>
                 )}
-                <Link href={postmortemHref}>
-                  <Button size="sm" className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold">
-                    <FileText className="h-3.5 w-3.5" />
+                <Button
+                  asChild
+                  size="sm"
+                  className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold"
+                >
+                  <Link href={postmortemHref}>
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
                       {postmortemExists
                         ? 'View Postmortem'
@@ -624,8 +628,8 @@ export default function IncidentCommandBar({
                           ? 'Create Postmortem'
                           : 'View Postmortem'}
                     </span>
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </>
             ) : (
               <>
@@ -635,7 +639,7 @@ export default function IncidentCommandBar({
                       type="submit"
                       size="sm"
                       data-incident-action="acknowledge"
-                      className="h-8 gap-1.5 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs text-xs transition-colors"
+                      className="h-8 gap-1.5 px-3.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold shadow-2xs text-xs transition-colors"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>Acknowledge</span>
@@ -661,7 +665,7 @@ export default function IncidentCommandBar({
                     variant="outline"
                     size="sm"
                     data-incident-action="resolve"
-                    className="h-8 gap-1.5 px-3.5 border-emerald-500/40 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold shadow-2xs bg-background text-xs transition-colors"
+                    className="h-8 gap-1.5 px-3.5 border-emerald-500/40 bg-emerald-500/[0.06] text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/12 font-semibold shadow-2xs text-xs transition-colors"
                     onClick={() => setShowResolveModal(true)}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -710,7 +714,7 @@ export default function IncidentCommandBar({
       {canAct && (
         <div
           data-mobile-command-bar
-          className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-3 py-2.5 flex items-center gap-2 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg"
+          className="sm:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card/95 backdrop-blur-md px-2 py-2.5 flex items-center gap-1 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-card-foreground shadow-lg"
         >
           {isResolved ? (
             <>
@@ -725,12 +729,12 @@ export default function IncidentCommandBar({
                   <span className="truncate">Reopen</span>
                 </Button>
               )}
-              <Link href={postmortemHref} className="flex-1 min-w-0">
-                <Button className="w-full h-11 gap-2 text-sm font-semibold">
-                  <FileText className="h-4 w-4" />
+              <Button asChild className="flex-1 min-w-0 h-11 gap-2 text-sm font-semibold">
+                <Link href={postmortemHref}>
+                  <FileText className="h-4 w-4" aria-hidden="true" />
                   <span>{postmortemExists ? 'View Postmortem' : 'Postmortem'}</span>
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </>
           ) : (
             <>
@@ -738,21 +742,28 @@ export default function IncidentCommandBar({
                 <form action={guarded(onAcknowledge)} className="flex-1 min-w-0">
                   <Button
                     type="submit"
-                    className="w-full h-11 gap-2 bg-linear-to-r from-emerald-600 to-emerald-600 text-white text-sm font-semibold truncate"
+                    aria-label="Acknowledge"
+                    className="w-full h-11 gap-1 bg-amber-700 hover:bg-amber-800 px-2 text-white text-xs font-semibold truncate transition-colors"
                   >
-                    <Check className="h-4 w-4 shrink-0" />
+                    <Check className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">Acknowledge</span>
                   </Button>
                 </form>
               )}
-              {!showAcknowledge && showResolve && (
+              {showResolve && (
                 <Button
                   type="button"
-                  className="flex-1 min-w-0 h-11 gap-2 border-emerald-300 text-emerald-700 text-sm font-semibold truncate dark:border-emerald-500/30 dark:text-emerald-300"
+                  data-mobile-resolve
+                  className={cn(
+                    'h-11 gap-1 px-2 text-xs font-semibold truncate',
+                    showAcknowledge
+                      ? 'shrink-0 border-emerald-300 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300'
+                      : 'flex-1 min-w-0 border-emerald-300 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300'
+                  )}
                   variant="outline"
                   onClick={() => setShowResolveModal(true)}
                 >
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Resolve</span>
                 </Button>
               )}
@@ -761,10 +772,10 @@ export default function IncidentCommandBar({
                 <Button
                   type="button"
                   variant="outline"
-                  className="shrink-0 h-11 gap-2 px-3 text-sm font-semibold"
+                  className="shrink-0 h-11 gap-1 px-2 text-xs font-semibold"
                   onClick={() => setShowEscalateDialog(true)}
                 >
-                  <ArrowUpCircle className="h-4 w-4 shrink-0" />
+                  <ArrowUpCircle className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">Escalate</span>
                 </Button>
               )}
@@ -775,7 +786,7 @@ export default function IncidentCommandBar({
                 type="button"
                 variant="outline"
                 size="icon"
-                className="h-11 w-11 shrink-0"
+                className="h-11 w-10 shrink-0"
                 aria-label="More incident actions"
                 onClick={() => setShowMobileMore(true)}
               >

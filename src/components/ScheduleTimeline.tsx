@@ -279,7 +279,7 @@ export default function ScheduleTimeline({
                 >
                   <div
                     className={cn(
-                      'text-[10px] font-semibold uppercase tracking-wider mb-0.5',
+                      'text-2xs font-semibold uppercase tracking-wider mb-0.5',
                       isCurrentDay ? 'text-primary' : 'text-muted-foreground'
                     )}
                   >
@@ -361,7 +361,7 @@ export default function ScheduleTimeline({
                     <div className="px-3 py-2 z-20 relative">
                       <div
                         className={cn(
-                          'inline-block px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider shadow-2xs',
+                          'inline-block px-2.5 py-1 rounded-lg text-2xs font-bold uppercase tracking-wider shadow-2xs',
                           color.light,
                           color.text
                         )}
@@ -442,7 +442,7 @@ export default function ScheduleTimeline({
                                         {shift.userName}
                                       </div>
                                       {widthPercent > 15 && (
-                                        <div className="text-[10px] text-white/80 flex items-center gap-1 truncate">
+                                        <div className="text-2xs text-white/80 flex items-center gap-1 truncate">
                                           <Clock className="h-2.5 w-2.5" />
                                           {formatDateTime(shift.start, timeZone, {
                                             format: 'time',
@@ -458,7 +458,7 @@ export default function ScheduleTimeline({
                                     </div>
                                   )}
                                   {isOverride && (
-                                    <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-orange-500 border-2 border-white flex items-center justify-center">
+                                    <span className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-orange-500 border-2 border-card flex items-center justify-center">
                                       <span className="text-[8px] font-bold text-white">!</span>
                                     </span>
                                   )}
@@ -494,7 +494,7 @@ export default function ScheduleTimeline({
                                   <div className="flex items-center gap-2">
                                     <span
                                       className={cn(
-                                        'px-1.5 py-0.5 rounded text-[10px] font-medium',
+                                        'px-1.5 py-0.5 rounded text-2xs font-medium',
                                         color.light,
                                         color.text
                                       )}
@@ -502,7 +502,7 @@ export default function ScheduleTimeline({
                                       {shift.layerName}
                                     </span>
                                     {isOverride && (
-                                      <span className="rounded bg-orange-500/10 px-1.5 py-0.5 text-[10px] font-medium text-orange-700 dark:text-orange-300">
+                                      <span className="rounded bg-orange-500/10 px-1.5 py-0.5 text-2xs font-medium text-orange-700 dark:text-orange-300">
                                         Override
                                       </span>
                                     )}
@@ -526,7 +526,7 @@ export default function ScheduleTimeline({
               <div className="relative">
                 {/* Final Schedule Label */}
                 <div className="px-3 py-2 z-20 relative">
-                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-background shadow-2xs">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg bg-foreground px-2.5 py-1 text-2xs font-bold uppercase tracking-wider text-background shadow-2xs">
                     <Shield className="h-3 w-3" />
                     Effective On-Call
                   </div>
@@ -598,7 +598,7 @@ export default function ScheduleTimeline({
                                     {block.userName}
                                   </div>
                                   {widthPercent > 15 && (
-                                    <div className="text-[10px] text-background/80 dark:text-white/80 flex items-center gap-1 truncate">
+                                    <div className="text-2xs text-background/80 dark:text-white/80 flex items-center gap-1 truncate">
                                       <Clock className="h-2.5 w-2.5" />
                                       {formatDateTime(block.start, timeZone, {
                                         format: 'time',
@@ -642,7 +642,7 @@ export default function ScheduleTimeline({
                                   hour12: false,
                                 })}
                               </div>
-                              <span className="inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+                              <span className="inline-block rounded bg-muted px-1.5 py-0.5 text-2xs font-medium text-foreground">
                                 Effective On-Call
                               </span>
                             </div>
@@ -659,7 +659,7 @@ export default function ScheduleTimeline({
           {/* Legend */}
           {shiftsByLayer.length > 0 && (
             <div className="flex flex-wrap items-center gap-4 border-t bg-muted/20 p-4">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Layers:
               </span>
               {[...layerColorMap.entries()].map(([layer, color]) => (

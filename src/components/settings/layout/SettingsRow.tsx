@@ -52,7 +52,7 @@ export function SettingsRow({
       )}
     >
       {/* Left column - Label and description */}
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         <div className="flex items-center gap-2">
           <label
             htmlFor={htmlFor}
@@ -96,8 +96,8 @@ export function SettingsRow({
       </div>
 
       {/* Right column - Control */}
-      <div className="flex flex-col gap-2 pt-1 md:pt-0">
-        <div className="flex items-start">{children}</div>
+      <div className="flex min-w-0 flex-col gap-2 pt-1 md:pt-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-start">{children}</div>
         {error && (
           <p
             id={htmlFor ? `${htmlFor}-error` : undefined}

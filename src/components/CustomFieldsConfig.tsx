@@ -24,13 +24,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/shadcn/dialog';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from '@/components/ui/shadcn/card';
+import { Card, CardContent } from '@/components/ui/shadcn/card';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { EmptyState } from '@/components/settings/feedback/EmptyState';
@@ -50,6 +44,8 @@ import {
   ToggleLeft,
   Eye,
   CheckCircle2,
+  ChevronDown,
+  Search,
   Sparkles,
   Database,
   Columns,
@@ -400,11 +396,15 @@ export default function CustomFieldsConfig({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
           {/* Search Bar */}
           <div className="relative flex-1 min-w-[200px]">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
             <Input
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search by label or key..."
-              className="h-9 text-xs bg-background"
+              className="h-9 pl-8 pr-8 text-xs"
             />
             {searchQuery && (
               <button
@@ -418,7 +418,7 @@ export default function CustomFieldsConfig({
 
           {/* Type Filter */}
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="h-9 text-xs w-[140px] bg-background">
+            <SelectTrigger className="h-9 text-xs w-[140px]">
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
             <SelectContent>
@@ -433,7 +433,7 @@ export default function CustomFieldsConfig({
 
           {/* View Filter */}
           <Select value={viewFilter} onValueChange={v => setViewFilter(v as typeof viewFilter)}>
-            <SelectTrigger className="h-9 text-xs w-[140px] bg-background">
+            <SelectTrigger className="h-9 text-xs w-[140px]">
               <SelectValue placeholder="All Scopes" />
             </SelectTrigger>
             <SelectContent>
@@ -450,21 +450,27 @@ export default function CustomFieldsConfig({
         </Button>
       </div>
 
-      {/* Quick Starter Templates Banner (When few or no fields exist) */}
+      {/* Quick Starter Templates Banner (Expanded by default when empty, collapsible once fields exist) */}
       {initialFields.length <= 6 && (
-        <Card className="border-primary/20 bg-linear-to-r from-primary/5 via-background to-primary/5 shadow-2xs">
-          <CardHeader className="pb-3 pt-4 px-4 sm:px-5">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
-              <CardTitle className="text-sm font-semibold">
-                Recommended Enterprise Metadata Standards
-              </CardTitle>
+        <details
+          open={initialFields.length === 0}
+          className="group rounded-xl border border-border bg-muted/30 shadow-2xs"
+        >
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 sm:px-5 select-none">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+                <span className="text-sm font-semibold text-foreground">
+                  Recommended Enterprise Metadata Standards
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Quickly bootstrap proven SRE &amp; ITIL taxonomy standards with 1-click presets.
+              </p>
             </div>
-            <CardDescription className="text-xs">
-              Quickly bootstrap proven SRE & ITIL taxonomy standards with 1-click presets.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pb-4 px-4 sm:px-5">
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="border-t border-border/60 px-4 py-4 sm:px-5">
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {QUICK_TEMPLATES.map(tpl => {
                 const isAlreadyAdded = activeTemplateKeys.has(tpl.key);
@@ -474,7 +480,7 @@ export default function CustomFieldsConfig({
                     disabled={isAlreadyAdded || isPending}
                     onClick={() => openCreateDialog(tpl)}
                     className={cn(
-                      'flex flex-col text-left p-3 rounded-xl border transition-all text-xs group',
+                      'flex flex-col text-left p-3 rounded-xl border transition-all text-xs group/tpl',
                       isAlreadyAdded
                         ? 'border-border/60 bg-muted/40 opacity-60 cursor-not-allowed'
                         : 'border-border bg-card hover:border-primary/40 hover:bg-accent/40 hover:shadow-2xs cursor-pointer'
@@ -485,7 +491,7 @@ export default function CustomFieldsConfig({
                       {isAlreadyAdded ? (
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
                       ) : (
-                        <Plus className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+                        <Plus className="h-3.5 w-3.5 text-muted-foreground group-hover/tpl:text-primary transition-colors shrink-0" />
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
@@ -495,8 +501,8 @@ export default function CustomFieldsConfig({
                 );
               })}
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </details>
       )}
 
       {/* Custom Fields List */}
@@ -569,7 +575,7 @@ export default function CustomFieldsConfig({
                       {field.required && (
                         <Badge
                           variant="outline"
-                          className="text-[10px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                          className="text-2xs font-bold uppercase tracking-wider bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                         >
                           Required
                         </Badge>
@@ -579,7 +585,7 @@ export default function CustomFieldsConfig({
                       {field.showInList && (
                         <Badge
                           variant="outline"
-                          className="text-[10px] font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20 flex items-center gap-1"
+                          className="text-2xs font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20 flex items-center gap-1"
                         >
                           <Columns className="h-2.5 w-2.5" />
                           Table Column
@@ -715,7 +721,7 @@ export default function CustomFieldsConfig({
                     Field Key (Identifier) *
                   </Label>
                   {editingField && (
-                    <span className="text-[10px] text-muted-foreground uppercase font-mono">
+                    <span className="text-2xs text-muted-foreground uppercase font-mono">
                       Locked
                     </span>
                   )}
@@ -735,7 +741,7 @@ export default function CustomFieldsConfig({
                   className="h-9 font-mono text-xs bg-background disabled:opacity-60"
                 />
                 {!editingField && (
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-2xs text-muted-foreground">
                     Alphanumeric and underscores only (used in API and webhooks)
                   </p>
                 )}
@@ -750,7 +756,7 @@ export default function CustomFieldsConfig({
                     Field Type
                   </Label>
                   {editingField && (
-                    <span className="text-[10px] text-muted-foreground uppercase font-mono">
+                    <span className="text-2xs text-muted-foreground uppercase font-mono">
                       Locked
                     </span>
                   )}
@@ -773,7 +779,7 @@ export default function CustomFieldsConfig({
                           <div className="flex items-center gap-2">
                             <Icon className="h-3.5 w-3.5 text-muted-foreground" />
                             <span>{cfg.label}</span>
-                            <span className="text-[10px] text-muted-foreground">({cfg.desc})</span>
+                            <span className="text-2xs text-muted-foreground">({cfg.desc})</span>
                           </div>
                         </SelectItem>
                       );
@@ -821,7 +827,7 @@ export default function CustomFieldsConfig({
                       <Badge
                         key={i}
                         variant="secondary"
-                        className="text-[10px] py-0.5 px-2 bg-background border border-border"
+                        className="text-2xs py-0.5 px-2 bg-background border border-border"
                       >
                         {opt}
                       </Badge>
@@ -876,7 +882,7 @@ export default function CustomFieldsConfig({
                   <Eye className="h-3.5 w-3.5" />
                   <span>Interactive Responder Simulator</span>
                 </div>
-                <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-mono">
+                <span className="text-2xs text-muted-foreground uppercase tracking-wider font-mono">
                   Live Preview
                 </span>
               </div>
@@ -887,21 +893,27 @@ export default function CustomFieldsConfig({
                     {formData.name || 'Untitled Field'}
                     {formData.required && <span className="text-rose-500 ml-1">*</span>}
                   </Label>
-                  <Badge variant="outline" className="text-[9px] px-1.5 py-0">
+                  <Badge variant="outline" className="text-2xs px-1.5 py-0">
                     {formData.type}
                   </Badge>
                 </div>
 
                 {formData.type === 'SELECT' ? (
-                  <select
-                    disabled
-                    className="h-8 w-full rounded-md border border-input bg-muted/30 px-2.5 text-xs text-foreground cursor-not-allowed"
-                  >
-                    <option>{formData.defaultValue || 'Select an option...'}</option>
-                    {parsedOptions.map((opt, i) => (
-                      <option key={i}>{opt}</option>
-                    ))}
-                  </select>
+                  <Select disabled value="__preview_default">
+                    <SelectTrigger className="h-8 w-full text-xs bg-muted/30">
+                      <SelectValue placeholder={formData.defaultValue || 'Select an option...'} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__preview_default">
+                        {formData.defaultValue || 'Select an option...'}
+                      </SelectItem>
+                      {parsedOptions.map((opt, i) => (
+                        <SelectItem key={i} value={opt || `opt-${i}`}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 ) : formData.type === 'BOOLEAN' ? (
                   <div className="flex items-center gap-2 pt-1">
                     <Switch disabled checked={formData.defaultValue === 'true'} />

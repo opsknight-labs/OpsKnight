@@ -4,7 +4,7 @@ import { useId, useState, useTransition } from 'react';
 import { notify as toast } from '@/lib/toast';
 import { SettingsRow } from '@/components/settings/layout/SettingsRow';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
-import { fieldClass } from '@/components/settings/form-kit';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { Switch } from '@/components/ui/shadcn/switch';
 import { setMySquireHeadsUp } from '@/app/(app)/settings/profile/squire-heads-up-actions';
 
@@ -50,22 +50,22 @@ export default function SquireHeadsUpSettings({
         />
       </SettingsRow>
       <SettingsRow label="How long before" htmlFor={`${id}-lead`}>
-        <select
+        <SettingsSelect
           id={`${id}-lead`}
-          className={`${fieldClass} w-auto`}
-          value={value.leadMinutes}
+          className="sm:w-[150px]"
+          value={String(value.leadMinutes)}
           disabled={isPending || !value.enabled}
-          onChange={event => save({ ...value, leadMinutes: Number(event.target.value) })}
-        >
-          {(LEAD_CHOICES as readonly number[]).includes(value.leadMinutes) ? null : (
-            <option value={value.leadMinutes}>{value.leadMinutes} minutes</option>
-          )}
-          {LEAD_CHOICES.map(minutes => (
-            <option key={minutes} value={minutes}>
-              {minutes === 120 ? '2 hours' : `${minutes} minutes`}
-            </option>
-          ))}
-        </select>
+          onValueChange={next => save({ ...value, leadMinutes: Number(next) })}
+          options={[
+            ...((LEAD_CHOICES as readonly number[]).includes(value.leadMinutes)
+              ? []
+              : [{ value: String(value.leadMinutes), label: `${value.leadMinutes} minutes` }]),
+            ...LEAD_CHOICES.map(minutes => ({
+              value: String(minutes),
+              label: minutes === 120 ? '2 hours' : `${minutes} minutes`,
+            })),
+          ]}
+        />
       </SettingsRow>
     </SettingsSection>
   );

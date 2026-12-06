@@ -82,13 +82,11 @@ export default async function MobileUserDetailPage({ params }: PageProps) {
           aria-hidden
         />
         <div className="flex-1">
-          <h1 className="text-lg font-bold text-(--text-primary)">
-            {user.name || 'Unknown User'}
-          </h1>
+          <h1 className="text-lg font-bold text-(--text-primary)">{user.name || 'Unknown User'}</h1>
           <p className="mt-1 text-xs text-(--text-muted)">{user.email}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <span
-              className={`rounded-lg px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+              className={`rounded-lg px-2 py-1 text-2xs font-semibold uppercase tracking-wide ${
                 user.role === 'ADMIN'
                   ? 'bg-(--badge-warning-bg) text-(--badge-warning-text)'
                   : 'bg-(--badge-neutral-bg) text-(--badge-neutral-text)'
@@ -97,7 +95,7 @@ export default async function MobileUserDetailPage({ params }: PageProps) {
               {user.role.toLowerCase()}
             </span>
             <span
-              className={`rounded-lg px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${
+              className={`rounded-lg px-2 py-1 text-2xs font-semibold uppercase tracking-wide ${
                 user.status === 'ACTIVE'
                   ? 'bg-(--badge-success-bg) text-(--badge-success-text)'
                   : 'bg-(--badge-error-bg) text-(--badge-error-text)'
@@ -129,9 +127,7 @@ export default async function MobileUserDetailPage({ params }: PageProps) {
                     <div className="text-sm font-semibold text-(--text-primary)">
                       {membership.team.name}
                     </div>
-                    <div className="text-[11px] text-(--text-muted)">
-                      {membership.role}
-                    </div>
+                    <div className="text-[11px] text-(--text-muted)">{membership.role}</div>
                   </div>
                   <ChevronRight className="h-4 w-4 text-(--text-muted)" />
                 </MobileCard>

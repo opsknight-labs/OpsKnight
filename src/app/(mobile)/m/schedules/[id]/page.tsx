@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import UserAvatar from '@/components/UserAvatar';
 import MobileCard from '@/components/mobile/MobileCard';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock, Globe, Users } from 'lucide-react';
 import { getActiveOnCallShifts } from '@/lib/oncall-shifts';
 import { assertCanViewSchedule } from '@/lib/rbac';
 import { requirePageAccess } from '@/lib/access/server';
@@ -78,13 +78,21 @@ export default async function MobileScheduleDetailPage({ params }: PageProps) {
       <MobileCard padding="lg">
         <div className="space-y-2">
           <h1 className="text-lg font-bold text-(--text-primary)">{schedule.name}</h1>
-          <p className="text-xs text-(--text-muted)">
-            📅 {schedule.layers.length} layer{schedule.layers.length !== 1 ? 's' : ''} • 👥{' '}
-            {totalParticipants} participant{totalParticipants !== 1 ? 's' : ''}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-(--text-muted)">
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+              {schedule.layers.length} layer{schedule.layers.length !== 1 ? 's' : ''}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              {totalParticipants} participant{totalParticipants !== 1 ? 's' : ''}
+            </span>
           </p>
           {schedule.timeZone && (
-            <p className="text-[11px] text-(--text-muted)">
-              🌍 Timezone: {schedule.timeZone}
+            <p className="flex items-center gap-1 text-2xs text-(--text-muted)">
+              <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>Timezone: {schedule.timeZone}</span>
             </p>
           )}
         </div>
@@ -92,7 +100,7 @@ export default async function MobileScheduleDetailPage({ params }: PageProps) {
         {/* Current On-Call */}
         {currentOnCall.length > 0 && (
           <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-900/40 dark:bg-emerald-950/40">
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+            <div className="text-2xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
               CURRENTLY ON-CALL
             </div>
             <div className="mt-2 space-y-2">
@@ -128,8 +136,11 @@ export default async function MobileScheduleDetailPage({ params }: PageProps) {
                 <div className="text-sm font-semibold text-(--text-primary)">
                   {layer.name || `Layer ${index + 1}`}
                 </div>
-                <div className="mt-1 text-[11px] text-(--text-muted)">
-                  ⏱️ {layer.rotationLengthHours}h rotation • {layer.users.length} participants
+                <div className="mt-1 flex items-center gap-1.5 text-2xs text-(--text-muted)">
+                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>
+                    {layer.rotationLengthHours}h rotation · {layer.users.length} participants
+                  </span>
                 </div>
               </div>
 
@@ -140,7 +151,7 @@ export default async function MobileScheduleDetailPage({ params }: PageProps) {
                     key={layerUser.id}
                     className="flex items-center gap-2 rounded-lg bg-(--bg-secondary) px-2.5 py-2"
                   >
-                    <span className="w-6 text-[10px] font-semibold text-(--text-muted)">
+                    <span className="w-6 text-2xs font-semibold text-(--text-muted)">
                       #{userIndex + 1}
                     </span>
                     <UserAvatar

@@ -230,6 +230,27 @@ describe('IncidentNotes composer toolbar & live preview', () => {
       expect(textarea.value).toBe('Additional update typed while submitting.');
     });
   });
+
+  it('submits the note when pressing Cmd+Enter or Ctrl+Enter', async () => {
+    const onAddNote = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <IncidentNotes
+        incidentId="inc-101"
+        notes={dummyNotes}
+        canManage={true}
+        onAddNote={onAddNote}
+      />
+    );
+
+    const textarea = screen.getByPlaceholderText(/Type a note/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Quick timeline update' } });
+    fireEvent.keyDown(textarea, { key: 'Enter', metaKey: true });
+
+    await waitFor(() => {
+      expect(onAddNote).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('Security: getSafeLinkUrl & getSafeImageUrl validation', () => {

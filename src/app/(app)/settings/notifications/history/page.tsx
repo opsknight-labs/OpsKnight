@@ -7,14 +7,14 @@ import NotificationHistory from '@/components/settings/NotificationHistory';
 import { History, BellRing, Activity } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/shadcn/button';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export default async function NotificationHistoryPage() {
   await requirePageAccess('/settings/notifications/history');
   const permissions = await getUserPermissions();
 
   if (!permissions) {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   const canManageProviders = permissions.isAdmin;

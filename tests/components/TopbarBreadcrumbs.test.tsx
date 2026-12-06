@@ -37,7 +37,13 @@ describe('TopbarBreadcrumbs', () => {
   });
 
   it('renders nothing on home page', () => {
-    const { container } = render(<TopbarBreadcrumbs />);
+    const { container } = render(<TopbarBreadcrumbs showDivider />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('hides breadcrumbs and divider on settings subpages when hideInSettings is true', () => {
+    currentPathname = '/settings/notifications';
+    const { container } = render(<TopbarBreadcrumbs hideInSettings showDivider />);
     expect(container).toBeEmptyDOMElement();
   });
 

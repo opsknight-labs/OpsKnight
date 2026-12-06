@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import OpsKnightSquire, { type SquireState } from './OpsKnightSquire';
 import SquireAvatar from './SquireAvatar';
+import Select from '@/components/ui/Select';
 
 const STATES: ReadonlyArray<{ value: SquireState; label: string; detail: string }> = [
   { value: 'idle', label: 'Ready', detail: 'Waiting for a question.' },
@@ -66,21 +67,20 @@ export default function SquireAppearancePreview({
         <label htmlFor={id} className="text-xs font-medium">
           Expression
         </label>
-        <select
-          id={id}
-          value={state}
-          onChange={event => {
-            const next = STATES.find(item => item.value === event.target.value);
-            if (next) setState(next.value);
-          }}
-          className="min-h-11 flex-1 rounded-lg border border-border bg-background px-3 text-sm"
-        >
-          {STATES.map(item => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
+        <div className="min-w-0 flex-1">
+          <Select
+            id={id}
+            fullWidth
+            size="md"
+            value={state}
+            onChange={event => {
+              const next = STATES.find(item => item.value === event.target.value);
+              if (next) setState(next.value);
+            }}
+            className="min-h-11 rounded-lg text-sm"
+            options={STATES.map(item => ({ value: item.value, label: item.label }))}
+          />
+        </div>
         <SquireAvatar animated={animated} state={state} size="md" />
       </div>
       <p className="mt-2 text-2xs leading-5 text-muted-foreground">

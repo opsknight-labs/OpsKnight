@@ -8,6 +8,7 @@ import {
   type RulePreviewState,
 } from '@/app/(app)/settings/intelligence/actions';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import {
   CORRELATION_RULE_KINDS,
   MAX_CORRELATION_RULES_PER_POLICY,
@@ -195,18 +196,15 @@ export default function CorrelationRulesEditor({
             <label htmlFor={`${id}-kind`} className="text-sm font-medium">
               Group incidents with
             </label>
-            <select
+            <SettingsSelect
               id={`${id}-kind`}
               value={draft.kind}
-              onChange={e => setDraft({ ...draft, kind: e.target.value as CorrelationRuleKind })}
-              className={field}
-            >
-              {CORRELATION_RULE_KINDS.map(kind => (
-                <option key={kind} value={kind}>
-                  {KIND_LABEL.get(kind)}
-                </option>
-              ))}
-            </select>
+              onValueChange={next => setDraft({ ...draft, kind: next as CorrelationRuleKind })}
+              options={CORRELATION_RULE_KINDS.map(kind => ({
+                value: kind,
+                label: KIND_LABEL.get(kind) ?? kind,
+              }))}
+            />
             <p className="text-xs text-muted-foreground">{KIND_HINT.get(draft.kind)}</p>
           </div>
           {draft.kind !== 'CONTENT_TEMPLATE' && (

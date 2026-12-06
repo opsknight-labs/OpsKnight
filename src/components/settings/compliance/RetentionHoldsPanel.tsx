@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { ShieldAlert, Plus, Unlock, RotateCcw, Loader2, AlertCircle } from 'lucide-react';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { notify } from '@/lib/toast';
 
 interface HoldItem {
@@ -403,16 +404,17 @@ export default function RetentionHoldsPanel() {
             <form onSubmit={handleCreateHold} className="space-y-4 text-xs">
               <div className="space-y-1.5">
                 <Label htmlFor="scopeType">Scope Type</Label>
-                <select
+                <SettingsSelect
                   id="scopeType"
                   value={createScopeType}
-                  onChange={e => setCreateScopeType(e.target.value as typeof createScopeType)}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-                >
-                  <option value="USER">User</option>
-                  <option value="INCIDENT">Incident</option>
-                  <option value="PRIVACY_REQUEST">Privacy Request</option>
-                </select>
+                  onValueChange={next => setCreateScopeType(next as typeof createScopeType)}
+                  className="h-9 text-xs"
+                  options={[
+                    { value: 'USER', label: 'User' },
+                    { value: 'INCIDENT', label: 'Incident' },
+                    { value: 'PRIVACY_REQUEST', label: 'Privacy Request' },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">

@@ -21,7 +21,7 @@ import {
 import type { SimulationOutcome } from '@/lib/intelligence/noise-controls/simulation';
 import { cn } from '@/lib/utils';
 import MatcherRows from './MatcherRows';
-import { fieldClass, ReplaySummary, touchButton, type Option } from './shared';
+import { fieldClass, ReplaySummary, SettingsSelect, touchButton, type Option } from './shared';
 import SearchableSelect from '@/components/ui/SearchableSelect';
 
 export const ACTION_TYPES = [
@@ -158,20 +158,15 @@ function ActionRow({
         <label htmlFor={`${id}-type`} className="text-xs font-medium">
           Action {index + 1}
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-type`}
           value={action.type}
-          onChange={event =>
-            onChange({ type: event.target.value as ActionType, value: '', key: '' })
-          }
-          className={fieldClass}
-        >
-          {ACTION_TYPES.map(option => (
-            <option key={option.type} value={option.type}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          onValueChange={next => onChange({ type: next as ActionType, value: '', key: '' })}
+          options={ACTION_TYPES.map(option => ({
+            value: option.type,
+            label: option.label,
+          }))}
+        />
       </div>
       {action.type === 'SET_LABEL' ? (
         <div className="space-y-1">
@@ -194,17 +189,17 @@ function ActionRow({
             {label}
           </label>
           {action.type === 'SET_URGENCY' ? (
-            <select
+            <SettingsSelect
               id={`${id}-value`}
               value={action.value}
-              onChange={event => onChange({ ...action, value: event.target.value })}
-              className={fieldClass}
-            >
-              <option value="">Select</option>
-              <option value="LOW">LOW</option>
-              <option value="MEDIUM">MEDIUM</option>
-              <option value="HIGH">HIGH</option>
-            </select>
+              onValueChange={next => onChange({ ...action, value: next })}
+              placeholder="Select"
+              options={[
+                { value: 'LOW', label: 'LOW' },
+                { value: 'MEDIUM', label: 'MEDIUM' },
+                { value: 'HIGH', label: 'HIGH' },
+              ]}
+            />
           ) : action.type === 'REROUTE_SERVICE' ||
             (action.type === 'ATTACH_RUNBOOK' && runbooks.length > 0) ? (
             <SearchableSelect

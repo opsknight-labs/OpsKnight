@@ -105,14 +105,34 @@ export function ComplianceControlCenter({
     }
   };
 
+  const navigateTab = (
+    nextTab: 'overview' | 'controls' | 'drift' | 'frameworks' | 'evidence' | 'operations'
+  ) => {
+    setActiveTab(nextTab);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (nextTab === 'overview') {
+        params.delete('tab');
+      } else {
+        params.set('tab', nextTab);
+      }
+      const qs = params.toString();
+      const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (nextUrl !== currentUrl) {
+        window.history.pushState(window.history.state, '', nextUrl);
+      }
+    }
+  };
+
   const handleSelectControl = (controlId: string) => {
     setSelectedControlId(controlId);
-    setActiveTab('controls');
+    navigateTab('controls');
   };
 
   const handleNavigateToEvidence = (controlId: string) => {
     setEvidenceControlFilter(controlId);
-    setActiveTab('evidence');
+    navigateTab('evidence');
   };
 
   const tabs = [
@@ -171,8 +191,9 @@ export function ComplianceControlCenter({
 
       <DetailTabs
         label="Compliance sections"
-        layout="auto"
-        syncWithUrl={false}
+        layout="grid"
+        syncWithUrl
+        defaultTab="overview"
         activeTab={activeTab}
         onTabChange={next => setActiveTab(next as typeof activeTab)}
         tabs={tabs.map(tab => ({

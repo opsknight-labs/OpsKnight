@@ -339,14 +339,26 @@ export function LiveToolbar({
               (event.target as HTMLInputElement).blur();
             }
           }}
-          placeholder="Search"
+          placeholder="Filter live queue…"
           aria-label="Search live incidents by title or service"
           aria-keyshortcuts="/"
           className={cn(controlClass, 'w-full pl-8 pr-7')}
         />
-        <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground sm:block">
-          /
-        </kbd>
+        {search ? (
+          <button
+            type="button"
+            onClick={() => onSearch('')}
+            aria-label="Clear live queue search"
+            data-testid="live-search-clear"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        ) : (
+          <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-muted px-1 font-mono text-2xs text-muted-foreground sm:block">
+            /
+          </kbd>
+        )}
       </div>
       <FacetCombobox
         label="Service"
@@ -473,6 +485,87 @@ export function LiveToolbar({
           </p>
         </PopoverContent>
       </Popover>
+    </div>
+  );
+}
+
+/** One-click preset strip above the queue so common triage slices never require a popover click. */
+const QUICK_PRESETS = [
+  { key: 'active', label: 'All Active', view: 'active' },
+  { key: 'critical', label: 'Critical', view: 'critical' },
+  { key: 'unassigned', label: 'Unassigned', view: 'unassigned' },
+  { key: 'breaching', label: 'SLA Risk', view: 'breaching' },
+  { key: 'mine', label: 'Mine', view: 'mine' },
+] as const;
+
+function facetCountForView(
+  counts: Record<string, number> | undefined,
+  view: string
+): number | undefined {
+  if (!counts) return undefined;
+  switch (view) {
+    case 'active':
+      return counts.active;
+    case 'critical':
+      return counts.critical;
+    case 'unassigned':
+      return counts.unassigned;
+    case 'breaching':
+      return counts.breaching;
+    case 'mine':
+      return counts.mine;
+    default:
+      return undefined;
+  }
+}
+
+export function LiveQuickViews() {
+  const { query, setQuery, snapshot } = useLiveDashboard();
+  const counts = snapshot?.facets.views;
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Quick incident views"
+      data-testid="live-quick-views"
+      className="flex items-center gap-1 overflow-x-auto scrollbar-none py-0.5"
+    >
+      {QUICK_PRESETS.map(preset => {
+        const active = query.view === preset.view;
+        const count = facetCountForView(counts, preset.view);
+        return (
+          <button
+            key={preset.key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            data-testid={`live-quick-view-${preset.key}`}
+            onClick={() =>
+              setQuery({
+                view: active && preset.view !== 'active' ? 'active' : preset.view,
+              })
+            }
+            className={cn(
+              'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-2xs font-medium outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer',
+              active
+                ? 'bg-muted text-foreground font-semibold ring-1 ring-inset ring-border'
+                : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+            )}
+          >
+            <span>{preset.label}</span>
+            {count !== undefined && count > 0 && (
+              <span
+                className={cn(
+                  'rounded-full px-1 font-mono text-[10px] tabular-nums',
+                  active ? 'bg-card text-foreground' : 'text-muted-foreground/80'
+                )}
+              >
+                {count}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

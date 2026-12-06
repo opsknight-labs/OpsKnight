@@ -146,7 +146,11 @@ export default function AuthenticationDiagnostics({
     setSelected(null);
     const search = new URLSearchParams(window.location.search);
     search.set('authView', next);
-    window.history.replaceState(null, '', `${pathname}?${search}`);
+    const nextUrl = `${pathname}?${search}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState(window.history.state, '', nextUrl);
+    }
   };
 
   const pagination = (label: string) => (

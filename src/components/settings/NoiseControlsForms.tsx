@@ -41,6 +41,7 @@ import type { NoiseVersionDiffEntry } from '@/lib/intelligence/noise-controls/ve
 import { StatGrid, StatTile } from '@/components/intelligence/overview/primitives';
 import {
   ActionMessage as Status,
+  SettingsSelect,
   fieldClass,
   labelClass,
   UnsavedNotice,
@@ -434,17 +435,17 @@ export function NoisePolicyForm({
               <label htmlFor={`${id}-pipeline`} className={labelClass}>
                 Run before automation
               </label>
-              <select
+              <SettingsSelect
                 id={`${id}-pipeline`}
                 name="pipelineOrder"
                 aria-describedby={`${id}-pipeline-help`}
-                className={fieldClass}
                 defaultValue={policy.pipelineOrder}
-              >
-                <option value="OFF">OFF (automation first)</option>
-                <option value="SHADOW">SHADOW (record the difference)</option>
-                <option value="ON">ON (noise controls first)</option>
-              </select>
+                options={[
+                  { value: 'OFF', label: 'OFF (automation first)' },
+                  { value: 'SHADOW', label: 'SHADOW (record the difference)' },
+                  { value: 'ON', label: 'ON (noise controls first)' },
+                ]}
+              />
               <p id={`${id}-pipeline-help`} className="text-xs text-muted-foreground">
                 Noise controls first: automation sees transformed severity, urgency and labels,
                 skips dropped and appended alerts, and orchestration reroutes and runbook
@@ -522,33 +523,33 @@ export function MaintenanceWindowForm({
         <label htmlFor={`${id}-scope`} className={labelClass}>
           Scope
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-scope`}
           name="scope"
-          className={fieldClass}
           value={scope}
-          onChange={event => setScope(event.target.value as typeof scope)}
-        >
-          <option value="SERVICE">One service</option>
-          <option value="TEAM">A team&apos;s services</option>
-          <option value="LABEL">Alerts with a label</option>
-          <option value="ALL">Everything</option>
-        </select>
+          onValueChange={next => setScope(next as typeof scope)}
+          options={[
+            { value: 'SERVICE', label: 'One service' },
+            { value: 'TEAM', label: "A team's services" },
+            { value: 'LABEL', label: 'Alerts with a label' },
+            { value: 'ALL', label: 'Everything' },
+          ]}
+        />
       </div>
       <div className="space-y-1">
         <label htmlFor={`${id}-effect`} className={labelClass}>
           Effect
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-effect`}
           name="effect"
-          className={fieldClass}
           value={effect}
-          onChange={event => setEffect(event.target.value as typeof effect)}
-        >
-          <option value="SUPPRESS">Suppress (never page)</option>
-          <option value="DOWNGRADE">Downgrade urgency</option>
-        </select>
+          onValueChange={next => setEffect(next as typeof effect)}
+          options={[
+            { value: 'SUPPRESS', label: 'Suppress (never page)' },
+            { value: 'DOWNGRADE', label: 'Downgrade urgency' },
+          ]}
+        />
       </div>
       {scope === 'SERVICE' && (
         <div className="space-y-1 sm:col-span-2">
@@ -563,16 +564,13 @@ export function MaintenanceWindowForm({
           <label htmlFor={`${id}-team`} className={labelClass}>
             Team
           </label>
-          <select id={`${id}-team`} name="teamId" className={fieldClass} defaultValue="">
-            <option value="" disabled>
-              Select a team
-            </option>
-            {teams.map(team => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>
+          <SettingsSelect
+            id={`${id}-team`}
+            name="teamId"
+            defaultValue=""
+            placeholder="Select a team"
+            options={teams.map(team => ({ value: team.id, label: team.name }))}
+          />
         </div>
       )}
       {scope === 'LABEL' && (
@@ -596,10 +594,15 @@ export function MaintenanceWindowForm({
           <label htmlFor={`${id}-du`} className={labelClass}>
             Downgrade to
           </label>
-          <select id={`${id}-du`} name="downgradeUrgency" className={fieldClass} defaultValue="LOW">
-            <option value="LOW">LOW</option>
-            <option value="MEDIUM">MEDIUM</option>
-          </select>
+          <SettingsSelect
+            id={`${id}-du`}
+            name="downgradeUrgency"
+            defaultValue="LOW"
+            options={[
+              { value: 'LOW', label: 'LOW' },
+              { value: 'MEDIUM', label: 'MEDIUM' },
+            ]}
+          />
         </div>
       )}
       <div className="space-y-1">
@@ -735,19 +738,19 @@ export function SuppressionRuleForm({ services }: { services: Option[] }) {
         <label htmlFor={`${id}-field`} className={labelClass}>
           Match field
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-field`}
           name="matcherField"
-          className={fieldClass}
           value={field}
-          onChange={event => setField(event.target.value)}
-        >
-          <option value="severity">Severity</option>
-          <option value="source">Source</option>
-          <option value="summary">Summary</option>
-          <option value="resourceKey">Resource</option>
-          <option value="label">Label</option>
-        </select>
+          onValueChange={setField}
+          options={[
+            { value: 'severity', label: 'Severity' },
+            { value: 'source', label: 'Source' },
+            { value: 'summary', label: 'Summary' },
+            { value: 'resourceKey', label: 'Resource' },
+            { value: 'label', label: 'Label' },
+          ]}
+        />
       </div>
       {field === 'label' && (
         <div className="space-y-1">
@@ -761,13 +764,18 @@ export function SuppressionRuleForm({ services }: { services: Option[] }) {
         <label htmlFor={`${id}-op`} className={labelClass}>
           Operator
         </label>
-        <select id={`${id}-op`} name="matcherOp" className={fieldClass} defaultValue="equals">
-          <option value="equals">equals</option>
-          <option value="contains">contains</option>
-          <option value="prefix">starts with</option>
-          <option value="regex">matches regex</option>
-          <option value="exists">exists</option>
-        </select>
+        <SettingsSelect
+          id={`${id}-op`}
+          name="matcherOp"
+          defaultValue="equals"
+          options={[
+            { value: 'equals', label: 'equals' },
+            { value: 'contains', label: 'contains' },
+            { value: 'prefix', label: 'starts with' },
+            { value: 'regex', label: 'matches regex' },
+            { value: 'exists', label: 'exists' },
+          ]}
+        />
       </div>
       <div className="space-y-1">
         <label htmlFor={`${id}-value`} className={labelClass}>
@@ -779,26 +787,31 @@ export function SuppressionRuleForm({ services }: { services: Option[] }) {
         <label htmlFor={`${id}-effect`} className={labelClass}>
           Effect
         </label>
-        <select
+        <SettingsSelect
           id={`${id}-effect`}
           name="effect"
-          className={fieldClass}
           value={effect}
-          onChange={event => setEffect(event.target.value as typeof effect)}
-        >
-          <option value="SUPPRESS">Suppress</option>
-          <option value="DOWNGRADE">Downgrade</option>
-        </select>
+          onValueChange={next => setEffect(next as typeof effect)}
+          options={[
+            { value: 'SUPPRESS', label: 'Suppress' },
+            { value: 'DOWNGRADE', label: 'Downgrade' },
+          ]}
+        />
       </div>
       {effect === 'DOWNGRADE' && (
         <div className="space-y-1">
           <label htmlFor={`${id}-du`} className={labelClass}>
             Downgrade to
           </label>
-          <select id={`${id}-du`} name="downgradeUrgency" className={fieldClass} defaultValue="LOW">
-            <option value="LOW">LOW</option>
-            <option value="MEDIUM">MEDIUM</option>
-          </select>
+          <SettingsSelect
+            id={`${id}-du`}
+            name="downgradeUrgency"
+            defaultValue="LOW"
+            options={[
+              { value: 'LOW', label: 'LOW' },
+              { value: 'MEDIUM', label: 'MEDIUM' },
+            ]}
+          />
         </div>
       )}
       <div className="space-y-1">
@@ -984,11 +997,16 @@ export function HeartbeatForm({ services }: { services: Option[] }) {
         <label htmlFor={`${id}-urg`} className={labelClass}>
           Urgency when missing
         </label>
-        <select id={`${id}-urg`} name="urgency" className={fieldClass} defaultValue="MEDIUM">
-          <option value="LOW">LOW</option>
-          <option value="MEDIUM">MEDIUM</option>
-          <option value="HIGH">HIGH</option>
-        </select>
+        <SettingsSelect
+          id={`${id}-urg`}
+          name="urgency"
+          defaultValue="MEDIUM"
+          options={[
+            { value: 'LOW', label: 'LOW' },
+            { value: 'MEDIUM', label: 'MEDIUM' },
+            { value: 'HIGH', label: 'HIGH' },
+          ]}
+        />
       </div>
       <div className="sm:col-span-5 flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>

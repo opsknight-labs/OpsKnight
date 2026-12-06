@@ -136,9 +136,11 @@ describe('IncidentsListTable', () => {
       />
     );
 
-    // Ack button is visible for OPEN incident
+    // Ack button is visible for OPEN incident and uses the elevated amber token
     const ackBtn = screen.getByTitle('Acknowledge Incident');
     expect(ackBtn).toBeDefined();
+    expect(ackBtn.className).toContain('bg-status-elevated-soft');
+    expect(ackBtn.className).not.toContain('border-blue-');
 
     // Relative timestamp is rendered with the absolute time on hover
     const created = screen.getByText('5m ago');
@@ -374,7 +376,10 @@ describe('IncidentsListTable', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Inspect incident Incident inc-inspect' }));
     expect(screen.getByText('Quick Triage Actions')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Open full war room/i })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Acknowledge' }).className).toContain(
+      'bg-status-elevated-soft'
+    );
+    expect(screen.getByRole('link', { name: /View full incident/i })).toHaveAttribute(
       'href',
       '/incidents/inc-inspect'
     );

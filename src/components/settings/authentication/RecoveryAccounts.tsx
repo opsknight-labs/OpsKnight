@@ -23,6 +23,7 @@ import {
   DialogFooter,
 } from '@/components/ui/shadcn/dialog';
 import AuthenticationActionGuard, { actionAvailability } from './AuthenticationActionGuard';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { useAuthenticationWorkspace } from './useAuthenticationController';
 import { authenticationRequest } from './request';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/server';
@@ -342,18 +343,22 @@ export default function RecoveryAccounts() {
               />
             </label>
 
-            <label className="block space-y-1.5 text-sm font-medium">
-              <span className="text-foreground">Recovery method</span>
-              <select
-                className={inputClass}
+            <div className="space-y-1.5 text-sm font-medium">
+              <label htmlFor="auth-recovery-method" className="block text-foreground">
+                Recovery method
+              </label>
+              <SettingsSelect
+                native
+                id="auth-recovery-method"
                 value={method}
-                onChange={event => setMethod(event.target.value as typeof method)}
+                onValueChange={next => setMethod(next as typeof method)}
                 disabled={pending}
-              >
-                <option value="PASSWORD">Generated vault password</option>
-                <option value="WEBAUTHN">Hardware security key</option>
-              </select>
-            </label>
+                options={[
+                  { value: 'PASSWORD', label: 'Generated vault password' },
+                  { value: 'WEBAUTHN', label: 'Hardware security key' },
+                ]}
+              />
+            </div>
 
             <label className="flex items-start gap-2.5 text-sm cursor-pointer select-none rounded-lg border border-border/60 bg-muted/20 p-3">
               <input

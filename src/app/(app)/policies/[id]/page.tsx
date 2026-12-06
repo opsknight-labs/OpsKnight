@@ -253,12 +253,12 @@ export default async function PolicyDetailPage({
             </CardDescription>
           </div>
           {canManagePolicies && (
-            <Link href="/services">
-              <Button variant="outline" size="sm" className="text-xs gap-1.5 h-8">
-                <Plus className="h-3.5 w-3.5" />
+            <Button asChild variant="outline" size="sm" className="text-xs gap-1.5 h-8">
+              <Link href="/services">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Manage Service Links
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           )}
         </div>
       </CardHeader>
@@ -273,11 +273,9 @@ export default async function PolicyDetailPage({
             </p>
             {canManagePolicies && (
               <div className="pt-2">
-                <Link href="/services">
-                  <Button size="sm" className="text-xs">
-                    Browse Services
-                  </Button>
-                </Link>
+                <Button asChild size="sm" className="text-xs">
+                  <Link href="/services">Browse Services</Link>
+                </Button>
               </div>
             )}
           </div>

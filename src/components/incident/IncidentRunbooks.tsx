@@ -200,7 +200,12 @@ export default async function IncidentRunbooks({
             </div>
           </details>
         </div>
-        {canExecute && <AdhocRunbookLauncher incidentId={incidentId} />}
+        {canExecute && (
+          <AdhocRunbookLauncher
+            incidentId={incidentId}
+            label={nothingYet || executions.length === 0 ? 'Run a runbook' : 'Run another runbook'}
+          />
+        )}
       </div>
       {nothingYet && (
         <p className="flex items-start gap-2.5 rounded-lg border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
@@ -335,7 +340,9 @@ export default async function IncidentRunbooks({
               <Workflow className="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden />
               <span>
                 No enabled service workflows attached.
-                {canExecute ? ' Use “Run another runbook” above to run any published runbook.' : ''}
+                {canExecute
+                  ? ` Use “${executions.length === 0 ? 'Run a runbook' : 'Run another runbook'}” above to run any published runbook.`
+                  : ''}
               </span>
             </div>
           )}

@@ -13,10 +13,12 @@ describe('AuditActionBadge', () => {
     expect(getActionCategory('SYSTEM_CONFIG')).toBe('neutral');
   });
 
-  it('renders action text with semantic styling', () => {
+  it('renders formatted action text with semantic styling and raw action title', () => {
     render(<AuditActionBadge action="LOGIN_SUCCESS" />);
-    const badge = screen.getByText('LOGIN_SUCCESS');
+    const label = screen.getByText('Login success');
+    expect(label).toBeInTheDocument();
+    const badge = screen.getByTitle('LOGIN_SUCCESS');
     expect(badge).toBeInTheDocument();
-    expect(badge).toHaveClass('text-emerald-700');
+    expect(badge).toHaveClass('bg-status-ok-soft', 'text-status-ok-deep');
   });
 });

@@ -154,20 +154,25 @@ export default async function ServiceObjectivesPage({
         }
       />
 
-      <section
+      <details
         aria-labelledby="objective-measurement-heading"
-        className="space-y-1 rounded-lg border border-border bg-card px-4 py-3 shadow-xs [&_p]:text-xs [&_p]:text-muted-foreground"
+        className="group rounded-lg border border-border bg-card px-4 py-3 shadow-xs [&_p]:text-xs [&_p]:text-muted-foreground"
       >
-        <h2 id="objective-measurement-heading" className="text-sm font-semibold text-foreground">
+        <summary
+          id="objective-measurement-heading"
+          className="cursor-pointer select-none text-sm font-semibold text-foreground"
+        >
           How objectives are measured
-        </h2>
-        <p>{SERVICE_OBJECTIVE_CONTRACT.windowSemantics}</p>
-        <p>
-          Availability measures uptime, rather than request success. MTTA and MTTR targets use
-          minutes.
-        </p>
-        <p>{SERVICE_OBJECTIVE_CONTRACT.noData}</p>
-      </section>
+        </summary>
+        <div className="mt-2 space-y-1 border-t border-border/60 pt-2">
+          <p>{SERVICE_OBJECTIVE_CONTRACT.windowSemantics}</p>
+          <p>
+            Availability measures uptime, rather than request success. MTTA and MTTR targets use
+            minutes.
+          </p>
+          <p>{SERVICE_OBJECTIVE_CONTRACT.noData}</p>
+        </div>
+      </details>
     </div>
   );
 }

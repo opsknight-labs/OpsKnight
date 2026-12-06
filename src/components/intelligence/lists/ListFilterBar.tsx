@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, X } from 'lucide-react';
@@ -120,6 +120,26 @@ export default function ListFilterBar({
     startTransition(() => router.push(text ? `${basePath}?${text}` : basePath));
   };
 
+  const skipDebounce = useRef(false);
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  });
+  const hasSearch = Boolean(search);
+
+  useEffect(() => {
+    if (!hasSearch) return;
+    if (skipDebounce.current) {
+      skipDebounce.current = false;
+      return;
+    }
+    if (queryDraft.trim() === searchVal.trim()) return;
+    const timer = window.setTimeout(() => {
+      navigateRef.current({ q: queryDraft });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [hasSearch, queryDraft, searchVal]);
+
   const pickChip = (value: string) => {
     if (chipInput.current) chipInput.current.value = value;
     navigate();
@@ -135,6 +155,7 @@ export default function ListFilterBar({
       aria-busy={pending}
       onSubmit={event => {
         event.preventDefault();
+        skipDebounce.current = true;
         navigate();
       }}
     >
@@ -177,7 +198,7 @@ export default function ListFilterBar({
         filters={
           <>
             {search && (
-              <div className="relative col-span-2 w-full sm:w-72">
+              <div className="relative col-span-2 w-full sm:w-96 lg:w-[27rem]">
                 <Search
                   aria-hidden="true"
                   className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -197,9 +218,10 @@ export default function ListFilterBar({
                   <button
                     type="button"
                     onClick={() => {
+                      skipDebounce.current = true;
                       if (searchInput.current) searchInput.current.value = '';
                       setQueryDraft('');
-                      navigate();
+                      navigate({ q: '' });
                     }}
                     aria-label="Clear search"
                     className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -281,7 +303,7 @@ export default function ListFilterBar({
                 variant="outline"
                 size="sm"
                 className={cn(
-                  'h-11 px-3.5 text-xs font-medium shadow-2xs sm:h-9',
+                  'sr-only h-11 px-3.5 text-xs font-medium shadow-2xs sm:h-9',
                   pending && 'opacity-70'
                 )}
               >

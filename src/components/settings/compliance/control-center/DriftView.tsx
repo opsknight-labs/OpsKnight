@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/shadcn/badge';
 import { DriftStatusBadge } from './DriftStatusBadge';
 import { DriftKindBadge } from './DriftKindBadge';
 import { DriftDetailDrawer, type DriftDetailEventData } from './DriftDetailDrawer';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import type { ComplianceDriftStatus } from '@/lib/compliance/drift/types';
 
 interface DriftViewProps {
@@ -106,32 +107,34 @@ export function DriftView({
 
           <div className="flex items-center gap-1.5 text-xs">
             <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-            <select
+            <SettingsSelect
               aria-label="Filter by status"
               value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value as ComplianceDriftStatus | 'ALL')}
-              className="py-1.5 px-2.5 text-xs rounded-md border border-border bg-background focus:outline-hidden"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="OPEN">Open</option>
-              <option value="ACKNOWLEDGED">Acknowledged</option>
-              <option value="RESOLVED">Resolved</option>
-            </select>
+              onValueChange={next => setStatusFilter(next as ComplianceDriftStatus | 'ALL')}
+              className="h-8 text-xs sm:w-[140px]"
+              options={[
+                { value: 'ALL', label: 'All Statuses' },
+                { value: 'OPEN', label: 'Open' },
+                { value: 'ACKNOWLEDGED', label: 'Acknowledged' },
+                { value: 'RESOLVED', label: 'Resolved' },
+              ]}
+            />
 
-            <select
+            <SettingsSelect
               aria-label="Filter by drift kind"
               value={kindFilter}
-              onChange={e => setKindFilter(e.target.value)}
-              className="py-1.5 px-2.5 text-xs rounded-md border border-border bg-background focus:outline-hidden"
-            >
-              <option value="ALL">All Drift Kinds</option>
-              <option value="CONTROL_STATUS_REGRESSION">Status Regression</option>
-              <option value="CONTROL_UNVERIFIED">Verification Gap</option>
-              <option value="FINDING_SET_CHANGED">Finding Changes</option>
-              <option value="EVIDENCE_INTEGRITY_MISMATCH">Integrity Mismatch</option>
-              <option value="EVALUATOR_VERSION_CHANGED">Evaluator Version</option>
-              <option value="FRAMEWORK_LIFECYCLE_CHANGED">Framework Lifecycle</option>
-            </select>
+              onValueChange={setKindFilter}
+              className="h-8 text-xs sm:w-[180px]"
+              options={[
+                { value: 'ALL', label: 'All Drift Kinds' },
+                { value: 'CONTROL_STATUS_REGRESSION', label: 'Status Regression' },
+                { value: 'CONTROL_UNVERIFIED', label: 'Verification Gap' },
+                { value: 'FINDING_SET_CHANGED', label: 'Finding Changes' },
+                { value: 'EVIDENCE_INTEGRITY_MISMATCH', label: 'Integrity Mismatch' },
+                { value: 'EVALUATOR_VERSION_CHANGED', label: 'Evaluator Version' },
+                { value: 'FRAMEWORK_LIFECYCLE_CHANGED', label: 'Framework Lifecycle' },
+              ]}
+            />
           </div>
         </div>
 

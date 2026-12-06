@@ -19,6 +19,7 @@ import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Switch } from '@/components/ui/shadcn/switch';
 import {
   ActionMessage as Status,
+  SettingsSelect,
   fieldClass as formFieldClass,
 } from '@/components/settings/form-kit';
 import { EvidencePackView } from '@/components/incident/intelligence/EvidencePackView';
@@ -187,22 +188,21 @@ export function AutoInvestigationQuickSetup({
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label htmlFor={`${id}-incidents`} className="space-y-1 text-sm">
-              <span className="font-medium">Which incidents</span>
-              <select
+            <div className="space-y-1 text-sm">
+              <label htmlFor={`${id}-incidents`} className="block font-medium">
+                Which incidents
+              </label>
+              <SettingsSelect
                 id={`${id}-incidents`}
                 name="incidents"
                 value={incidents}
-                onChange={event => setIncidents(event.target.value as QuickSetup['incidents'])}
-                className={formFieldClass}
-              >
-                {QUICK_INCIDENTS.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onValueChange={next => setIncidents(next as QuickSetup['incidents'])}
+                options={QUICK_INCIDENTS.map(option => ({
+                  value: option.value,
+                  label: option.label,
+                }))}
+              />
+            </div>
             <label htmlFor={`${id}-cap`} className="space-y-1 text-sm">
               <span className="font-medium">Monthly AI spend cap (USD, optional)</span>
               <input
@@ -606,20 +606,19 @@ export function AutoInvestigationPolicyEditor({
             >
               {saving ? 'Saving…' : 'Save'}
             </Button>
-            <label className="flex items-center gap-2 text-sm">
-              Replay the last
-              <select
+            <div className="flex items-center gap-2 text-sm">
+              <label htmlFor={`${id}-replay-days`}>Replay the last</label>
+              <SettingsSelect
+                id={`${id}-replay-days`}
                 name="days"
                 defaultValue="7"
-                className="rounded-md border border-input bg-background px-2 py-1"
-              >
-                {[1, 7, 14, 30].map(days => (
-                  <option key={days} value={days}>
-                    {days} day{days === 1 ? '' : 's'}
-                  </option>
-                ))}
-              </select>
-            </label>
+                className="w-[105px] h-8"
+                options={[1, 7, 14, 30].map(days => ({
+                  value: String(days),
+                  label: `${days} day${days === 1 ? '' : 's'}`,
+                }))}
+              />
+            </div>
             <Button
               type="submit"
               formAction={simulate}
@@ -750,22 +749,21 @@ export function TelemetryBindingForm({
         {value && <input type="hidden" name="id" value={value.id} />}
         <input type="hidden" name="expectedRevision" value={value?.revision ?? 0} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <label htmlFor={`${id}-connection`} className="space-y-1 text-sm">
-            <span className="font-medium">Connection</span>
-            <select
+          <div className="space-y-1 text-sm">
+            <label htmlFor={`${id}-connection`} className="block font-medium">
+              Connection
+            </label>
+            <SettingsSelect
               id={`${id}-connection`}
               name="connectionId"
-              defaultValue={value?.connectionId ?? connections[0]?.id}
+              defaultValue={value?.connectionId ?? connections[0]?.id ?? ''}
               disabled={disabled}
-              className={formFieldClass}
-            >
-              {connections.map(connection => (
-                <option key={connection.id} value={connection.id}>
-                  {connection.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              options={connections.map(connection => ({
+                value: connection.id,
+                label: connection.label,
+              }))}
+            />
+          </div>
           {field('environment', 'Applies to environment', 'Blank = every environment.', 'prod')}
           {field(
             'service',
@@ -1046,22 +1044,21 @@ export function RuleBuilder({ onAdd }: { onAdd: (rule: Record<string, unknown>) 
           onChange={setSource}
         />
         <div className="grid gap-3 sm:grid-cols-3">
-          <label htmlFor={`${id}-depth`} className="space-y-1 text-xs font-medium">
-            Depth
-            <select
+          <div className="space-y-1 text-xs font-medium">
+            <label htmlFor={`${id}-depth`} className="block">
+              Depth
+            </label>
+            <SettingsSelect
               id={`${id}-depth`}
               value={depth}
-              onChange={event => setDepth(event.target.value)}
-              className={fieldClass}
-            >
-              {DEPTHS.map(option => (
-                <option key={option} value={option}>
-                  {/* eslint-disable-next-line security/detect-object-injection -- a member of the closed DEPTHS list */}
-                  {DEPTH_LABEL[option] ?? option}
-                </option>
-              ))}
-            </select>
-          </label>
+              onValueChange={setDepth}
+              options={DEPTHS.map(option => ({
+                value: option,
+                // eslint-disable-next-line security/detect-object-injection -- a member of the closed DEPTHS list
+                label: DEPTH_LABEL[option] ?? option,
+              }))}
+            />
+          </div>
           <label htmlFor={`${id}-delay`} className="space-y-1 text-xs font-medium">
             Start delay (seconds)
             <input

@@ -34,7 +34,7 @@ import {
   type LiveIncidentQuery,
   type LiveSnapshot,
 } from '@/lib/dashboard/live-incidents-shared';
-import { reassignIncident, updateIncidentStatus } from '@/app/(app)/incidents/actions';
+import { addNote, reassignIncident, updateIncidentStatus } from '@/app/(app)/incidents/actions';
 import { notify } from '@/lib/toast';
 
 const HIGHLIGHT_MS = 4_000;
@@ -64,7 +64,18 @@ const PINS_STORAGE_PREFIX = 'opsknight:dashboard:pins:v1:';
 const DENSITY_STORAGE_KEY = 'opsknight:dashboard:density:v1';
 export type LiveDensity = 'comfortable' | 'compact';
 
-export type OptimisticPatch = Partial<Pick<LiveIncident, 'status' | 'assignee'>>;
+export type OptimisticPatch = Partial<Pick<LiveIncident, 'status' | 'assignee'>> & {
+  resolved?: boolean;
+};
+
+export type AssignableUser = {
+  id: string;
+  name: string | null;
+  avatarUrl?: string | null;
+  gender?: string | null;
+};
+
+export type LiveIncidentBusyKind = 'ack' | 'assign' | 'resolve' | 'note';
 
 type ReconcileReason =
   'realtime' | 'filter' | 'safety' | 'retry' | 'manual' | 'coalesced' | 'catchup';
@@ -138,9 +149,16 @@ export type LiveDashboardContextValue = {
   /** Whether the viewer may acknowledge this specific incident (scoped users: their own). */
   canAcknowledgeIncident: (incident: LiveIncident) => boolean;
   canAssignSelf: boolean;
-  busyMap: Record<string, 'ack' | 'assign'>;
+  assignableUsers: AssignableUser[];
+  busyMap: Record<string, LiveIncidentBusyKind>;
   acknowledgeIncident: (incident: LiveIncident) => Promise<void>;
   assignIncidentToMe: (incident: LiveIncident) => Promise<void>;
+  resolveIncident: (incident: LiveIncident) => Promise<void>;
+  reassignIncidentToUser: (incident: LiveIncident, assigneeId: string) => Promise<void>;
+  addIncidentNote: (incident: LiveIncident, content: string) => Promise<boolean>;
+  bulkAcknowledge: (targets: LiveIncident[]) => Promise<void>;
+  bulkAssignToMe: (targets: LiveIncident[]) => Promise<void>;
+  bulkResolve: (targets: LiveIncident[]) => Promise<void>;
   query: LiveIncidentQuery;
   setQuery: (next: Partial<LiveIncidentQuery>, options?: { persist?: boolean }) => void;
   resetQuery: () => void;
@@ -281,6 +299,7 @@ export function LiveDashboardProvider({
   canAcknowledge = false,
   acknowledgeScope = null,
   canAssignSelf = false,
+  assignableUsers = [],
   persistQuery = true,
   children,
 }: {
@@ -294,6 +313,7 @@ export function LiveDashboardProvider({
    */
   acknowledgeScope?: { teamIds: readonly string[] } | null;
   canAssignSelf?: boolean;
+  assignableUsers?: AssignableUser[];
   /** Shared displays (wallboards) are driven by their URL, never by a personal saved view. */
   persistQuery?: boolean;
   children: ReactNode;
@@ -832,7 +852,7 @@ export function LiveDashboardProvider({
       return {
         ...prev,
         ...(patch.status ? { status: patch.status } : {}),
-        ...(patch.assignee ? { assignee: patch.assignee } : {}),
+        ...(patch.assignee !== undefined ? { assignee: patch.assignee } : {}),
       };
     });
     return () =>
@@ -877,10 +897,17 @@ export function LiveDashboardProvider({
   const incidents = useMemo(() => {
     const rows = displayed?.incidents ?? [];
     if (optimistic.size === 0) return rows;
-    return rows.map(row => {
-      const patch = optimistic.get(row.id);
-      return patch ? { ...row, ...patch } : row;
-    });
+    return rows
+      .filter(row => !optimistic.get(row.id)?.resolved)
+      .map(row => {
+        const patch = optimistic.get(row.id);
+        if (!patch) return row;
+        return {
+          ...row,
+          ...(patch.status ? { status: patch.status } : {}),
+          ...(patch.assignee !== undefined ? { assignee: patch.assignee } : {}),
+        };
+      });
   }, [displayed, optimistic]);
 
   const pendingCount = useMemo(() => {
@@ -973,7 +1000,13 @@ export function LiveDashboardProvider({
     [incidents, snapshot]
   );
 
-  const [busyMap, setBusyMap] = useState<Record<string, 'ack' | 'assign'>>({});
+  const [busyMap, setBusyMap] = useState<Record<string, LiveIncidentBusyKind>>({});
+
+  const clearBusy = useCallback((id: string) => {
+    setBusyMap(prev =>
+      Object.fromEntries(Object.entries(prev).filter(([entryId]) => entryId !== id))
+    );
+  }, []);
 
   const acknowledgeIncident = useCallback(
     async (incident: LiveIncident) => {
@@ -989,14 +1022,10 @@ export function LiveDashboardProvider({
         const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
         notify.error(getUserFacingErrorMessage(error) || 'Could not acknowledge incident');
       } finally {
-        setBusyMap(prev => {
-          const next = { ...prev };
-          delete next[incident.id];
-          return next;
-        });
+        clearBusy(incident.id);
       }
     },
-    [applyOptimistic, busyMap, refresh]
+    [applyOptimistic, busyMap, clearBusy, refresh]
   );
 
   const assignIncidentToMe = useCallback(
@@ -1015,14 +1044,159 @@ export function LiveDashboardProvider({
         const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
         notify.error(getUserFacingErrorMessage(error) || 'Could not assign incident');
       } finally {
-        setBusyMap(prev => {
-          const next = { ...prev };
-          delete next[incident.id];
-          return next;
-        });
+        clearBusy(incident.id);
       }
     },
-    [applyOptimistic, busyMap, currentUserId, currentUserName, refresh]
+    [applyOptimistic, busyMap, clearBusy, currentUserId, currentUserName, refresh]
+  );
+
+  const reassignIncidentToUser = useCallback(
+    async (incident: LiveIncident, assigneeId: string) => {
+      if (busyMap[incident.id]) return;
+      const targetUser = assigneeId ? assignableUsers.find(u => u.id === assigneeId) : null;
+      setBusyMap(prev => ({ ...prev, [incident.id]: 'assign' }));
+      const rollback = applyOptimistic(incident.id, {
+        assignee: targetUser
+          ? { id: targetUser.id, name: targetUser.name || 'Responder' }
+          : assigneeId
+            ? { id: assigneeId, name: 'Responder' }
+            : null,
+      });
+      try {
+        await reassignIncident(incident.id, assigneeId);
+        notify.success(
+          targetUser
+            ? `Assigned “${incident.title}” to ${targetUser.name || 'responder'}`
+            : `Unassigned “${incident.title}”`
+        );
+        refresh();
+      } catch (error) {
+        rollback();
+        const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
+        notify.error(getUserFacingErrorMessage(error) || 'Could not update assignee');
+      } finally {
+        clearBusy(incident.id);
+      }
+    },
+    [applyOptimistic, assignableUsers, busyMap, clearBusy, refresh]
+  );
+
+  const resolveIncident = useCallback(
+    async (incident: LiveIncident) => {
+      if (busyMap[incident.id]) return;
+      setBusyMap(prev => ({ ...prev, [incident.id]: 'resolve' }));
+      const rollback = applyOptimistic(incident.id, { resolved: true });
+      try {
+        await updateIncidentStatus(incident.id, 'RESOLVED');
+        notify.success(`Resolved “${incident.title}”`);
+        if (selectedIncidentId === incident.id) {
+          selectIncident(null);
+        }
+        refresh();
+      } catch (error) {
+        rollback();
+        const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
+        notify.error(getUserFacingErrorMessage(error) || 'Could not resolve incident');
+      } finally {
+        clearBusy(incident.id);
+      }
+    },
+    [applyOptimistic, busyMap, clearBusy, refresh, selectIncident, selectedIncidentId]
+  );
+
+  const addIncidentNote = useCallback(
+    async (incident: LiveIncident, content: string): Promise<boolean> => {
+      const trimmed = content.trim();
+      if (!trimmed || busyMap[incident.id]) return false;
+      setBusyMap(prev => ({ ...prev, [incident.id]: 'note' }));
+      try {
+        await addNote(incident.id, trimmed);
+        notify.success(`Note added to “${incident.title}”`);
+        refresh();
+        return true;
+      } catch (error) {
+        const { getUserFacingErrorMessage } = await import('@/lib/user-facing-error');
+        notify.error(getUserFacingErrorMessage(error) || 'Could not add note');
+        return false;
+      } finally {
+        clearBusy(incident.id);
+      }
+    },
+    [busyMap, clearBusy, refresh]
+  );
+
+  const runBulkAction = useCallback(
+    async (
+      targets: LiveIncident[],
+      kind: 'ack' | 'assign' | 'resolve',
+      verb: string,
+      patchFor: (item: LiveIncident) => OptimisticPatch,
+      perform: (item: LiveIncident) => Promise<unknown>
+    ) => {
+      if (targets.length === 0) return;
+      const rollbacks = targets.map(item => applyOptimistic(item.id, patchFor(item)));
+      setBusyMap(prev => ({
+        ...prev,
+        ...Object.fromEntries(targets.map(item => [item.id, kind])),
+      }));
+      const results = await Promise.allSettled(targets.map(item => perform(item)));
+      let succeeded = 0;
+      results.forEach((res, idx) => {
+        if (res.status === 'fulfilled') {
+          succeeded += 1;
+        } else {
+          rollbacks.at(idx)?.();
+        }
+      });
+      const cleared = new Set(targets.map(item => item.id));
+      setBusyMap(prev =>
+        Object.fromEntries(Object.entries(prev).filter(([entryId]) => !cleared.has(entryId)))
+      );
+      if (succeeded > 0) {
+        notify.success(`${verb} ${succeeded} incident${succeeded === 1 ? '' : 's'}`);
+        refresh();
+      }
+      if (succeeded < targets.length) {
+        notify.error(`Failed on ${targets.length - succeeded} incident(s)`);
+      }
+    },
+    [applyOptimistic, refresh]
+  );
+
+  const bulkAcknowledge = useCallback(
+    async (targets: LiveIncident[]) =>
+      runBulkAction(
+        targets,
+        'ack',
+        'Acknowledged',
+        () => ({ status: 'ACKNOWLEDGED' }),
+        item => updateIncidentStatus(item.id, 'ACKNOWLEDGED', 'OPEN')
+      ),
+    [runBulkAction]
+  );
+
+  const bulkAssignToMe = useCallback(
+    async (targets: LiveIncident[]) =>
+      runBulkAction(
+        targets,
+        'assign',
+        'Assigned',
+        () => ({ assignee: { id: currentUserId, name: currentUserName || 'You' } }),
+        item => reassignIncident(item.id, currentUserId)
+      ),
+    [currentUserId, currentUserName, runBulkAction]
+  );
+
+  const bulkResolve = useCallback(
+    async (targets: LiveIncident[]) =>
+      runBulkAction(
+        targets,
+        'resolve',
+        'Resolved',
+        () => ({ resolved: true }),
+        item => updateIncidentStatus(item.id, 'RESOLVED')
+      ),
+    [runBulkAction]
   );
 
   const olderKey = liveQueryKey(query);
@@ -1111,9 +1285,16 @@ export function LiveDashboardProvider({
       canAcknowledge,
       canAcknowledgeIncident,
       canAssignSelf,
+      assignableUsers,
       busyMap,
       acknowledgeIncident,
       assignIncidentToMe,
+      resolveIncident,
+      reassignIncidentToUser,
+      addIncidentNote,
+      bulkAcknowledge,
+      bulkAssignToMe,
+      bulkResolve,
       query,
       setQuery,
       resetQuery,
@@ -1153,9 +1334,16 @@ export function LiveDashboardProvider({
       canAcknowledge,
       canAcknowledgeIncident,
       canAssignSelf,
+      assignableUsers,
       busyMap,
       acknowledgeIncident,
       assignIncidentToMe,
+      resolveIncident,
+      reassignIncidentToUser,
+      addIncidentNote,
+      bulkAcknowledge,
+      bulkAssignToMe,
+      bulkResolve,
       query,
       setQuery,
       resetQuery,

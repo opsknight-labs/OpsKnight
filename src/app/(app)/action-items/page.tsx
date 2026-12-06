@@ -22,7 +22,11 @@ import { recurredActionItemIds } from '@/lib/intelligence/helpers/action-item-su
 import { formatActionItemDueDate } from '@/lib/action-items';
 import { actionItemOverdueBefore } from '@/lib/action-item-due-dates';
 import { parsePageParam, calculatePaginationBounds, parseEnumValue } from '@/lib/pagination-parser';
-import { requirePageAccess, redirectWithoutIncidentRead } from '@/lib/access/server';
+import {
+  currentLoginRedirectUrl,
+  requirePageAccess,
+  redirectWithoutIncidentRead,
+} from '@/lib/access/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,7 +49,7 @@ export default async function ActionItemsPage({
   await requirePageAccess('/action-items');
   await redirectWithoutIncidentRead();
   const session = await getServerSession(await getAuthOptions());
-  if (!session) redirect('/login');
+  if (!session) redirect(await currentLoginRedirectUrl());
 
   const params = await searchParams;
   const status = parseEnumValue(params.status, ALLOWED_STATUSES);

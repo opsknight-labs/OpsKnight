@@ -38,7 +38,7 @@ export default function SlackManifestCard({ baseUrl }: { baseUrl: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
         <div className="space-y-1">
           <h4 className="text-sm font-semibold flex items-center gap-2">
             <FileJson className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

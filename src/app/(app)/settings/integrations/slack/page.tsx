@@ -10,7 +10,7 @@ import { SLACK_BOT_SCOPES } from '@/lib/slack/app-manifest';
 import { computeSlackScopeHealth } from '@/lib/slack/health';
 import SlackIntegrationPage from '@/components/settings/SlackIntegrationPage';
 import { getAppUrl } from '@/lib/app-url';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 import { toneClasses } from '@/components/patterns';
 import { cn } from '@/lib/utils';
 
@@ -28,7 +28,7 @@ export default async function GlobalSlackIntegrationPage(props: {
   const permissions = await getUserPermissions();
 
   if (!permissions) {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   if (!permissions.isAdmin) {

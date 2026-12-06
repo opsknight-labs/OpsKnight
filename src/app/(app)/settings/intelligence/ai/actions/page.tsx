@@ -6,6 +6,7 @@ import type { RouteSearchParams } from '@/lib/intelligence/settings/routes';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import IntelligenceSubNav from '@/components/settings/layout/IntelligenceSubNav';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import EmptyState from '@/components/patterns/EmptyState';
 import { Button } from '@/components/ui';
 import SquireActionHistory from '@/components/squire/SquireActionHistory';
@@ -15,8 +16,6 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-const selectClass =
-  'h-9 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** Every action someone confirmed from a Squire card, with its outcome. Read-only. */
 export default async function SquireActionHistoryPage({
@@ -56,24 +55,36 @@ export default async function SquireActionHistoryPage({
             <form method="get" className="flex flex-wrap items-end gap-2">
               {incident && <input type="hidden" name="incident" value={incident} />}
               {page.canSeeEveryone && (
-                <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                  Show
-                  <select name="scope" defaultValue={page.scope} className={selectClass}>
-                    <option value="mine">Mine</option>
-                    <option value="everyone">Everyone</option>
-                  </select>
-                </label>
+                <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:w-[130px]">
+                  <label htmlFor="actions-scope-filter">Show</label>
+                  <SettingsSelect
+                    id="actions-scope-filter"
+                    name="scope"
+                    defaultValue={page.scope}
+                    submitOnChange
+                    options={[
+                      { value: 'mine', label: 'Mine' },
+                      { value: 'everyone', label: 'Everyone' },
+                    ]}
+                  />
+                </div>
               )}
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Status
-                <select name="status" defaultValue={status ?? ''} className={selectClass}>
-                  <option value="">Any</option>
-                  <option value="SUCCEEDED">Succeeded</option>
-                  <option value="FAILED">Failed</option>
-                  <option value="UNKNOWN">Unknown</option>
-                </select>
-              </label>
-              <Button type="submit" variant="secondary" size="sm">
+              <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:w-[140px]">
+                <label htmlFor="actions-status-filter">Status</label>
+                <SettingsSelect
+                  id="actions-status-filter"
+                  name="status"
+                  defaultValue={status ?? ''}
+                  submitOnChange
+                  options={[
+                    { value: '', label: 'Any' },
+                    { value: 'SUCCEEDED', label: 'Succeeded' },
+                    { value: 'FAILED', label: 'Failed' },
+                    { value: 'UNKNOWN', label: 'Unknown' },
+                  ]}
+                />
+              </div>
+              <Button type="submit" variant="secondary" size="sm" className="sr-only">
                 Apply
               </Button>
             </form>

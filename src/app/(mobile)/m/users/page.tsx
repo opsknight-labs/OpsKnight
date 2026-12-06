@@ -93,7 +93,7 @@ export default async function MobileUsersPage({
                 </span>
               </span>
               <span
-                className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                className={`shrink-0 rounded-md border px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide ${
                   user.role === 'ADMIN'
                     ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300'
                     : 'border-border bg-muted text-muted-foreground'

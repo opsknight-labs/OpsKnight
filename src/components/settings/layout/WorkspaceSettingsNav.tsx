@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
@@ -47,6 +47,62 @@ function PickerLeadingIcon({ Icon }: { Icon: SettingsIconComponent }) {
   return <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-foreground" />;
 }
 
+const SETTINGS_NAV_GROUPS_KEY = 'opsknight:settings-nav-groups';
+const SETTINGS_NAV_LAST_SECTION_KEY = 'opsknight:settings-nav-last-section';
+const SETTINGS_NAV_GROUPS_EVENT = 'opsknight:settings-nav-groups';
+
+function subscribeSettingsNavGroups(listener: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SETTINGS_NAV_GROUPS_KEY || event.key === null) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener(SETTINGS_NAV_GROUPS_EVENT, listener);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener(SETTINGS_NAV_GROUPS_EVENT, listener);
+  };
+}
+
+function readSettingsNavGroupsRaw(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(SETTINGS_NAV_GROUPS_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function serverSettingsNavGroupsRaw(): string {
+  return '';
+}
+
+function parseGroupOverrides(raw: string): Map<string, boolean> {
+  if (!raw) return new Map();
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return new Map();
+    const map = new Map<string, boolean>();
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === 'boolean') map.set(key, value);
+    }
+    return map;
+  } catch {
+    return new Map();
+  }
+}
+
+function writeGroupOverrides(overrides: ReadonlyMap<string, boolean>) {
+  if (typeof window === 'undefined') return;
+  try {
+    const serialized = JSON.stringify(Object.fromEntries(overrides.entries()));
+    window.localStorage.setItem(SETTINGS_NAV_GROUPS_KEY, serialized);
+    window.dispatchEvent(new Event(SETTINGS_NAV_GROUPS_EVENT));
+  } catch {
+    // Ignore storage errors (private browsing / quota).
+  }
+}
+
 /**
  * Persistent grouped Settings navigation rail for workspace-wide Settings routes (`204px` sticky
  * rail on `lg+`, grouped picker on subpages below `lg`).
@@ -74,18 +130,38 @@ export function WorkspaceSettingsNav({
   const activeHref = pathname === '/settings' ? '/settings' : (match?.item.href ?? null);
   const activeSectionId = match?.section.id ?? groups[0]?.id ?? null;
 
-  const [groupOverrides, setGroupOverrides] = useState<ReadonlyMap<string, boolean>>(
-    () => new Map()
+  const rawOverrides = useSyncExternalStore(
+    subscribeSettingsNavGroups,
+    readSettingsNavGroupsRaw,
+    serverSettingsNavGroupsRaw
   );
+  const groupOverrides = useMemo(() => parseGroupOverrides(rawOverrides), [rawOverrides]);
+
+  // When navigating (forward or Back) into another section, reveal it if previously collapsed
+  // while browsing elsewhere, keeping all other groups' expanded/collapsed states intact.
+  useEffect(() => {
+    if (!activeSectionId || typeof window === 'undefined') return;
+    try {
+      const prevSection = window.sessionStorage.getItem(SETTINGS_NAV_LAST_SECTION_KEY);
+      if (prevSection !== activeSectionId) {
+        window.sessionStorage.setItem(SETTINGS_NAV_LAST_SECTION_KEY, activeSectionId);
+        if (groupOverrides.get(activeSectionId) === false) {
+          const next = new Map(groupOverrides);
+          next.delete(activeSectionId);
+          writeGroupOverrides(next);
+        }
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [activeSectionId, groupOverrides]);
 
   const isGroupOpen = (id: string) => groupOverrides.get(id) ?? id === activeSectionId;
 
   const toggleGroup = (id: string) => {
-    setGroupOverrides(prev => {
-      const next = new Map(prev);
-      next.set(id, !(prev.get(id) ?? id === activeSectionId));
-      return next;
-    });
+    const next = new Map(groupOverrides);
+    next.set(id, !(groupOverrides.get(id) ?? id === activeSectionId));
+    writeGroupOverrides(next);
   };
 
   const isHubHome = pathname === '/settings';

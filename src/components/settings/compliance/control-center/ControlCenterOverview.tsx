@@ -74,8 +74,8 @@ export function ControlCenterOverview({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-2xs text-muted-foreground hidden lg:inline">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <span className="text-2xs text-muted-foreground hidden lg:inline whitespace-nowrap tabular-nums">
             Generated: {new Date(overview.generatedAt).toLocaleTimeString()}
           </span>
           {canExport && (

@@ -152,7 +152,7 @@ const ConditionRow = memo(function ConditionRow({
         </Button>
       )}
       {(condition.operator === 'NE' || condition.operator === 'NOT_IN') && (
-        <p className="px-1 text-[10.5px] leading-tight text-muted-foreground sm:col-span-5">
+        <p className="px-1 text-2xs leading-tight text-muted-foreground sm:col-span-5">
           Does not equal and not in only match recognized values. Missing or unmapped values
           evaluate to unknown and do not match; use “is missing” or “is unmapped” to match them
           explicitly.

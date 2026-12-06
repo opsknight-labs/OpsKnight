@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import AuthenticationRoleRules, { ROLE_OPTIONS } from '../AuthenticationRoleRules';
 import AuthenticationTeamRules from '../AuthenticationTeamRules';
 import HelpHint from './HelpHint';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { authDocs } from './setup-steps';
 import { AlertTriangle, CheckCircle2, Sparkles, UserCog, XCircle } from 'lucide-react';
 
@@ -92,29 +93,28 @@ export default function AuthenticationRolesWorkspace() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <label className="space-y-1.5 text-sm">
-          <span className="flex items-center gap-1 text-xs font-semibold text-foreground">
+        <div className="space-y-1.5 text-sm">
+          <label
+            htmlFor="auth-default-role"
+            className="flex items-center gap-1 text-xs font-semibold text-foreground"
+          >
             Default role
             <HelpHint label="About the default role">
               The role for someone whose groups match no rule, and for new accounts. Most teams use
               User or Responder. Administrator is not offered: give it with a rule instead.
             </HelpHint>
-          </span>
-          <select
-            className={inputClass}
+          </label>
+          <SettingsSelect
+            id="auth-default-role"
             disabled={disabled}
             value={configuration.defaultRole}
-            onChange={event =>
-              update('defaultRole', event.target.value as typeof configuration.defaultRole)
-            }
-          >
-            {ROLE_OPTIONS.filter(option => option.value !== 'ADMIN').map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label} — {option.hint}
-              </option>
-            ))}
-          </select>
-        </label>
+            onValueChange={next => update('defaultRole', next as typeof configuration.defaultRole)}
+            options={ROLE_OPTIONS.filter(option => option.value !== 'ADMIN').map(option => ({
+              value: option.value,
+              label: `${option.label} — ${option.hint}`,
+            }))}
+          />
+        </div>
         <fieldset className="space-y-1.5 text-sm">
           <legend className="text-xs font-semibold text-foreground">When no rule matches</legend>
           {(

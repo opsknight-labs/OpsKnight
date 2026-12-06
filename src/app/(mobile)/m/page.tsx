@@ -216,7 +216,7 @@ export default async function MobileDashboard() {
             </h2>
             <MobileManualRefreshButton label="Refresh active incidents" />
           </div>
-          <span className="text-[10px] text-muted-foreground">
+          <span className="text-2xs text-muted-foreground">
             <MobileTime value={snapshot.generatedAt} format="time" />
             {snapshot.freshness === 'stale' ? ' · refreshing' : ''}
           </span>
@@ -244,14 +244,14 @@ export default async function MobileDashboard() {
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <IncidentStatusBadge status={incident.status} />
                       <IncidentUrgencyBadge urgency={incident.urgency} />
-                      <span className="ml-auto shrink-0 text-[10px] font-medium text-muted-foreground">
+                      <span className="ml-auto shrink-0 text-2xs font-medium text-muted-foreground">
                         {formatDurationShort(incident.createdAt)}
                       </span>
                     </div>
                     <h3 className="mt-1.5 line-clamp-2 wrap-break-word text-[13px] font-semibold leading-snug text-foreground">
                       {incident.title}
                     </h3>
-                    <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                    <p className="mt-1 truncate text-2xs text-muted-foreground">
                       {incident.service.name}
                     </p>
                   </div>
@@ -275,21 +275,19 @@ export default async function MobileDashboard() {
             <strong className="block truncate text-base font-bold tabular-nums text-foreground">
               {snapshot.totalActive}
             </strong>
-            <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">Active</span>
+            <span className="mt-0.5 block truncate text-2xs text-muted-foreground">Active</span>
           </div>
           <div className="min-w-0 px-2 py-3 text-center sm:px-3">
             <strong className="block truncate text-base font-bold tabular-nums text-rose-600 dark:text-rose-300">
               {snapshot.criticalIncidents}
             </strong>
-            <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">High</span>
+            <span className="mt-0.5 block truncate text-2xs text-muted-foreground">High</span>
           </div>
           <div className="min-w-0 px-2 py-3 text-center sm:px-3">
             <strong className="block truncate text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-300">
               {snapshot.resolved24h}
             </strong>
-            <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
-              Resolved
-            </span>
+            <span className="mt-0.5 block truncate text-2xs text-muted-foreground">Resolved</span>
           </div>
         </div>
       </section>

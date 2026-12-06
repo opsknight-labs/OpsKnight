@@ -47,6 +47,7 @@ import {
 import { Badge } from '@/components/ui/shadcn/badge';
 import { EmptyState } from './feedback/EmptyState';
 import OneTimeSecretBanner from './OneTimeSecretBanner';
+import { SettingsSelect } from './form-kit';
 import {
   Bot,
   Key,
@@ -310,22 +311,24 @@ export default function ServiceAccountsPanel({
                 defaultValue={inventory.q}
                 aria-label="Search service accounts"
                 placeholder="Search service accounts by name or account ID..."
-                className="h-9 text-xs pl-8 bg-background"
+                className="h-9 pl-8 text-xs"
               />
             </div>
-            <select
+            <SettingsSelect
               name="srole"
               defaultValue={inventory.role}
               aria-label="Role"
-              className="h-9 text-xs rounded-md border border-input bg-background px-2 min-w-[140px] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="ALL">All roles</option>
-              <option value="ADMIN">Admin</option>
-              <option value="RESPONDER">Responder</option>
-              <option value="AUDITOR">Auditor</option>
-              <option value="USER">User (scoped)</option>
-            </select>
-            <Button type="submit" variant="outline" size="sm" className="h-9">
+              submitOnChange
+              className="h-9 text-xs sm:w-[155px]"
+              options={[
+                { value: 'ALL', label: 'All roles' },
+                { value: 'ADMIN', label: 'Admin' },
+                { value: 'RESPONDER', label: 'Responder' },
+                { value: 'AUDITOR', label: 'Auditor' },
+                { value: 'USER', label: 'User (scoped)' },
+              ]}
+            />
+            <Button type="submit" variant="outline" size="sm" className="sr-only">
               Apply
             </Button>
             {(isFiltered || inventory.hasCursor) && (
@@ -664,16 +667,23 @@ export default function ServiceAccountsPanel({
               <Label htmlFor="sa-role" className="text-xs font-semibold">
                 Authorization Role
               </Label>
-              <select
+              <SettingsSelect
                 id="sa-role"
                 name="role"
                 defaultValue="RESPONDER"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-2xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-              >
-                <option value="RESPONDER">Responder (Can manage & acknowledge incidents)</option>
-                <option value="USER">User (Resource-scoped access to assigned teams)</option>
-                <option value="ADMIN">Admin (Full administrative privileges)</option>
-              </select>
+                className="h-9 text-xs"
+                options={[
+                  {
+                    value: 'RESPONDER',
+                    label: 'Responder (Can manage & acknowledge incidents)',
+                  },
+                  {
+                    value: 'USER',
+                    label: 'User (Resource-scoped access to assigned teams)',
+                  },
+                  { value: 'ADMIN', label: 'Admin (Full administrative privileges)' },
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -790,20 +800,21 @@ export default function ServiceAccountsPanel({
                 <Label htmlFor="token-expiry" className="text-xs font-semibold">
                   Expiration Duration
                 </Label>
-                <select
+                <SettingsSelect
                   id="token-expiry"
                   name="expirationDays"
                   value={tokenExpiry}
-                  onChange={event => setTokenExpiry(event.target.value)}
+                  onValueChange={setTokenExpiry}
                   aria-describedby={tokenExpiry === '0' ? 'token-expiry-warning' : undefined}
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-2xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <option value="30">30 days</option>
-                  <option value="90">90 days (Recommended)</option>
-                  <option value="180">180 days</option>
-                  <option value="365">1 year</option>
-                  <option value="0">Never expires (security exception)</option>
-                </select>
+                  className="h-9 text-xs"
+                  options={[
+                    { value: '30', label: '30 days' },
+                    { value: '90', label: '90 days (Recommended)' },
+                    { value: '180', label: '180 days' },
+                    { value: '365', label: '1 year' },
+                    { value: '0', label: 'Never expires (security exception)' },
+                  ]}
+                />
                 {tokenExpiry === '0' && (
                   <p
                     id="token-expiry-warning"

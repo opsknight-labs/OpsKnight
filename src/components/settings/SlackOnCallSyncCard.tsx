@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 
 type Data = {
   mappings: Array<{
@@ -120,33 +121,27 @@ export default function SlackOnCallSyncCard() {
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-2 text-xs">
-        <select
+        <SettingsSelect
           aria-label="Schedule"
-          className="rounded border bg-background px-2 py-1"
+          className="h-8 text-xs sm:w-[190px]"
           value={scheduleId}
-          onChange={e => setScheduleId(e.target.value)}
-        >
-          <option value="">Schedule…</option>
-          {data.schedules.map(s => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
+          onValueChange={setScheduleId}
+          options={[
+            { value: '', label: 'Schedule…' },
+            ...data.schedules.map(s => ({ value: s.id, label: s.name })),
+          ]}
+        />
         {data.usergroups ? (
-          <select
+          <SettingsSelect
             aria-label="Slack user group"
-            className="rounded border bg-background px-2 py-1"
+            className="h-8 text-xs sm:w-[190px]"
             value={usergroupId}
-            onChange={e => setUsergroupId(e.target.value)}
-          >
-            <option value="">User group…</option>
-            {data.usergroups.map(g => (
-              <option key={g.id} value={g.id}>
-                @{g.handle}
-              </option>
-            ))}
-          </select>
+            onValueChange={setUsergroupId}
+            options={[
+              { value: '', label: 'User group…' },
+              ...data.usergroups.map(g => ({ value: g.id, label: `@${g.handle}` })),
+            ]}
+          />
         ) : (
           <input
             aria-label="Slack user group id"

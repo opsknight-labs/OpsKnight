@@ -38,7 +38,7 @@ export function GroupedNavBadge({
     <span
       title={title}
       className={cn(
-        'shrink-0 rounded-full px-1.5 py-px text-2xs font-semibold tabular-nums',
+        'shrink-0 rounded-full px-1.5 py-px text-[11px] leading-4 font-semibold tabular-nums',
         tone === 'attention' &&
           'bg-status-elevated-soft text-status-elevated-deep dark:bg-status-elevated/15 dark:text-amber-300',
         tone === 'positive' && 'bg-status-ok-soft text-status-ok-deep dark:bg-status-ok/15',
@@ -56,10 +56,10 @@ export function GroupedNavBadge({
 /** Shared CSS class builder for desktop grouped rail items so active and hover states match everywhere. */
 export function groupedRailItemClass(active: boolean, danger = false) {
   return cn(
-    'group relative flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:min-h-9',
+    'group relative flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] leading-5 transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:min-h-9',
     active
       ? 'bg-secondary font-medium text-foreground ring-1 ring-border/80'
-      : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+      : 'text-foreground/75 hover:bg-muted/70 hover:text-foreground',
     danger && !active && 'hover:text-destructive'
   );
 }
@@ -140,14 +140,16 @@ export function GroupedRailGroup({
           aria-expanded={open}
           onClick={onToggle}
           className={cn(
-            'flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-xs font-medium transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-            containsActive ? 'text-foreground' : 'text-muted-foreground'
+            'flex min-h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-[12.5px] leading-4 font-semibold transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+            containsActive ? 'text-foreground' : 'text-foreground/75'
           )}
         >
           <TruncatedText text={label} side="right" />
           <span className="flex shrink-0 items-center gap-1.5">
             {count !== undefined && (
-              <span className="text-2xs tabular-nums text-muted-foreground/80">{count}</span>
+              <span className="text-[11px] leading-4 tabular-nums text-muted-foreground">
+                {count}
+              </span>
             )}
             <ChevronRight
               aria-hidden="true"
@@ -159,7 +161,7 @@ export function GroupedRailGroup({
           </span>
         </button>
       ) : (
-        <p className="px-2 pb-0.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="px-2 pb-0.5 text-[11px] leading-4 font-semibold uppercase tracking-wider text-muted-foreground">
           {label}
         </p>
       )}

@@ -231,7 +231,7 @@ export default function IncidentNotes({
                 setIsFocused(false);
             }}
           >
-            <div className="relative rounded-xl border border-border/80 bg-card shadow-2xs transition-all focus-within:shadow-md focus-within:border-primary/50 overflow-hidden">
+            <div className="relative rounded-xl border border-border/80 bg-muted/15 shadow-2xs transition-colors hover:bg-background focus-within:bg-background focus-within:shadow-sm focus-within:border-primary/50 overflow-hidden">
               {/* Toolbar */}
               <div
                 className={cn(
@@ -368,24 +368,48 @@ export default function IncidentNotes({
                   />
                 </div>
               ) : (
-                <Textarea
-                  ref={textareaRef}
-                  data-incident-note-input
-                  name="content"
-                  value={noteContent}
-                  onChange={e => setNoteContent(e.target.value)}
-                  placeholder={
-                    composing
-                      ? 'Type a note (Markdown supported: **bold**, *italic*, `code`, [link](url))...'
-                      : 'Type a note for the team…'
-                  }
-                  required
-                  rows={composing ? 3 : 1}
-                  className={cn(
-                    'resize-none border-0 bg-transparent focus-visible:ring-0 p-3.5 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground',
-                    !composing && 'min-h-0 py-2.5'
+                <div className="relative">
+                  <Textarea
+                    ref={textareaRef}
+                    data-incident-note-input
+                    name="content"
+                    value={noteContent}
+                    onChange={e => setNoteContent(e.target.value)}
+                    onKeyDown={e => {
+                      if (
+                        (e.metaKey || e.ctrlKey) &&
+                        e.key === 'Enter' &&
+                        noteContent.trim() &&
+                        !isSubmitting
+                      ) {
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder={
+                      composing
+                        ? 'Type a note (Markdown supported: **bold**, *italic*, `code`, [link](url))...'
+                        : 'Type a note for the team…'
+                    }
+                    required
+                    rows={composing ? 3 : 1}
+                    className={cn(
+                      'resize-none border-0 bg-transparent focus-visible:ring-0 p-3.5 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground',
+                      !composing && 'min-h-0 py-2.5 sm:pr-28'
+                    )}
+                  />
+                  {!composing && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 text-[11px] text-muted-foreground/75 sm:inline-flex"
+                    >
+                      <span>Markdown</span>
+                      <kbd className="rounded border border-border/70 bg-muted/60 px-1 py-px font-mono text-2xs">
+                        ⌘↵
+                      </kbd>
+                    </span>
                   )}
-                />
+                </div>
               )}
 
               {/* Footer Row */}
@@ -396,7 +420,13 @@ export default function IncidentNotes({
                 )}
               >
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <span>Markdown formatting supported</span>
+                  <span>
+                    Markdown supported ·{' '}
+                    <kbd className="rounded border border-border/70 bg-muted px-1 py-px font-mono text-2xs">
+                      ⌘↵
+                    </kbd>{' '}
+                    to post
+                  </span>
                 </div>
                 <Button
                   type="submit"
@@ -437,10 +467,12 @@ export default function IncidentNotes({
       {/* Notes List */}
       <div className="space-y-3">
         {loadedNotes.length === 0 ? (
-          <div className="text-center py-8 border border-dashed border-border/80 rounded-xl bg-muted/10">
-            <MessageSquare className="h-6 w-6 mx-auto text-muted-foreground/60 mb-2" />
-            <p className="text-xs font-medium text-foreground">No notes yet</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+          <div className="rounded-xl border border-dashed border-border/80 bg-muted/15 py-6 px-4 text-center">
+            <div className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-background text-muted-foreground shadow-2xs">
+              <MessageSquare className="h-4 w-4" aria-hidden />
+            </div>
+            <p className="text-xs font-semibold text-foreground">No notes yet</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
               {canManage
                 ? 'Add the first response note to keep responders aligned.'
                 : 'No response notes have been added to this incident yet.'}

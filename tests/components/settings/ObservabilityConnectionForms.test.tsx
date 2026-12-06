@@ -74,13 +74,15 @@ describe('ConnectionForm', () => {
     expect(screen.getByText(/A credential is stored/)).toBeInTheDocument();
     expect(screen.getByLabelText('Search')).toBeChecked();
 
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'CLOUDWATCH' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Amazon CloudWatch' }));
     expect(screen.getByLabelText('AWS region')).toBeInTheDocument();
     expect(screen.queryByLabelText('Base URL')).toBeNull();
     expect(screen.getByLabelText('Access key ID')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Allow a private-network address/)).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'SENTRY' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Sentry' }));
     expect(screen.getByLabelText('Organization slug')).toBeRequired();
     expect(screen.getByText(/Answers: error events/)).toBeInTheDocument();
   });

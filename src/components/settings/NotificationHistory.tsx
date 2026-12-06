@@ -670,9 +670,20 @@ export default function NotificationHistory() {
             </div>
           )}
           {loading ? (
-            <div className="p-4 space-y-3">
-              {[...Array(6)].map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
+            <div className="divide-y divide-border/60">
+              <div className="grid grid-cols-4 gap-4 bg-muted/30 px-4 py-2.5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-3 w-20 ml-auto" />
+              </div>
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="grid grid-cols-4 items-center gap-4 px-4 py-3.5">
+                  <Skeleton className="h-4 w-28" />
+                  <Skeleton className="h-4 w-44" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-4 w-24 ml-auto" />
+                </div>
               ))}
             </div>
           ) : errorMessage ? (

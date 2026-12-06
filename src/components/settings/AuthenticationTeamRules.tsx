@@ -3,6 +3,7 @@ import { useId } from 'react';
 import type { ProviderConfiguration } from '@/lib/auth-control/provider-config';
 import { Input } from '@/components/ui/shadcn/input';
 import { Button } from '@/components/ui/shadcn/button';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import { UsersRound, Plus, Trash2 } from 'lucide-react';
 import type { ClaimSuggestions } from './AuthenticationRoleRules';
 
@@ -108,23 +109,24 @@ export default function AuthenticationTeamRules({
                 Match letter case exactly
               </label>
             </div>
-            <label className="space-y-1 text-xs font-medium">
-              Adds to team · team rule {index + 1}
-              <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+            <div className="space-y-1 text-xs font-medium">
+              <label htmlFor={`${listId}-team-${index}`} className="block">
+                Adds to team · team rule {index + 1}
+              </label>
+              <SettingsSelect
+                id={`${listId}-team-${index}`}
                 disabled={disabled}
                 value={rule.teamId}
-                aria-invalid={!known.has(rule.teamId)}
-                onChange={event => change(index, { teamId: event.target.value })}
-              >
-                {!known.has(rule.teamId) && <option value={rule.teamId}>Deleted team</option>}
-                {teams.map(team => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                aria-invalid={!known.has(rule.teamId) || undefined}
+                onValueChange={next => change(index, { teamId: next })}
+                options={[
+                  ...(!known.has(rule.teamId)
+                    ? [{ value: rule.teamId, label: 'Deleted team' }]
+                    : []),
+                  ...teams.map(team => ({ value: team.id, label: team.name })),
+                ]}
+              />
+            </div>
             <div className="md:pt-5">
               <Button
                 type="button"

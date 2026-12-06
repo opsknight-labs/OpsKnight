@@ -248,7 +248,7 @@ export default function IncidentTags({
             className="p-3 w-56 shadow-lg border-slate-200 dark:border-zinc-800 rounded-xl"
             align="start"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-ink-400 mb-2">
+            <p className="text-2xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
               Additional Tags
             </p>
             <div className="flex flex-wrap gap-1.5">

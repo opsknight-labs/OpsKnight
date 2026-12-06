@@ -103,7 +103,7 @@ export default function MobileOperationalContextCard({
         <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground border-b border-border/70 pb-2">
           <span>Operational Context</span>
           {service.slaTier && (
-            <Badge variant="default" className="text-[10px] uppercase font-bold tracking-wider">
+            <Badge variant="default" className="text-2xs uppercase font-bold tracking-wider">
               {service.slaTier}
             </Badge>
           )}
@@ -186,12 +186,12 @@ export default function MobileOperationalContextCard({
                       <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
                     </a>
                     {jiraLinks[0].status && (
-                      <Badge variant="default" className="h-4 px-1 text-[9px] font-normal">
+                      <Badge variant="default" className="h-4 px-1 text-2xs font-normal">
                         {jiraLinks[0].status}
                       </Badge>
                     )}
                     {jiraLinks.length > 1 && (
-                      <span className="text-[10px] text-muted-foreground font-medium">
+                      <span className="text-2xs text-muted-foreground font-medium">
                         +{jiraLinks.length - 1}
                       </span>
                     )}
@@ -208,7 +208,7 @@ export default function MobileOperationalContextCard({
         {showServiceTeam && (
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/70 text-[11px]">
             <div className="min-w-0">
-              <span className="text-muted-foreground block text-[10px]">Service</span>
+              <span className="text-muted-foreground block text-2xs">Service</span>
               <Link
                 href={`/services/${service.id}`}
                 className="font-medium text-foreground hover:underline truncate block"
@@ -217,7 +217,7 @@ export default function MobileOperationalContextCard({
               </Link>
             </div>
             <div className="min-w-0">
-              <span className="text-muted-foreground block text-[10px]">Team</span>
+              <span className="text-muted-foreground block text-2xs">Team</span>
               {team ? (
                 <Link
                   href={`/teams/${team.id}`}

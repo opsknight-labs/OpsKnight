@@ -61,7 +61,7 @@ export const FieldCatalogRow = memo(function FieldCatalogRow({
         <span>
           <span
             className={cn(
-              'inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide uppercase',
+              'inline-flex items-center rounded border px-1.5 py-0.5 text-2xs font-semibold tracking-wide uppercase',
               field.type === 'ENUM'
                 ? 'border-indigo-500/30 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
                 : field.type === 'BOOLEAN'
@@ -83,7 +83,7 @@ export const FieldCatalogRow = memo(function FieldCatalogRow({
           {ruleCount !== undefined && (
             <span
               className={cn(
-                'inline-flex items-center rounded px-1.5 py-px text-[10px] font-medium tracking-tight',
+                'inline-flex items-center rounded px-1.5 py-px text-2xs font-medium tracking-tight',
                 ruleCount > 0
                   ? 'border border-primary/30 bg-primary/10 text-primary'
                   : 'border border-border/70 bg-muted/60 text-muted-foreground'
@@ -165,7 +165,7 @@ export const FieldDetail = memo(function FieldDetail({
               <h3 className="text-sm font-semibold tracking-tight text-foreground truncate">
                 {field.label}
               </h3>
-              <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="rounded border border-border/70 bg-muted/40 px-1.5 py-px text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {FIELD_TYPE_LABELS[field.type]}
               </span>
             </div>
@@ -174,7 +174,7 @@ export const FieldDetail = memo(function FieldDetail({
               <button
                 type="button"
                 aria-label={`Copy automation.${field.key}`}
-                className="inline-flex items-center gap-1 rounded border border-border/70 bg-muted/60 px-1.5 py-px text-[9.5px] font-sans font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
+                className="inline-flex items-center gap-1 rounded border border-border/70 bg-muted/60 px-1.5 py-px text-2xs font-sans font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-primary"
                 onClick={() => {
                   navigator.clipboard.writeText(`automation.${field.key}`).then(
                     () => notify.success(`Copied automation.${field.key} to clipboard`),
@@ -216,7 +216,7 @@ export const FieldDetail = memo(function FieldDetail({
 
       <div className="grid gap-2 sm:grid-cols-2 rounded-lg border border-border/60 bg-muted/15 p-2 text-xs">
         <div className="space-y-1">
-          <h4 className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <h4 className="flex items-center gap-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
             <Compass className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
             Mapping provenance
           </h4>
@@ -228,13 +228,13 @@ export const FieldDetail = memo(function FieldDetail({
             <div className="space-y-1">
               {field.mappings.map((mapping, index) => (
                 <div key={index} className="min-w-0 font-medium flex flex-wrap items-center gap-1">
-                  <Badge variant="outline" className="px-1.5 py-0 text-[9.5px] font-normal">
+                  <Badge variant="outline" className="px-1.5 py-0 text-2xs font-normal">
                     {mapping.integrationType ?? 'All integrations'}
                   </Badge>
-                  <Badge variant="secondary" className="px-1.5 py-0 text-[9.5px] font-normal">
+                  <Badge variant="secondary" className="px-1.5 py-0 text-2xs font-normal">
                     {mapping.source === 'EVENT' ? 'Normalized event' : 'Provider payload'}
                   </Badge>
-                  <code className="break-all rounded bg-background px-1.5 py-0 font-mono text-[10.5px] border border-border/60 text-foreground">
+                  <code className="break-all rounded bg-background px-1.5 py-0 font-mono text-2xs border border-border/60 text-foreground">
                     {mapping.path}
                   </code>
                 </div>
@@ -243,7 +243,7 @@ export const FieldDetail = memo(function FieldDetail({
           )}
         </div>
         <div className="space-y-1 border-t sm:border-t-0 sm:border-l border-border/50 sm:pl-2.5 pt-1.5 sm:pt-0">
-          <span className="text-[10px] uppercase font-semibold text-muted-foreground block">
+          <span className="text-2xs uppercase font-semibold text-muted-foreground block">
             Recognized &amp; Aliases
           </span>
           <p className="font-medium text-foreground text-[11px] truncate">
@@ -273,7 +273,7 @@ export const FieldDetail = memo(function FieldDetail({
                 <Label htmlFor={caseId} className="text-xs font-semibold cursor-pointer">
                   Case sensitive
                 </Label>
-                <p className="text-[10.5px] text-muted-foreground line-clamp-1">
+                <p className="text-2xs text-muted-foreground line-clamp-1">
                   {field.caseSensitive
                     ? '“Prod” and “prod” are different values.'
                     : '“Prod” and “prod” are treated as the same value.'}
@@ -293,7 +293,7 @@ export const FieldDetail = memo(function FieldDetail({
                 >
                   Display-only field
                 </Label>
-                <p className="text-[10.5px] text-muted-foreground line-clamp-1">
+                <p className="text-2xs text-muted-foreground line-clamp-1">
                   Captured for incident presentation and runbook context without requiring rule
                   conditions.
                 </p>

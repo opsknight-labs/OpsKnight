@@ -2,8 +2,14 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { Clock, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-product-notification';
 import { trapFocus } from '@/lib/focus-trap';
+import { Button } from '@/components/ui/shadcn/button';
+import { Input } from '@/components/ui/shadcn/input';
+import { Label } from '@/components/ui/shadcn/label';
+import { Textarea } from '@/components/ui/shadcn/textarea';
+import { cn } from '@/lib/utils';
 
 type SnoozeDurationDialogProps = {
   incidentId: string;
@@ -79,20 +85,7 @@ export default function SnoozeDurationDialog({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'rgba(0, 0, 0, 0.5)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 10000,
-        padding: '2rem',
-      }}
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs sm:p-6"
       onClick={onClose}
     >
       <div
@@ -100,167 +93,121 @@ export default function SnoozeDurationDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="snooze-dialog-title"
-        className="bg-card text-card-foreground border border-border"
-        style={{
-          borderRadius: '12px',
-          padding: '2rem',
-          maxWidth: '500px',
-          width: '100%',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
-        }}
+        className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl"
         onClick={e => e.stopPropagation()}
       >
-        <h3
-          id="snooze-dialog-title"
-          style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '1.5rem' }}
-        >
-          Snooze Incident
-        </h3>
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-foreground">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h3 id="snooze-dialog-title" className="text-lg font-semibold leading-tight">
+                Snooze Incident
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Pause notifications temporarily and resume automatically.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="Close snooze dialog"
+            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1.5rem' }}>
-          <div>
-            <label
-              style={{
-                display: 'block',
-                marginBottom: '0.5rem',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-              }}
-            >
-              Duration
-            </label>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="space-y-3">
+            <Label className="block text-sm font-medium">Duration</Label>
 
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
-              <label
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-              >
+            <div className="flex items-center gap-4">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
                 <input
                   type="radio"
+                  name="snooze-duration-type"
                   checked={durationType === 'preset'}
                   onChange={() => setDurationType('preset')}
-                  style={{ margin: 0 }}
+                  className="h-4 w-4 accent-primary"
                 />
-                <span style={{ fontSize: '0.9rem' }}>Preset</span>
+                <span>Preset</span>
               </label>
-              <label
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-              >
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-foreground">
                 <input
                   type="radio"
+                  name="snooze-duration-type"
                   checked={durationType === 'custom'}
                   onChange={() => setDurationType('custom')}
-                  style={{ margin: 0 }}
+                  className="h-4 w-4 accent-primary"
                 />
-                <span style={{ fontSize: '0.9rem' }}>Custom</span>
+                <span>Custom</span>
               </label>
             </div>
 
             {durationType === 'preset' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                {presetDurations.map(preset => (
-                  <button
-                    key={preset.minutes}
-                    type="button"
-                    onClick={() => setDuration(preset.minutes)}
-                    style={{
-                      padding: '0.625rem',
-                      border:
-                        duration === preset.minutes
-                          ? '2px solid var(--primary-color)'
-                          : '1px solid var(--border)',
-                      borderRadius: '0px',
-                      background: duration === preset.minutes ? 'hsl(var(--ui-accent))' : 'hsl(var(--ui-card))',
-                      color: 'var(--text-primary)',
-                      fontWeight: duration === preset.minutes ? 600 : 400,
-                      cursor: 'pointer',
-                      fontSize: '0.85rem',
-                    }}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
+              <div className="grid grid-cols-2 gap-2">
+                {presetDurations.map(preset => {
+                  const selected = duration === preset.minutes;
+                  return (
+                    <button
+                      key={preset.minutes}
+                      type="button"
+                      onClick={() => setDuration(preset.minutes)}
+                      aria-pressed={selected}
+                      className={cn(
+                        'rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                        selected
+                          ? 'border-primary bg-primary/10 font-semibold text-foreground ring-1 ring-primary'
+                          : 'border-border bg-background text-foreground hover:bg-accent hover:text-accent-foreground'
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
               </div>
             ) : (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <input
+              <div className="flex items-center gap-2.5">
+                <Input
                   type="number"
                   min="0.25"
                   step="any"
                   value={customDuration}
                   onChange={e => setCustomDuration(e.target.value)}
                   placeholder="Hours"
-                  style={{
-                    padding: '0.625rem',
-                    border: '1px solid var(--border)',
-                    borderRadius: '0px',
-                    fontSize: '0.9rem',
-                    width: '100px',
-                  }}
+                  className="w-28"
                 />
-                <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>hours</span>
+                <span className="text-sm text-muted-foreground">hours</span>
               </div>
             )}
           </div>
 
-          <div>
-            <label
-              style={{
-                display: 'block',
-                marginBottom: '0.5rem',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-              }}
-            >
+          <div className="space-y-2">
+            <Label htmlFor="snooze-reason" className="block text-sm font-medium">
               Reason (Optional)
-            </label>
-            <textarea
+            </Label>
+            <Textarea
+              id="snooze-reason"
               value={reason}
               onChange={e => setReason(e.target.value)}
               placeholder="Why are you snoozing this incident?"
               rows={3}
-              style={{
-                width: '100%',
-                padding: '0.75rem',
-                border: '1px solid var(--border)',
-                borderRadius: '0px',
-                fontSize: '0.9rem',
-                resize: 'vertical',
-              }}
+              className="resize-y"
             />
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                padding: '0.75rem 1.5rem',
-                border: '1px solid var(--border)',
-                borderRadius: '0px',
-                background: 'hsl(var(--ui-card))',
-                color: 'var(--text-primary)',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
+          <div className="flex items-center justify-end gap-2.5 pt-1">
+            <Button type="button" variant="outline" onClick={onClose}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              style={{
-                padding: '0.75rem 1.5rem',
-                border: 'none',
-                borderRadius: '0px',
-                background: 'var(--primary-color)',
-                color: 'white',
-                fontWeight: 600,
-                cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                opacity: isSubmitting ? 0.6 : 1,
-              }}
-            >
+            </Button>
+            <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
               {isSubmitting ? 'Snoozing...' : 'Snooze'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

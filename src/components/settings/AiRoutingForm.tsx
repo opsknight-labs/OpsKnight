@@ -12,7 +12,7 @@ import {
   ROUTABLE_CAPABILITIES,
   type CapabilityRouting,
 } from '@/lib/intelligence/ai/routing';
-import { ActionMessage, fieldClass } from '@/components/settings/form-kit';
+import { ActionMessage, SettingsSelect, fieldClass } from '@/components/settings/form-kit';
 import { AI_SETTINGS_BOUNDS, AI_SETTINGS_DEFAULTS } from '@/lib/intelligence/ai/contract';
 
 const initial: AiRoutingActionState = { message: '', ok: false };
@@ -202,20 +202,18 @@ export default function AiRoutingForm({
                       : 'Default: priority order'}
                 </span>
               </span>
-              <select
+              <SettingsSelect
                 name={`route.${capability}.provider`}
                 aria-label={`Provider for ${CAPABILITY_ROUTE_LABELS[capability]}`} // eslint-disable-line security/detect-object-injection
                 defaultValue={route?.providerId ?? ''}
-                className={fieldClass}
-              >
-                <option value="">Priority order</option>
-                {providers.map(provider => (
-                  <option key={provider.id} value={provider.id}>
-                    {provider.name}
-                    {provider.enabled ? '' : ' (disabled)'}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: 'Priority order' },
+                  ...providers.map(provider => ({
+                    value: provider.id,
+                    label: `${provider.name}${provider.enabled ? '' : ' (disabled)'}`,
+                  })),
+                ]}
+              />
               <input
                 name={`route.${capability}.model`}
                 aria-label={`Model for ${CAPABILITY_ROUTE_LABELS[capability]}`} // eslint-disable-line security/detect-object-injection

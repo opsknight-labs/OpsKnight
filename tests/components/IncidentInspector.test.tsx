@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IncidentInspector } from '@/components/dashboard/live/IncidentInspector';
 import type { LiveIncident } from '@/lib/dashboard/live-incidents-shared';
@@ -172,5 +172,36 @@ describe('IncidentInspector', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(handleClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('supports in-place resolve and quick timeline note posting', async () => {
+    const handleResolve = vi.fn();
+    const handleAddNote = vi.fn().mockResolvedValue(true);
+
+    render(
+      <IncidentInspector
+        incident={mockIncident}
+        now={Date.now()}
+        currentUserId="usr-1"
+        canAcknowledge={true}
+        canAssignSelf={true}
+        busy={null}
+        onAcknowledge={vi.fn()}
+        onAssignSelf={vi.fn()}
+        onResolve={handleResolve}
+        onAddNote={handleAddNote}
+        onClose={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('inspector-resolve'));
+    expect(handleResolve).toHaveBeenCalledWith(mockIncident);
+
+    const noteInput = screen.getByTestId('inspector-note-input') as HTMLInputElement;
+    fireEvent.change(noteInput, { target: { value: 'Investigating DB pool saturation' } });
+    fireEvent.click(screen.getByTestId('inspector-note-submit'));
+
+    expect(handleAddNote).toHaveBeenCalledWith(mockIncident, 'Investigating DB pool saturation');
+    await waitFor(() => expect(noteInput.value).toBe(''));
   });
 });

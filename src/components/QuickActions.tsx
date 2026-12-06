@@ -17,9 +17,12 @@ import {
   Zap,
   FileText,
   Server,
+  Boxes,
   Users,
   Calendar,
   Shield,
+  Target,
+  UserPlus,
   ChevronDown,
   LayoutTemplate,
 } from 'lucide-react';
@@ -28,8 +31,8 @@ import { Badge } from '@/components/ui/shadcn/badge';
 type QuickAction = {
   label: string;
   href: string;
+  description: string;
   icon: React.ReactElement;
-  description?: string;
   badge?: string;
 };
 
@@ -52,101 +55,145 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
     return null;
   }
 
-  const quickActions: QuickAction[] = [
+  const incidentActions: QuickAction[] = [
     {
       label: 'New Incident',
       href: '/incidents/create',
       description: 'Trigger a new incident response',
-      icon: <Zap />,
+      icon: <Zap className="h-3.5 w-3.5 text-rose-500 dark:text-rose-400" />,
     },
     {
       label: 'New Template',
       href: '/incidents/templates/create',
       description: 'Create incident template',
-      icon: <LayoutTemplate />,
+      icon: <LayoutTemplate className="h-3.5 w-3.5" />,
     },
     {
       label: 'New Postmortem',
       href: '/postmortems/create',
       description: 'Create retrospective report',
-      icon: <FileText />,
+      icon: <FileText className="h-3.5 w-3.5" />,
     },
+  ];
+
+  const workspaceActions: QuickAction[] = [
     {
       label: 'New Service',
       href: '/services?create=1',
-      description: 'Register a new microservice',
-      icon: <Server />,
+      description: 'Register a microservice',
+      icon: <Server className="h-3.5 w-3.5" />,
+    },
+    {
+      label: 'New Business Service',
+      href: '/services/business/new',
+      description: 'Group customer capabilities',
+      icon: <Boxes className="h-3.5 w-3.5" />,
     },
     {
       label: 'New Team',
       href: '/teams?create=1',
       description: 'Create a response team',
-      icon: <Users />,
+      icon: <Users className="h-3.5 w-3.5" />,
     },
     {
       label: 'New Schedule',
       href: '/schedules?create=1',
       description: 'Set up on-call rotation',
-      icon: <Calendar />,
+      icon: <Calendar className="h-3.5 w-3.5" />,
     },
     {
       label: 'New Policy',
       href: '/policies?create=1',
       description: 'Define escalation rules',
-      icon: <Shield />,
+      icon: <Shield className="h-3.5 w-3.5" />,
+      badge: 'Admin',
+    },
+    {
+      label: 'New Objective',
+      href: '/settings/service-objectives?create=1',
+      description: 'Track uptime or latency SLO',
+      icon: <Target className="h-3.5 w-3.5" />,
+      badge: 'Admin',
+    },
+    {
+      label: 'Invite User',
+      href: '/users?create=1',
+      description: 'Add a responder or admin',
+      icon: <UserPlus className="h-3.5 w-3.5" />,
       badge: 'Admin',
     },
   ];
+
+  const renderActionItem = (action: QuickAction) => (
+    <DropdownMenuItem
+      key={action.href}
+      className="group/item flex items-start gap-2.5 rounded-lg px-2 py-1 cursor-pointer"
+      onClick={() => {
+        if (action.label === 'New Incident') {
+          openCreateIncident();
+        } else {
+          router.push(action.href);
+        }
+      }}
+    >
+      <span className="mt-0.5 flex shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover/item:text-foreground">
+        {action.icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center gap-1.5 text-xs font-medium leading-tight text-foreground">
+          <span className="truncate">{action.label}</span>
+          {action.badge && (
+            <Badge
+              variant="neutral"
+              size="xs"
+              className="ml-auto shrink-0 uppercase text-2xs px-1.5 py-0"
+            >
+              {action.badge}
+            </Badge>
+          )}
+        </span>
+        <span className="truncate text-[11px] leading-tight text-muted-foreground">
+          {action.description}
+        </span>
+      </span>
+    </DropdownMenuItem>
+  );
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="default"
-          className="h-8 sm:h-9 px-2.5 sm:px-3 gap-1.5 font-semibold text-xs sm:text-sm rounded-lg shadow-2xs transition-colors duration-200 bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700/80 hover:border-zinc-500/80 focus-visible:ring-2 focus-visible:ring-zinc-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 select-none cursor-pointer"
+          aria-label="Create new"
+          className="group h-8 px-2 sm:px-3 gap-1.5 font-medium text-xs rounded-lg shadow-2xs transition-colors duration-150 bg-white/[0.1] hover:bg-white/[0.17] data-[state=open]:bg-white/[0.18] data-[state=open]:border-white/[0.26] text-zinc-100 border border-white/[0.16] hover:border-white/[0.24] focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 select-none cursor-pointer"
         >
-          <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.5]" />
+          <Plus className="h-3.5 w-3.5 stroke-[2.25]" />
           <span className="hidden sm:inline tracking-tight">Create</span>
-          <ChevronDown className="h-3 w-3 opacity-75 group-data-[state=open]:rotate-180 transition-transform duration-200" />
+          <ChevronDown className="h-3 w-3 opacity-75 transition-transform duration-150 group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="z-1050 w-72">
-        <DropdownMenuLabel>Create new</DropdownMenuLabel>
-        {quickActions.map((action, index) => (
-          <React.Fragment key={action.href}>
-            {index === 2 && <DropdownMenuSeparator />}
-            <DropdownMenuItem
-              onClick={() => {
-                if (action.label === 'New Incident') {
-                  openCreateIncident();
-                } else {
-                  router.push(action.href);
-                }
-              }}
-            >
-              {action.icon}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-1.5">
-                  {action.label}
-                  {action.badge && (
-                    <Badge variant="neutral" size="xs" className="uppercase">
-                      {action.badge}
-                    </Badge>
-                  )}
-                </span>
-                {action.description && (
-                  <span className="truncate text-xs text-muted-foreground">
-                    {action.description}
-                  </span>
-                )}
-              </span>
-            </DropdownMenuItem>
-          </React.Fragment>
-        ))}
-        <DropdownMenuSeparator />
-        <p className="px-2 py-1.5 text-xs text-muted-foreground">
-          Press <kbd className="font-mono text-foreground">C</kbd> to open
-        </p>
+      <DropdownMenuContent
+        align="end"
+        sideOffset={6}
+        className="z-1050 w-72 max-h-[min(78vh,460px)] overflow-y-auto rounded-xl border border-border/90 p-1.5 shadow-lg"
+      >
+        <div className="flex items-center justify-between px-2 pt-0.5 pb-0.5">
+          <DropdownMenuLabel className="p-0 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Incident Response
+          </DropdownMenuLabel>
+          <kbd
+            title="Press C to toggle Create menu"
+            className="rounded border border-border/80 bg-muted/60 px-1 py-0.5 font-mono text-2xs leading-none text-muted-foreground"
+          >
+            C
+          </kbd>
+        </div>
+        <div className="space-y-0.5 py-0.5">{incidentActions.map(renderActionItem)}</div>
+        <DropdownMenuSeparator className="my-1" />
+        <DropdownMenuLabel className="px-2 pt-0.5 pb-0.5 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Catalog &amp; On-Call
+        </DropdownMenuLabel>
+        <div className="space-y-0.5 py-0.5">{workspaceActions.map(renderActionItem)}</div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

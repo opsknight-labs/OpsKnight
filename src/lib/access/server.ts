@@ -12,6 +12,8 @@ import { CAPABILITIES, roleLabel, type AppRole, type Capability } from '@/lib/au
 import { getRequestActorContext } from '@/lib/request-actor-context';
 import { effectiveAccessSelect, resolveEffectiveAccess } from '@/lib/access/effective';
 import { getAccessControlSettings } from '@/lib/access/settings';
+import { appRoutes, type AppSurface } from '@/lib/app-routes';
+import { safeInternalCallbackUrl } from '@/lib/auth-redirect';
 import {
   resolvePageAccess,
   ruleAllows,
@@ -122,6 +124,30 @@ export async function currentPathname(): Promise<string> {
   } catch {
     return '/';
   }
+}
+
+export async function currentRequestUrl(fallback = '/'): Promise<string> {
+  try {
+    const requestHeaders = await headers();
+    const pathname = requestHeaders.get('x-opsknight-pathname') ?? '';
+    const search = requestHeaders.get('x-opsknight-search') ?? '';
+    return safeInternalCallbackUrl(`${pathname}${search}`, fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+export async function currentLoginRedirectUrl(options?: {
+  surface?: AppSurface;
+  error?: string;
+}): Promise<string> {
+  const surface = options?.surface ?? 'desktop';
+  const fallback = surface === 'mobile' ? '/m' : '/';
+  const current = await currentRequestUrl(fallback);
+  const callbackUrl = current && current !== '/' && current !== '/m' ? current : undefined;
+  const loginUrl = appRoutes.login(surface, callbackUrl);
+  if (!options?.error) return loginUrl;
+  return `${loginUrl}${loginUrl.includes('?') ? '&' : '?'}error=${encodeURIComponent(options.error)}`;
 }
 
 export type Grantor = {
@@ -407,9 +433,9 @@ export async function explainAccessForPath(rawPath: string): Promise<AccessExpla
   // must not reveal its owning team or who administers it.
   const resourceDenied = Boolean(
     snapshot &&
-      pageAllowed &&
-      rule?.resource &&
-      !(await viewerCanOpenResource(rule.resource, candidateId))
+    pageAllowed &&
+    rule?.resource &&
+    !(await viewerCanOpenResource(rule.resource, candidateId))
   );
   const resourceId = resourceDenied ? candidateId : null;
   const owningTeam = resourceDenied

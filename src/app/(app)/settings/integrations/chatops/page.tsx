@@ -6,7 +6,7 @@ import { IntegrationStatusBadge } from '@/components/settings/integrations/Integ
 import { MessageSquare, Video, Archive, Hash } from 'lucide-react';
 import ChatOpsSettingsPage from '@/components/settings/ChatOpsSettingsPage';
 import { getGlobalWarRoomPolicy } from '@/lib/incident-collaboration/policy';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -14,7 +14,7 @@ export const revalidate = 0;
 export default async function GlobalChatOpsIntegrationPage() {
   await requirePageAccess('/settings/integrations/chatops');
   const permissions = await getUserPermissions();
-  if (!permissions) redirect('/login');
+  if (!permissions) redirect(await currentLoginRedirectUrl());
   if (!permissions.isAdmin) forbidden();
 
   const [config, slackIntegration, teamsConfig, teamsDestinationsCount, globalWarRoomPolicy] =

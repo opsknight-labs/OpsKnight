@@ -140,7 +140,7 @@ export default function ReviewForm({
           name="reason"
           maxLength={500}
           rows={2}
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           placeholder="For example: wrong service, or do this after the freeze"
         />
         <p className="text-xs text-muted-foreground">

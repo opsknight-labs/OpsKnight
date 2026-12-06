@@ -20,7 +20,7 @@ import PostmortemsListTable from '@/components/postmortem/PostmortemsListTable';
 
 import PostmortemsFilters from '@/components/postmortem/PostmortemsFilters';
 import { parsePageParam, parseEnumValue } from '@/lib/pagination-parser';
-import { requirePageAccess } from '@/lib/access/server';
+import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
 
@@ -38,7 +38,7 @@ export default async function PostmortemsPage({
   await requirePageAccess('/postmortems');
   const session = await getServerSession(await getAuthOptions());
   if (!session) {
-    redirect('/login');
+    redirect(await currentLoginRedirectUrl());
   }
 
   const params = await searchParams;

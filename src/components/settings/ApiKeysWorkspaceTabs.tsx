@@ -91,7 +91,10 @@ export default function ApiKeysWorkspaceTabs({
       }
       const qs = params.toString();
       const newUrl = qs ? `${pathname}?${qs}` : pathname;
-      window.history.replaceState(null, '', newUrl);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (newUrl !== currentUrl) {
+        window.history.pushState(window.history.state, '', newUrl);
+      }
 
       // Dispatch settings navigation event for any listeners
       window.dispatchEvent(
@@ -106,7 +109,7 @@ export default function ApiKeysWorkspaceTabs({
   return (
     <DetailTabs
       label="API workspace"
-      layout="auto"
+      layout="grid"
       syncWithUrl={false}
       activeTab={activeTab}
       onTabChange={handleTabChange}

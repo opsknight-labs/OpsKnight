@@ -73,6 +73,11 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/shadcn/dropdown-menu';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  underlineTabItemClass,
+  underlineTabListClass,
+  underlineTabNavClass,
+} from '@/components/ui/underline-tab-styles';
 import { cn } from '@/lib/utils';
 
 export type WorkspaceSectionIconName =
@@ -267,6 +272,14 @@ function SectionQuerySync({
   return null;
 }
 
+function pushSectionHistoryUrl(nextUrl: string) {
+  if (typeof window === 'undefined') return;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (currentUrl !== nextUrl) {
+    window.history.pushState(window.history.state, '', nextUrl);
+  }
+}
+
 /**
  * Service-Settings-inspired grouped left navigation rail + single active panel workspace.
  * Keeps existing `#section` hash and `?section=` links working while showing one clean section at a time.
@@ -313,7 +326,7 @@ export function SectionTabWorkspace({
     setShowAll(false);
   }, []);
 
-  // Sync with `?section=` and `#hash` on mount, hashchange, and popstate so deep links always open the right panel.
+  // Sync with `?section=` and `#hash` on mount, hashchange, and popstate so deep links and Back always open the right panel.
   useEffect(() => {
     const pickFromLocation = () => {
       const fromHash = resolveId(window.location.hash);
@@ -322,7 +335,11 @@ export function SectionTabWorkspace({
         return;
       }
       const fromQuery = resolveId(new URLSearchParams(window.location.search).get('section'));
-      if (fromQuery) applySectionFromUrl(fromQuery);
+      if (fromQuery) {
+        applySectionFromUrl(fromQuery);
+        return;
+      }
+      applySectionFromUrl(fallbackId);
     };
     pickFromLocation();
     window.addEventListener('hashchange', pickFromLocation);
@@ -331,7 +348,7 @@ export function SectionTabWorkspace({
       window.removeEventListener('hashchange', pickFromLocation);
       window.removeEventListener('popstate', pickFromLocation);
     };
-  }, [resolveId, applySectionFromUrl]);
+  }, [resolveId, fallbackId, applySectionFromUrl]);
 
   const setActiveId = useCallback(
     (nextId: string, updateUrl = true) => {
@@ -343,7 +360,7 @@ export function SectionTabWorkspace({
         if (params.has('section')) params.set('section', resolved);
         const query = params.toString();
         const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}#${resolved}`;
-        window.history.replaceState(null, '', nextUrl);
+        pushSectionHistoryUrl(nextUrl);
       }
     },
     [resolveId]
@@ -381,7 +398,7 @@ export function SectionTabWorkspace({
       <Suspense fallback={null}>
         <SectionQuerySync resolveId={resolveId} onSectionQuery={applySectionFromUrl} />
       </Suspense>
-      <div ref={workspaceRef} className="scroll-mt-6 grid gap-5 lg:grid-cols-[212px_minmax(0,1fr)]">
+      <div ref={workspaceRef} className="scroll-mt-6 grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
         <aside className="min-w-0">
           {/* Mobile / Tablet (<lg): shared GroupedMobilePicker; backHref stays inside menu + breadcrumbs */}
           <div className="lg:hidden">
@@ -525,17 +542,6 @@ export function SectionTabWorkspace({
                 })}
               </GroupedRailGroup>
             ))}
-
-            <div className="border-t border-border/80 pt-2.5">
-              <button
-                type="button"
-                onClick={() => setShowAll(prev => !prev)}
-                className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <LayoutList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{showAll ? 'Focus on one section' : 'Show all sections'}</span>
-              </button>
-            </div>
           </GroupedRailContainer>
         </aside>
 
@@ -642,26 +648,34 @@ export function InlineSectionWorkspace({
   const [showAll, setShowAll] = useState(false);
   const [inlineMenuOpen, setInlineMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const pickFromLocation = () => {
-      const fromHash = resolveId(window.location.hash);
-      if (fromHash) {
-        setActiveIdState(fromHash);
-        return;
-      }
-      const fromQuery = resolveId(new URLSearchParams(window.location.search).get('section'));
-      if (fromQuery) setActiveIdState(fromQuery);
-    };
-    pickFromLocation();
-    window.addEventListener('hashchange', pickFromLocation);
-    return () => window.removeEventListener('hashchange', pickFromLocation);
-  }, [resolveId]);
-
   const applyInlineSection = useCallback((resolved: string) => {
     setActiveIdState(resolved);
     setShowAll(false);
     setInlineMenuOpen(false);
   }, []);
+
+  useEffect(() => {
+    const pickFromLocation = () => {
+      const fromHash = resolveId(window.location.hash);
+      if (fromHash) {
+        applyInlineSection(fromHash);
+        return;
+      }
+      const fromQuery = resolveId(new URLSearchParams(window.location.search).get('section'));
+      if (fromQuery) {
+        applyInlineSection(fromQuery);
+        return;
+      }
+      applyInlineSection(fallbackId);
+    };
+    pickFromLocation();
+    window.addEventListener('hashchange', pickFromLocation);
+    window.addEventListener('popstate', pickFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', pickFromLocation);
+      window.removeEventListener('popstate', pickFromLocation);
+    };
+  }, [resolveId, fallbackId, applyInlineSection]);
 
   const setActiveId = useCallback(
     (nextId: string) => {
@@ -672,7 +686,7 @@ export function InlineSectionWorkspace({
         if (params.has('section')) params.set('section', resolved);
         const query = params.toString();
         const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}#${resolved}`;
-        window.history.replaceState(null, '', nextUrl);
+        pushSectionHistoryUrl(nextUrl);
       }
     },
     [resolveId, applyInlineSection]
@@ -761,13 +775,13 @@ export function InlineSectionWorkspace({
           </button>
         </div>
 
-        <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
-          <nav aria-label={label} className="min-w-0 flex-1">
-            <ul className="flex flex-wrap items-center gap-1 rounded-lg border border-border/80 bg-muted/60 p-1">
+        <div className="hidden sm:block">
+          <nav aria-label={label} className={underlineTabNavClass}>
+            <ul className={underlineTabListClass}>
               {items.map(item => {
                 const isActive = !showAll && item.id === activeId;
                 return (
-                  <li key={item.id} className="p-0">
+                  <li key={item.id} className="flex flex-1 shrink-0 p-0">
                     <a
                       href={`#${item.id}`}
                       onClick={event => {
@@ -775,12 +789,7 @@ export function InlineSectionWorkspace({
                         setActiveId(item.id);
                       }}
                       aria-current={isActive ? 'location' : undefined}
-                      className={cn(
-                        'inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                        isActive
-                          ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
-                          : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
-                      )}
+                      className={cn(underlineTabItemClass(isActive), 'gap-1.5 rounded-none')}
                     >
                       <span>{item.label}</span>
                       {item.count !== undefined && item.count > 0 && (
@@ -795,14 +804,6 @@ export function InlineSectionWorkspace({
               })}
             </ul>
           </nav>
-          <button
-            type="button"
-            onClick={() => setShowAll(prev => !prev)}
-            className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <LayoutList className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{showAll ? 'Focused view' : 'Show all'}</span>
-          </button>
         </div>
 
         <div className="space-y-6" data-active-section={showAll ? 'all' : activeId}>

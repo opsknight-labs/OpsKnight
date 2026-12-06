@@ -13,6 +13,13 @@ import {
   Moon,
 } from 'lucide-react';
 import { Button } from '@/components/ui';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
 import StatusPageSectionCard from '@/components/status-page/StatusPageSectionCard';
 import { cn } from '@/lib/utils';
 import {
@@ -344,18 +351,18 @@ export default function StatusPageDesignSection({
             {/* Family Filter Dropdown */}
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground font-medium">Category:</span>
-              <select
-                value={familyFilter}
-                onChange={e => setFamilyFilter(e.target.value)}
-                className="h-7.5 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-                aria-label="Filter by theme family"
-              >
-                {families.map(f => (
-                  <option key={f} value={f}>
-                    {f === 'all' ? 'All Collections' : f.charAt(0).toUpperCase() + f.slice(1)}
-                  </option>
-                ))}
-              </select>
+              <Select value={familyFilter} onValueChange={setFamilyFilter}>
+                <SelectTrigger aria-label="Filter by theme family" className="h-8 w-40 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {families.map(f => (
+                    <SelectItem key={f} value={f}>
+                      {f === 'all' ? 'All Collections' : f.charAt(0).toUpperCase() + f.slice(1)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

@@ -68,7 +68,7 @@ export default async function MobilePostmortemDetailPage({ params }: PageProps) 
 
         <div className="space-y-2">
           <div
-            className={`inline-flex rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
+            className={`inline-flex rounded-md px-2 py-0.5 text-2xs font-semibold uppercase ${
               pm.status === 'PUBLISHED'
                 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
                 : 'bg-(--bg-secondary) text-(--text-secondary)'

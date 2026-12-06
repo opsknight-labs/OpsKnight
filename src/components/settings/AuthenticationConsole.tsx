@@ -209,7 +209,7 @@ function AuthenticationWorkspace() {
         urlParamName="authTab"
         activeTab={activeTab}
         onTabChange={value => setActiveTab(value as AuthenticationSection)}
-        layout="auto"
+        layout="grid"
         tabs={[
           ...(!emergencyOnly
             ? [

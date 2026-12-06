@@ -409,7 +409,7 @@ export default memo(function SquireMessage({
               maxLength={FEEDBACK_NOTE_MAX}
               value={note}
               onChange={event => setNote(event.target.value)}
-              className="w-full resize-y rounded-md border border-border bg-background px-2 py-1.5 text-xs"
+              className="w-full resize-y rounded-md border border-input bg-background px-2 py-1.5 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             />
             <div className="flex items-center justify-end gap-2">
               <Button

@@ -3,16 +3,33 @@
 import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { toneClasses, type ToneKey } from '@/components/patterns/status-tone';
 
 export type StatusBadgeProps = {
   status: string;
   label?: string;
   variant?: 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+  appearance?: 'soft' | 'solid';
   size?: 'xs' | 'sm' | 'md' | 'lg';
   showDot?: boolean;
   pulse?: boolean;
   className?: string;
 };
+
+function toneForVariant(variant: NonNullable<StatusBadgeProps['variant']>): ToneKey {
+  switch (variant) {
+    case 'success':
+      return 'ok';
+    case 'warning':
+      return 'elevated';
+    case 'danger':
+      return 'critical';
+    case 'info':
+      return 'info';
+    default:
+      return 'neutral';
+  }
+}
 
 export function getStatusVariant(
   status: string
@@ -76,6 +93,7 @@ function StatusBadge({
   status,
   label,
   variant: customVariant,
+  appearance = 'soft',
   size = 'md',
   showDot = false,
   pulse = false,
@@ -84,6 +102,8 @@ function StatusBadge({
   const variant = customVariant ?? getStatusVariant(status);
   const badgeSize = getBadgeSize(size);
   const displayText = label ?? status;
+  const filledClass =
+    appearance === 'solid' ? toneClasses(toneForVariant(variant)).filled : undefined;
 
   return (
     <Badge
@@ -94,6 +114,7 @@ function StatusBadge({
         'status-badge',
         `status-${status.toLowerCase().replace(/_/g, '-')}`,
         label ? 'normal-case' : 'uppercase',
+        filledClass,
         className
       )}
     >

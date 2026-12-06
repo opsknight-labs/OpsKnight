@@ -29,11 +29,17 @@ it('performs one server navigation for service data tabs', () => {
     scroll: false,
   });
 });
-it('preserves shallow client navigation for settings', () => {
+it('preserves shallow client navigation for settings and restores tab on Back', () => {
+  const pushStateSpy = vi.spyOn(window.history, 'pushState');
   render(<DetailTabs tabs={tabs} />);
   selectRunbooks();
   expect(navigation.push).not.toHaveBeenCalled();
   expect(window.location.search).toBe('?tab=runbooks');
+  expect(pushStateSpy).toHaveBeenCalledWith(null, '', '/services/fixture?tab=runbooks');
+
+  window.history.replaceState(null, '', '/services/fixture');
+  fireEvent(window, new PopStateEvent('popstate'));
+  expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
 });
 it('honors a cancelled settings navigation guard before navigating', () => {
   const guard = (event: Event) => event.preventDefault();

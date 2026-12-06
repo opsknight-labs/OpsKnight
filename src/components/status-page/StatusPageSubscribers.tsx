@@ -19,6 +19,13 @@ import { logger } from '@/lib/logger';
 import { notify } from '@/lib/toast';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { Badge } from '@/components/ui/shadcn/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/shadcn/select';
 import Button from '@/components/ui/Button';
 
 interface Subscriber {
@@ -608,19 +615,26 @@ export default function StatusPageSubscribers({ statusPageId }: { statusPageId: 
 
               <div className="flex items-center gap-1.5 border-l border-border/80 pl-3">
                 <span>Per page:</span>
-                <select
-                  value={limit}
-                  onChange={e => {
-                    setLimit(Number(e.target.value));
+                <Select
+                  value={String(limit)}
+                  onValueChange={val => {
+                    setLimit(Number(val));
                     setPage(1);
                   }}
-                  className="bg-background border border-border/80 rounded px-1.5 py-0.5 text-xs text-foreground font-medium focus:outline-hidden"
                 >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
+                  <SelectTrigger
+                    aria-label="Subscribers per page"
+                    className="h-7 w-[72px] rounded border-border/80 bg-background px-2 py-0.5 text-xs font-medium"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 

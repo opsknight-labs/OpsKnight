@@ -47,7 +47,7 @@ export default async function NewWebhookPage({
 
   if (!service) {
     return (
-      <div className="mx-auto w-full max-w-4xl py-8">
+      <div className="w-full py-8">
         <Card className="text-center py-12">
           <CardContent className="flex flex-col items-center justify-center p-6 text-center">
             <h2 className="text-2xl font-bold mb-2">Service Not Found</h2>
@@ -85,7 +85,7 @@ export default async function NewWebhookPage({
         ]}
       />
 
-      <div className="max-w-3xl">
+      <div className="w-full">
         {errorCode === 'duplicate-webhook' && (
           <Alert variant="destructive" className="mb-6">
             <AlertCircle className="h-4 w-4" />

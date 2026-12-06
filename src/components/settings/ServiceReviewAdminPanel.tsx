@@ -223,7 +223,7 @@ export default function ServiceReviewAdminPanel({ config, teams, runs }: Props) 
         description="Day of month (1 to 28) and hour in the time zone below."
         htmlFor="sr-day"
       >
-        <div className="flex gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <Input
             id="sr-day"
             type="number"
@@ -243,7 +243,7 @@ export default function ServiceReviewAdminPanel({ config, teams, runs }: Props) 
             value={form.hour}
             onChange={e => setForm(f => ({ ...f, hour: e.target.value }))}
           />
-          <div className="w-64">
+          <div className="w-full min-w-0 sm:w-64">
             <TimeZoneSelect
               name="timeZone"
               id="sr-timezone"
@@ -281,14 +281,14 @@ export default function ServiceReviewAdminPanel({ config, teams, runs }: Props) 
             <li className="text-sm text-muted-foreground">No teams own business services yet.</li>
           ) : null}
           {teams.map(team => (
-            <li key={team.id} className="flex items-center justify-between gap-3 text-sm">
-              <span>
+            <li key={team.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="min-w-0">
                 {team.name}{' '}
                 <span className="text-muted-foreground">
                   ({team.included} of {team.total})
                 </span>
               </span>
-              <span className="flex gap-2">
+              <span className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="outline"

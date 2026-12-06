@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.fn();
@@ -14,6 +14,7 @@ vi.mock('next/link', () => ({
 import AlertsTable, { DecisionChip } from '@/components/intelligence/lists/AlertsTable';
 import ChangesTable from '@/components/intelligence/lists/ChangesTable';
 import ListFilterBar from '@/components/intelligence/lists/ListFilterBar';
+import MappingSelect from '@/components/intelligence/lists/MappingSelect';
 import { ListPagination } from '@/components/intelligence/lists/shared';
 import NeedsAttention from '@/components/intelligence/overview/NeedsAttention';
 import { OverviewSection } from '@/components/intelligence/overview/primitives';
@@ -371,6 +372,59 @@ describe('ListFilterBar', () => {
     render(<ListFilterBar basePath="/alerts" label="f" fields={fields} />);
     expect(screen.getByLabelText('Service').className).toContain('h-11');
     expect(screen.getByRole('button', { name: 'Apply' }).className).toContain('h-11');
+  });
+
+  it('auto-navigates after typing into search without clicking Apply', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <ListFilterBar
+          basePath="/alerts"
+          label="Filter alerts"
+          fields={fields}
+          defaults={{ window: '24h' }}
+          search={{ value: '', label: 'Search alerts', placeholder: 'Search' }}
+        />
+      );
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search alerts' }), {
+        target: { value: 'timeout' },
+      });
+      expect(push).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(350);
+      });
+      expect(push).toHaveBeenLastCalledWith('/alerts?q=timeout');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('MappingSelect', () => {
+  it('renders a styled shadcn Select with hidden form input and zero native select elements', async () => {
+    const { container } = render(
+      <form>
+        <MappingSelect
+          id="map-service"
+          name="serviceId"
+          placeholder="Choose a service"
+          required
+          options={[
+            { value: 'svc-1', label: 'Checkout' },
+            { value: 'svc-2', label: 'Payments' },
+          ]}
+        />
+      </form>
+    );
+    expect(container.querySelectorAll('select:not([aria-hidden="true"])')).toHaveLength(0);
+    const trigger = screen.getByRole('combobox');
+    expect(trigger).toHaveAttribute('id', 'map-service');
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Payments' }));
+    const hidden = container.querySelector(
+      'input[type="hidden"][name="serviceId"]'
+    ) as HTMLInputElement;
+    expect(hidden.value).toBe('svc-2');
   });
 });
 

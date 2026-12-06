@@ -130,7 +130,7 @@ export default async function MobileServiceDetailPage({ params, searchParams }: 
                 {service.name}
               </h1>
               <span
-                className={`rounded-md border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                className={`rounded-md border px-1.5 py-0.5 text-2xs font-bold uppercase tracking-wide ${
                   isOperational
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300'
                     : 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300'
@@ -198,7 +198,7 @@ export default async function MobileServiceDetailPage({ params, searchParams }: 
                 <div className="flex min-w-0 items-center gap-1.5">
                   <IncidentStatusBadge status={incident.status} />
                   <IncidentUrgencyBadge urgency={incident.urgency} />
-                  <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">
+                  <span className="ml-auto shrink-0 text-2xs text-muted-foreground">
                     <MobileTime value={incident.createdAt} format="relative-short" />
                   </span>
                 </div>

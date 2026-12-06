@@ -23,6 +23,7 @@ import { AuthenticationVerificationBadge } from './AuthenticationVerificationSta
 import { oidcProofLabel } from '@/lib/auth-control/proof-status';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { SettingsSelect } from '@/components/settings/form-kit';
 import type { enforcementPreview } from '@/lib/auth-control/oidc-revisions';
 
 type Preview = Awaited<ReturnType<typeof enforcementPreview>>;
@@ -196,29 +197,36 @@ export default function AuthenticationPolicyWorkspace() {
                 </h4>
               </div>
 
-              <label className="block space-y-1.5 text-sm font-medium">
-                <span className="text-foreground">How people sign in</span>
-                <select
-                  className={inputClass}
+              <div className="space-y-1.5 text-sm font-medium">
+                <label htmlFor="auth-policy-signin-mode" className="block text-foreground">
+                  How people sign in
+                </label>
+                <SettingsSelect
+                  native
+                  id="auth-policy-signin-mode"
                   value={mode}
-                  onChange={event => {
-                    setMode(event.target.value as typeof mode);
+                  onValueChange={next => {
+                    setMode(next as typeof mode);
                     setConfirmation(false);
                   }}
-                >
-                  <option value="SSO_OPTIONAL" disabled={data.mode === 'SSO_REQUIRED'}>
-                    {data.mode === 'SSO_REQUIRED'
-                      ? 'SSO Optional — use “Change to Password Only or SSO Optional” below'
-                      : 'SSO Optional'}
-                  </option>
-                  <option value="SSO_REQUIRED">SSO Required</option>
-                </select>
+                  options={[
+                    {
+                      value: 'SSO_OPTIONAL',
+                      disabled: data.mode === 'SSO_REQUIRED',
+                      label:
+                        data.mode === 'SSO_REQUIRED'
+                          ? 'SSO Optional — use “Change to Password Only or SSO Optional” below'
+                          : 'SSO Optional',
+                    },
+                    { value: 'SSO_REQUIRED', label: 'SSO Required' },
+                  ]}
+                />
                 <span className="block text-xs font-normal text-muted-foreground pt-0.5">
                   {mode === 'SSO_REQUIRED'
                     ? 'Everyone must use single sign-on. Passwords stop working and password sessions end. Needs two emergency recovery identities so you can never be locked out.'
                     : 'People can use single sign-on or their password. The safest way to start; switch to Required once everyone has signed in with SSO.'}
                 </span>
-              </label>
+              </div>
               {data.mode === 'SSO_REQUIRED' && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                   <span>
@@ -578,17 +586,26 @@ export default function AuthenticationPolicyWorkspace() {
                 </p>
               </div>
 
-              <label className="block space-y-1.5">
-                <span className="font-medium text-foreground">New authentication mode</span>
-                <select
-                  className={inputClass}
-                  value={normalMode}
-                  onChange={event => setNormalMode(event.target.value as typeof normalMode)}
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="auth-policy-normal-mode"
+                  className="block font-medium text-foreground"
                 >
-                  <option value="SSO_OPTIONAL">SSO Optional</option>
-                  {!recoverySession && <option value="PASSWORD_ONLY">Password Only</option>}
-                </select>
-              </label>
+                  New authentication mode
+                </label>
+                <SettingsSelect
+                  native
+                  id="auth-policy-normal-mode"
+                  value={normalMode}
+                  onValueChange={next => setNormalMode(next as typeof normalMode)}
+                  options={[
+                    { value: 'SSO_OPTIONAL', label: 'SSO Optional' },
+                    ...(!recoverySession
+                      ? [{ value: 'PASSWORD_ONLY', label: 'Password Only' }]
+                      : []),
+                  ]}
+                />
+              </div>
 
               {!recoverySession && (
                 <label className="block space-y-1.5">

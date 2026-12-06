@@ -272,13 +272,13 @@ export function AgentFleetTable({
         </table>
       </div>
 
-      <ul className="grid gap-3 lg:hidden">
+      <ul className="grid min-w-0 gap-3 lg:hidden">
         {agents.map(agent => {
           const reasons = unavailableReasons(agent.capabilityReport);
           return (
             <li
               key={agent.id}
-              className="space-y-3.5 rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs transition-colors hover:border-primary/40"
+              className="min-w-0 space-y-3.5 rounded-lg border border-border bg-card p-4 sm:p-5 shadow-xs transition-colors hover:border-primary/40"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">

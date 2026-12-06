@@ -147,7 +147,7 @@ Email templates and dashboard views must be responsive across all devices. The f
   2. **Apply the full history to a throwaway Postgres** on its own port, never a dev or test database: `docker run -d --name migrate-check -e POSTGRES_PASSWORD=check -e POSTGRES_DB=migcheck -p 127.0.0.1:55440:5432 pgvector/pgvector:pg16`, wait until `docker exec migrate-check psql -U postgres -d migcheck -c "select 1"` succeeds (`pg_isready` answers too early during first-boot init; a bare `psql` would use local socket defaults, not this container), then `DATABASE_URL=postgresql://postgres:check@127.0.0.1:55440/migcheck npx prisma migrate deploy`.
   3. **Check drift**: `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` with the same `DATABASE_URL`. The baseline already reports drift for raw-SQL indexes and foreign keys, so confirm that none of the objects you added or changed appear.
   4. Remove the container, and say in the PR description that the migrations were applied for real.
-  If a migration has already failed on staging, the failed row must be cleared with `prisma migrate resolve --rolled-back <name>` before the fixed image can start.
+     If a migration has already failed on staging, the failed row must be cleared with `prisma migrate resolve --rolled-back <name>` before the fixed image can start.
 
 ---
 
@@ -223,3 +223,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

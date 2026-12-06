@@ -1,8 +1,12 @@
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getRequestActorContext } from '@/lib/request-actor-context';
-import { serviceReadWhere, teamReadWhere } from '@/lib/authorization-filters';
-import { CAPABILITIES, hasCapability } from '@/lib/authorization';
+import {
+  dashboardUserReadWhere,
+  serviceReadWhere,
+  teamReadWhere,
+} from '@/lib/authorization-filters';
+import { CAPABILITIES, PAGEABLE_USER_WHERE, hasCapability } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
 import { getRealtimeChangeGeneration } from '@/lib/realtime-change-control-plane';
 import { getLiveDashboardSnapshot } from '@/lib/dashboard/live-incidents';
@@ -18,7 +22,11 @@ import { getAiopsPulse } from '@/lib/intelligence/surfaces/dashboard-pulse';
 import DashboardHistorySection, {
   DashboardHistoryProvider,
 } from '@/components/dashboard/DashboardHistorySection';
-import { requirePageAccess, redirectWithoutIncidentRead } from '@/lib/access/server';
+import {
+  currentLoginRedirectUrl,
+  requirePageAccess,
+  redirectWithoutIncidentRead,
+} from '@/lib/access/server';
 import GetStartedChecklist from '@/components/onboarding/GetStartedChecklist';
 import { getOnboardingSteps } from '@/lib/onboarding';
 
@@ -46,7 +54,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   await redirectWithoutIncidentRead();
   const urlParams = toUrlParams(await searchParams);
   const requestContext = await getRequestActorContext();
-  if (!requestContext) redirect('/login?error=SessionExpired');
+  if (!requestContext) {
+    redirect(await currentLoginRedirectUrl({ surface: 'desktop', error: 'SessionExpired' }));
+  }
 
   const { actor, user } = requestContext;
   // Legacy entry point: the wallboard is a dedicated, chrome-free route.
@@ -59,7 +69,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const historyQuery = { range: parseHistoryRange(urlParams.get('range')) };
   const generation = await getRealtimeChangeGeneration().catch(() => null);
 
-  const [snapshot, services, teams, aiopsPulse] = await Promise.all([
+  const canManageIncidents = actorHasCapability(actor, CAPABILITIES.OPERATIONS_MANAGE);
+  const canAcknowledge =
+    canManageIncidents || actorHasCapability(actor, CAPABILITIES.INCIDENT_ACKNOWLEDGE_SCOPED);
+  // Scoped users only see Acknowledge on incidents they are assigned to or that their teams own.
+  const acknowledgeScope = canManageIncidents ? null : { teamIds: actor.teamIds };
+  const canAssignSelf = canManageIncidents;
+  const currentUserName = user.name || user.email;
+
+  const [snapshot, services, teams, aiopsPulse, assignableUsers] = await Promise.all([
     getLiveDashboardSnapshot(actor, liveQuery, { generation }).catch(error => {
       logger.warn('dashboard.live.initial_failed', {
         error: error instanceof Error ? error.message : String(error),
@@ -78,6 +96,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     }),
     // Null unless the viewer may read intelligence and at least one number is non-zero.
     getAiopsPulse(actor).catch(() => null),
+    canAssignSelf
+      ? prisma.user
+          .findMany({
+            where: {
+              AND: [{ status: 'ACTIVE' }, PAGEABLE_USER_WHERE, dashboardUserReadWhere(actor)],
+            },
+            select: { id: true, name: true, avatarUrl: true, gender: true },
+            orderBy: { name: 'asc' },
+            take: 100,
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const scopeMode = hasCapability(actor.role, CAPABILITIES.INCIDENT_READ_ALL)
@@ -86,14 +116,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ? ('SCOPED' as const)
       : ('NONE' as const);
   const timeZone = user.timeZone || 'UTC';
-
-  const canManageIncidents = actorHasCapability(actor, CAPABILITIES.OPERATIONS_MANAGE);
-  const canAcknowledge =
-    canManageIncidents || actorHasCapability(actor, CAPABILITIES.INCIDENT_ACKNOWLEDGE_SCOPED);
-  // Scoped users only see Acknowledge on incidents they are assigned to or that their teams own.
-  const acknowledgeScope = canManageIncidents ? null : { teamIds: actor.teamIds };
-  const canAssignSelf = canManageIncidents;
-  const currentUserName = user.name || user.email;
   // Setup checklist for admins only; five cheap counts, skipped for everyone else.
   const onboardingSteps = hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)
     ? await getOnboardingSteps().catch(() => null)
@@ -108,6 +130,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         canAcknowledge={canAcknowledge}
         acknowledgeScope={acknowledgeScope}
         canAssignSelf={canAssignSelf}
+        assignableUsers={assignableUsers}
       >
         <div className="w-full space-y-4">
           {onboardingSteps && <GetStartedChecklist steps={onboardingSteps} />}

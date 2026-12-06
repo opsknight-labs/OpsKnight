@@ -573,15 +573,16 @@ export default function SystemOverviewTab({ metrics, subsystems, onNavigateTab }
           </div>
           <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
             <span className="text-2xs text-muted-foreground">Executive Diagnostics</span>
-            <Link href="/settings/system/health">
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 px-2.5 text-xs gap-1 cursor-pointer"
-              >
-                Launch <ArrowRight className="h-3 w-3" />
-              </Button>
-            </Link>
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs gap-1 cursor-pointer"
+            >
+              <Link href="/settings/system/health">
+                Launch <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
         </div>
       </div>

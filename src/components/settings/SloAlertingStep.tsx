@@ -16,9 +16,8 @@ import {
 } from '@/app/(app)/settings/service-objectives/alert-actions';
 import { SLO_ALERT_BOUNDS, SLO_BURN_TIERS } from '@/lib/slo/burn-alerts/contract';
 import { SloAlertStateBadge } from '@/components/service/intelligence/SloAlertStateBadge';
+import { SettingsSelect } from '@/components/settings/form-kit';
 
-const selectClass =
-  'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground shadow-2xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
 const initial: SloAlertActionState = { ok: false, message: '' };
 
 /**
@@ -78,22 +77,17 @@ export function SloAlertingStep({ objectiveId }: { objectiveId: string }) {
           <Label htmlFor={id('connection')} className="text-xs font-medium">
             Metrics connection
           </Label>
-          <select
+          <SettingsSelect
             id={id('connection')}
             name="connectionId"
             required
             defaultValue={policy?.connectionId ?? ''}
-            className={selectClass}
-          >
-            <option value="" disabled>
-              Choose a connection
-            </option>
-            {data.connections.map(connection => (
-              <option key={connection.id} value={connection.id}>
-                {connection.name}
-              </option>
-            ))}
-          </select>
+            placeholder="Choose a connection"
+            options={data.connections.map(connection => ({
+              value: connection.id,
+              label: connection.name,
+            }))}
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id('good')} className="text-xs font-medium">

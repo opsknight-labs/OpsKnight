@@ -848,13 +848,15 @@ export default function ActionItemsBoard({
             />
             <div className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
               <IncidentJiraContext issues={inheritedIssues} compact />
-              <ActionItemJiraContext
-                actionItemId={item.id}
-                externalIssue={item.externalIssue}
-                canManage={canManage}
-                compact
-                jiraCapability={requireJiraCapability(jiraCapabilities, item.serviceId)}
-              />
+              {item.externalIssue && (
+                <ActionItemJiraContext
+                  actionItemId={item.id}
+                  externalIssue={item.externalIssue}
+                  canManage={canManage}
+                  compact
+                  jiraCapability={requireJiraCapability(jiraCapabilities, item.serviceId)}
+                />
+              )}
             </div>
           </div>
         );

@@ -82,7 +82,9 @@ describe('PostmortemsListTable', () => {
       )
     );
     expect(mocks.notifySuccess).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /Delete Selected \(1\)/ })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Delete Selected \(1\)/ })).toBeInTheDocument();
+    });
   });
 
   it('confirms how many postmortems were deleted', async () => {

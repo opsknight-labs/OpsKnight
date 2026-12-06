@@ -323,8 +323,8 @@ export default function StatusPageConfig(props: StatusPageConfigProps) {
             {!['announcements', 'integrations', 'subscribers', 'email-delivery'].includes(
               activeSection
             ) && (
-              <div className="status-page-config-sticky-bar flex items-center justify-between gap-3 px-5 py-3.5 border-t border-border bg-card shadow-md">
-                <div className="flex items-center gap-3">
+              <div className="status-page-config-sticky-bar flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5 border-t border-border bg-card shadow-md">
+                <div className="flex min-w-0 items-center gap-3">
                   <DeleteConfirmDialog
                     title="Delete Status Page"
                     description={`Permanently removes this page and its page-specific subscriptions, announcements, tokens, mappings, and webhooks. Shared services and incidents are not deleted.${statusPage.isDefault ? ' If other pages exist, make one of them the default first.' : ''}`}

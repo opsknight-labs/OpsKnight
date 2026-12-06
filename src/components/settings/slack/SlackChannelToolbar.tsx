@@ -75,7 +75,7 @@ export function SlackChannelToolbar({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onRefresh} disabled={isLoading}>
             {isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -116,8 +116,12 @@ export function SlackChannelToolbar({
           />
         </div>
 
-        <Tabs value={filter} onValueChange={v => onFilterChange(v as ChannelFilter)}>
-          <TabsList>
+        <Tabs
+          value={filter}
+          onValueChange={v => onFilterChange(v as ChannelFilter)}
+          className="w-full sm:w-auto"
+        >
+          <TabsList className="flex h-auto w-full flex-wrap gap-1 sm:w-auto">
             <TabsTrigger value="all" className="gap-1.5">
               All
               <Badge variant="secondary" size="xs">
@@ -158,19 +162,19 @@ export function SlackChannelToolbar({
 export function SlackChannelToolbarSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-2">
         <div className="space-y-2">
           <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-4 w-56 max-w-full" />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Skeleton className="h-9 w-24" />
           <Skeleton className="h-9 w-32" />
         </div>
       </div>
-      <div className="flex gap-3">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-10 w-80" />
+      <div className="flex flex-wrap gap-3">
+        <Skeleton className="h-10 w-full sm:w-64" />
+        <Skeleton className="h-10 w-full sm:w-80" />
       </div>
     </div>
   );

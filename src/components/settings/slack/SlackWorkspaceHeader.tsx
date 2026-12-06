@@ -64,7 +64,7 @@ export function SlackWorkspaceHeader({
 
         {/* Right: Actions */}
         {isAdmin && (
-          <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             {onReconnect && (
               <Button
                 variant="outline"

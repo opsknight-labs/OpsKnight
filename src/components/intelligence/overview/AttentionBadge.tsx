@@ -30,12 +30,12 @@ export default async function AttentionBadge({ actor }: { actor: AuthorizationAc
       href="/intelligence"
       aria-label={label}
       title={label}
-      className="relative inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors after:absolute after:-inset-1 hover:bg-slate-800/80 hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-zinc-400 transition-colors hover:border-white/[0.1] hover:bg-white/[0.08] hover:text-zinc-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Inbox className="h-5 w-5" aria-hidden="true" />
+      <Inbox className="h-4 w-4" aria-hidden="true" />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute left-[19px] top-0 flex h-[18px] min-w-[18px] select-none items-center justify-center rounded-full bg-status-elevated px-1 text-2xs font-bold leading-none tabular-nums text-slate-950 ring-2 ring-[#09090b]"
+        className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 select-none items-center justify-center rounded-full bg-status-elevated px-1 text-[10px] font-bold leading-none tabular-nums text-slate-950 ring-2 ring-[#09090b]"
       >
         {badge.count}
         {badge.more && '+'}

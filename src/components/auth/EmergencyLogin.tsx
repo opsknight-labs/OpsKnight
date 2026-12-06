@@ -6,6 +6,7 @@ import { authenticationRequest } from '@/components/settings/AuthenticationConso
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
+import Select from '@/components/ui/Select';
 
 export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: boolean }) {
   const [method, setMethod] = useState<'WEBAUTHN' | 'PASSWORD'>('WEBAUTHN');
@@ -68,19 +69,20 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
       >
         <div className="space-y-1.5">
           <Label htmlFor="emergency-method">Recovery method</Label>
-          <select
+          <Select
             id="emergency-method"
-            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            fullWidth
+            options={[
+              { value: 'WEBAUTHN', label: 'Hardware security key' },
+              { value: 'PASSWORD', label: 'Recovery password' },
+            ]}
             value={method}
             disabled={pending}
             onChange={event => {
               setMethod(event.target.value as 'PASSWORD' | 'WEBAUTHN');
               setRecoveryPassword('');
             }}
-          >
-            <option value="WEBAUTHN">Hardware security key</option>
-            <option value="PASSWORD">Recovery password</option>
-          </select>
+          />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="emergency-account">Emergency account identifier</Label>

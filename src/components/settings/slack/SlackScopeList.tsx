@@ -36,7 +36,7 @@ const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'groups:read': 'Discover private channels the bot has been invited into',
   'groups:write': 'Create and manage private war rooms for sensitive security incidents',
   'groups:history': 'Read private channel history for pinned notes',
-  'reactions:read': 'Listen for 📌 emoji reactions to capture notes automatically',
+  'reactions:read': 'Listen for pin emoji reactions to capture notes automatically',
   'users:read': 'Resolve Slack user IDs to display responder names and avatars',
   'users:read.email': 'Match Slack users with OpsKnight responders for automated on-call paging',
   'im:read': 'Support 1-on-1 direct message triage notifications',
@@ -82,9 +82,9 @@ export function SlackScopeList({
         <CollapsibleTrigger asChild>
           <Button
             variant="ghost"
-            className="w-full justify-between px-5 py-4 h-auto hover:bg-muted/40 rounded-none"
+            className="w-full justify-between gap-3 px-4 py-4 sm:px-5 h-auto whitespace-normal flex-wrap sm:flex-nowrap text-left hover:bg-muted/40 rounded-none"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <div
                 className={cn(
                   'p-2 rounded-lg border shrink-0',
@@ -97,7 +97,7 @@ export function SlackScopeList({
                   <AlertTriangle className="h-4 w-4" />
                 )}
               </div>
-              <div className="text-left">
+              <div className="min-w-0 text-left">
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-foreground text-sm">Scope Checklist</span>
                   <span className="text-xs text-muted-foreground hidden sm:inline">

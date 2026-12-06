@@ -231,7 +231,7 @@ function FeedbackRow({
             required
             value={fact}
             onChange={event => setFact(event.target.value)}
-            className="w-full rounded-md border border-border bg-background p-2 text-sm"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
           <Button size="sm" type="submit" disabled={pending}>
             Propose fact
@@ -265,7 +265,7 @@ function FeedbackRow({
             readOnly
             rows={8}
             value={json}
-            className="w-full rounded-md border border-border bg-muted p-2 font-mono text-xs"
+            className="w-full rounded-md border border-input bg-muted p-2 font-mono text-xs ring-offset-background focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           />
           <div className="flex flex-wrap items-center gap-2">
             <Button

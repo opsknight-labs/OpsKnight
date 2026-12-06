@@ -21,7 +21,7 @@ describe('FiveWhysBuilder', () => {
 
     expect(screen.getByText(/Why #1: Why did the API slow down?/i)).toBeInTheDocument();
     expect(screen.getByText('Database connections spiked.')).toBeInTheDocument();
-    expect(screen.getByText(/🎯 Root Cause Finding/i)).toBeInTheDocument();
+    expect(screen.getByText(/Root Cause Finding/i)).toBeInTheDocument();
   });
 
   it('allows adding and editing steps in editable mode', () => {

@@ -112,12 +112,16 @@ beforeEach(() => {
 });
 it('keeps legacy exposure visible across connections and labels disabled credentials as blocked', async () => {
   render(<ScimSettingsSection initialConfig={config} tenantUrl="https://ops.test/api/scim/v2" />);
-  await screen.findByRole('option', { name: 'Disabled directory (GENERIC)' });
-  fireEvent.change(screen.getByLabelText('SCIM connection'), { target: { value: 'other' } });
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'SCIM connection' })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole('combobox', { name: 'SCIM connection' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Disabled directory (GENERIC)' }));
   expect(screen.getByText(/Legacy environment authentication is active/)).toBeVisible();
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Security' }), { button: 0 });
   expect(await screen.findByText('Blocked · connection disabled')).toBeVisible();
-  fireEvent.change(screen.getByLabelText('SCIM connection'), { target: { value: 'legacy' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'SCIM connection' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Legacy (GENERIC)' }));
   const create = screen.getByRole('button', { name: 'Create replacement credential' });
   expect(create).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox', { name: /I acknowledge that registry cutover/ }));
@@ -125,12 +129,17 @@ it('keeps legacy exposure visible across connections and labels disabled credent
 });
 it('requires a refreshed preview after legacy membership selections change', async () => {
   render(<ScimSettingsSection initialConfig={config} tenantUrl="https://ops.test/api/scim/v2" />);
-  await screen.findByRole('option', { name: 'Legacy (GENERIC)' });
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'SCIM connection' })).toHaveTextContent(
+      'Legacy (GENERIC)'
+    )
+  );
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Users & Groups' }), { button: 0 });
-  fireEvent.change(screen.getByLabelText('Resource'), { target: { value: 'groups' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Resource' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Groups' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Review team binding' }));
-  await screen.findByRole('option', { name: 'Operational team' });
-  fireEvent.change(screen.getByLabelText('Operational team'), { target: { value: 'team' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Operational team' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Operational team' }));
   fireEvent.click(screen.getByRole('button', { name: 'Preview binding' }));
   const approval = await screen.findByRole('button', { name: 'Approve this impact' });
   await waitFor(() => expect(approval).toBeEnabled());
@@ -176,7 +185,11 @@ it('keeps connection inputs disabled until their initial defaults are loaded', a
 it('does not keep connection editing blocked by a cancelled directory request', async () => {
   actions.scimDirectoryAction.mockImplementationOnce(() => new Promise(() => {}));
   render(<ScimSettingsSection initialConfig={config} tenantUrl="https://ops.test/api/scim/v2" />);
-  await screen.findByRole('option', { name: 'Legacy (GENERIC)' });
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'SCIM connection' })).toHaveTextContent(
+      'Legacy (GENERIC)'
+    )
+  );
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Users & Groups' }), { button: 0 });
   await waitFor(() => expect(actions.scimDirectoryAction).toHaveBeenCalled());
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Connections' }), { button: 0 });
@@ -199,17 +212,17 @@ it('finds connection 101 and keeps its loaded selection when browsing another pa
   await screen.findByText('Connection page 1 · 101 records');
   for (let index = 0; index < 4; index++)
     fireEvent.click(screen.getByRole('button', { name: 'Next connections' }));
-  await screen.findByRole('option', { name: 'Connection 101 (GENERIC)' });
-  fireEvent.change(screen.getByLabelText('SCIM connection'), {
-    target: { value: 'connection-101' },
-  });
+  fireEvent.click(screen.getByRole('combobox', { name: 'SCIM connection' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Connection 101 (GENERIC)' }));
   fireEvent.mouseDown(screen.getByRole('tab', { name: 'Connections' }), { button: 0 });
   await waitFor(() =>
     expect(screen.getByLabelText('Connection name')).toHaveValue('Connection 101')
   );
   fireEvent.click(screen.getByRole('button', { name: 'Previous connections' }));
   await screen.findByText('Connection page 4 · 101 records');
-  expect(screen.getByLabelText('SCIM connection')).toHaveValue('connection-101');
+  expect(screen.getByRole('combobox', { name: 'SCIM connection' })).toHaveTextContent(
+    'Connection 101 (GENERIC)'
+  );
 });
 
 it('pages to and revokes an older active credential', async () => {
@@ -252,7 +265,8 @@ it('pages to and revokes an older active credential', async () => {
     expect(dialog).toHaveTextContent('Revoke this credential now?');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke credential' }));
     await waitFor(() => expect(actions.revokeScimCredentialAction).toHaveBeenCalledWith('oldest'));
-    fireEvent.change(screen.getByLabelText('Credential status'), { target: { value: 'revoked' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Credential status' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Revoked' }));
     await screen.findByText(/Revoked history/);
     expect(actions.scimCredentialPageAction).toHaveBeenCalledWith({
       connectorId: 'legacy',
@@ -304,11 +318,16 @@ it('pages drift diagnostics and retains a repair team outside the first team pag
   fireEvent.click(screen.getByRole('button', { name: 'Next drift' }));
   await screen.findByText('Drift page 2');
   fireEvent.click(screen.getByRole('button', { name: 'Preview repair' }));
-  await screen.findByRole('option', { name: 'Later team' });
-  expect(screen.getByLabelText('Operational team')).toHaveValue('later-team');
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: 'Operational team' })).toHaveTextContent(
+      'Later team'
+    )
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Next teams' }));
   await screen.findByText('Team page 2 · 26 records');
-  expect(screen.getByLabelText('Operational team')).toHaveValue('later-team');
+  expect(screen.getByRole('combobox', { name: 'Operational team' })).toHaveTextContent(
+    'Later team'
+  );
 });
 
 it('tells admins to map the email attribute, not userPrincipalName, to userName', async () => {

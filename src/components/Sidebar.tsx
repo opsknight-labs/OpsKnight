@@ -83,7 +83,10 @@ function sidebarNavItemClass(active: boolean, collapsed: boolean, mobileTouch = 
       : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100',
     collapsed
       ? 'h-9 w-9 justify-center p-0 mx-auto'
-      : cn('w-full gap-2 px-2 text-sm', mobileTouch ? 'min-h-10 py-2' : 'min-h-8 py-1.5')
+      : cn(
+          'w-full gap-2.5 px-2.5 text-[13.5px] leading-5',
+          mobileTouch ? 'min-h-10 py-2' : 'min-h-8 py-1.5'
+        )
   );
 }
 
@@ -548,7 +551,7 @@ export default function Sidebar({
                   href={href}
                   aria-current={pageActive ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium transition-colors select-none',
+                    'flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[13px] leading-5 font-medium transition-colors select-none',
                     'focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-white/30',
                     pageActive
                       ? 'bg-white/[0.08] text-white'
@@ -573,7 +576,7 @@ export default function Sidebar({
             {showManageLink && (
               <Link
                 href="/settings/status-pages"
-                className="flex items-center gap-2 px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition-colors mt-0.5"
+                className="flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[13px] leading-5 font-medium text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition-colors mt-0.5"
               >
                 <Settings className="h-3 w-3 shrink-0" />
                 <span>Manage pages</span>
@@ -598,7 +601,7 @@ export default function Sidebar({
     const open = !foldable || !folded.has(sectionKey);
     const listId = `nav-section-${sectionKey.toLowerCase()}`;
     const heading = (
-      <span className="text-2xs font-semibold tracking-wider uppercase text-zinc-400">
+      <span className="text-[11px] leading-4 font-semibold tracking-wider uppercase text-zinc-400">
         {sectionConfig.label}
       </span>
     );
@@ -606,7 +609,7 @@ export default function Sidebar({
     return (
       <div
         key={sectionKey}
-        className={cn('w-full', isDesktopCollapsed ? 'mb-2.5' : 'mb-3.5')}
+        className={cn('w-full', isDesktopCollapsed ? 'mb-2' : 'mb-3')}
         data-section={sectionKey}
       >
         {!isDesktopCollapsed &&
@@ -617,7 +620,7 @@ export default function Sidebar({
               onClick={() => toggleSection(sectionKey)}
               aria-expanded={open}
               aria-controls={listId}
-              className="group/section flex w-full min-h-7 items-center gap-1.5 mb-1 px-2.5 rounded-md hover:bg-white/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/30"
+              className="group/section flex w-full min-h-6 items-center gap-1.5 mb-1 px-2.5 rounded-md hover:bg-white/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/30"
             >
               {heading}
               <ChevronDown
@@ -629,13 +632,13 @@ export default function Sidebar({
               />
             </button>
           ) : (
-            <div className="flex min-h-7 items-center gap-1.5 mb-1 px-2.5">{heading}</div>
+            <div className="flex min-h-6 items-center gap-1.5 mb-1 px-2.5">{heading}</div>
           ))}
 
         {open && (
           <div
             id={listId}
-            className={cn('flex flex-col gap-1', isDesktopCollapsed && 'items-center')}
+            className={cn('flex flex-col gap-0.5', isDesktopCollapsed && 'items-center')}
           >
             {items.map(renderNavItem)}
             {statusItem}
@@ -673,7 +676,7 @@ export default function Sidebar({
             'h-[calc(100vh-3.5rem)] h-[calc(100dvh-3.5rem)]',
             isDesktopCollapsed
               ? 'sidebar-collapsed w-(--sidebar-width-collapsed,56px)'
-              : 'w-(--sidebar-width,212px)',
+              : 'w-(--sidebar-width,228px)',
           ],
           // Mobile positioning: Drawer slide-in
           isMobile && [
@@ -776,13 +779,13 @@ export default function Sidebar({
                     as="div"
                     text={currentName || 'User'}
                     side="right"
-                    className="text-sm font-medium text-zinc-100"
+                    className="text-[13.5px] leading-5 font-medium text-zinc-100"
                   />
                   <TruncatedText
                     as="div"
                     text={currentEmail || 'user@example.com'}
                     side="right"
-                    className="text-xs text-zinc-400"
+                    className="text-[11.5px] leading-4 text-zinc-400"
                   />
                 </div>
               </>

@@ -138,15 +138,20 @@ export default function IncidentSLABadges({
                         : `${full}: not required`
                     }
                     className={cn(
-                      'relative inline-flex h-8 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 text-xs shadow-2xs tabular-nums',
+                      'relative inline-flex min-h-8 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 py-1 text-xs shadow-2xs tabular-nums whitespace-nowrap',
                       tone.soft
                     )}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span className="font-semibold">{name}</span>
-                    <span className="font-medium">
-                      · {compact ? shortState(phase) : view.state}
-                    </span>
+                    {compact ? (
+                      <span className="font-medium">· {shortState(phase)}</span>
+                    ) : (
+                      <>
+                        <span className="font-medium sm:hidden">· {shortState(phase)}</span>
+                        <span className="hidden font-medium sm:inline">· {view.state}</span>
+                      </>
+                    )}
                     {view.target && !compact && (
                       <span className="hidden opacity-70 sm:inline">/ {view.target}</span>
                     )}
