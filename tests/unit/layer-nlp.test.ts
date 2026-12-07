@@ -57,4 +57,28 @@ describe('layer-nlp zero-token parser', () => {
     expect(parseLayerDescription('')).toBeNull();
     expect(parseLayerDescription('checkout service')).toBeNull();
   });
+
+  it('rejects nonzero-minute or second-level ranges instead of partial hour matching', () => {
+    expect(parseLayerDescription('weekdays 09:15-17:00 daily')).toBeNull();
+    expect(parseLayerDescription('09:00-17:30')).toBeNull();
+    expect(parseLayerDescription('9:30am to 5:00pm')).toBeNull();
+    expect(parseLayerDescription('09:00:30 to 17:00')).toBeNull();
+  });
+
+  it('accepts whole-hour colon ranges including 12-hour meridiem forms', () => {
+    expect(parseLayerDescription('weekdays 09:00-17:00 daily')).toMatchObject({
+      days: [1, 2, 3, 4, 5],
+      startHour: '9',
+      endHour: '17',
+      rotationDuration: '24',
+    });
+    expect(parseLayerDescription('9:00am to 5:00pm')).toMatchObject({
+      startHour: '9',
+      endHour: '17',
+    });
+    expect(parseLayerDescription('9:00 am - 5:00 pm')).toMatchObject({
+      startHour: '9',
+      endHour: '17',
+    });
+  });
 });

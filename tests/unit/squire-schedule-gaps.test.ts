@@ -7,6 +7,7 @@ const getActiveOnCallShifts = vi.fn();
 const db = {
   onCallSchedule: { findMany: vi.fn() },
   escalationRule: { findMany: vi.fn() },
+  service: { findMany: vi.fn() },
   user: { findUnique: vi.fn() },
 };
 
@@ -38,6 +39,8 @@ beforeEach(() => {
   db.onCallSchedule.findMany.mockReset().mockResolvedValue([
     { id: 'sc1', name: 'Primary On-Call', updatedAt: new Date() },
   ]);
+  db.escalationRule.findMany.mockReset().mockResolvedValue([]);
+  db.service.findMany.mockReset().mockResolvedValue([]);
   db.user.findUnique.mockReset().mockResolvedValue({ timeZone: 'UTC' });
   loadScheduleInsightInput.mockReset().mockResolvedValue({
     gapDays: ['2026-12-10', '2026-12-11'],
@@ -93,5 +96,38 @@ describe('Squire basic schedule gap and load answers (0 tokens)', () => {
       {}
     );
     expect(res?.text).toContain('For future coverage');
+  });
+
+  it('filters coverage keywords before resolving named services', async () => {
+    db.service.findMany.mockResolvedValue([
+      {
+        id: 'svc1',
+        name: 'Checkout API',
+        status: 'OPERATIONAL',
+        updatedAt: new Date(),
+        description: null,
+        targetAckMinutes: 5,
+        targetResolveMinutes: 60,
+        escalationPolicyId: 'pol1',
+        team: { name: 'Payments' },
+      },
+    ]);
+    db.escalationRule.findMany.mockResolvedValue([{ targetScheduleId: 'sc1' }]);
+
+    const res = await answerBasicReadDetailed(
+      'ON_CALL',
+      actor,
+      'Are there coverage gaps for Checkout API?',
+      null,
+      undefined,
+      {}
+    );
+
+    const queryArg = JSON.stringify(db.service.findMany.mock.calls[0]?.[0] ?? {});
+    expect(queryArg).toContain('checkout');
+    expect(queryArg).toContain('api');
+    expect(queryArg).not.toContain('gaps');
+    expect(res?.text).toContain('Schedule coverage check for Checkout API');
+    expect(res?.text).toContain('Gaps on 2 of the next 14 days');
   });
 });

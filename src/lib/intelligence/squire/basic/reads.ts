@@ -117,8 +117,12 @@ const serviceSelect = {
   team: { select: { name: true } },
 } satisfies Prisma.ServiceSelect;
 type ServiceRow = Prisma.ServiceGetPayload<{ select: typeof serviceSelect }>;
-async function services(ctx: Context, useIncident = false): Promise<ServiceRow[]> {
-  const terms = ctx.query.terms;
+async function services(
+  ctx: Context,
+  useIncident = false,
+  termsOverride?: string[]
+): Promise<ServiceRow[]> {
+  const terms = termsOverride ?? ctx.query.terms;
   return prisma.service.findMany({
     where: {
       AND: [
@@ -946,7 +950,7 @@ async function oncall(ctx: Context): Promise<string> {
     (remainingTerms.length > 0 || Boolean(ctx.incident) || Boolean(ctx.options.contextService));
   let service: ServiceRow | undefined;
   if (named) {
-    const rows = await services(ctx, true);
+    const rows = await services(ctx, true, remainingTerms);
     service = namedService(rows, ctx);
     if (!service) return serviceChoices(rows, ctx);
     ctx.collect?.({ kind: 'service', id: service.id, label: service.name, data: service });

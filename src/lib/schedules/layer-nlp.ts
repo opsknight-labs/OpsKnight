@@ -94,6 +94,14 @@ function formatHourRange(startHour: string, endHour: string): string {
   return `${startHour.padStart(2, '0')}:00–${endHour.padStart(2, '0')}:00`;
 }
 
+function hasUnsupportedTimePrecision(text: string): boolean {
+  const colonTokens = text.match(/\d{1,4}:[\d:]{1,8}/g);
+  return Boolean(colonTokens?.some(token => !/^\d{1,2}:00$/.test(token)));
+}
+
+const HOUR_RANGE_REGEX =
+  /(?:^|[^\w:])(\d{1,2})(?::00)? ?(am|pm)?\s{0,3}(?:-|–|to|until)\s{0,3}(\d{1,2})(?::00)? ?(am|pm)?(?=$|[^\w:])/i;
+
 /**
  * Deterministic, zero-token parser for common on-call rotation descriptions like
  * "weekdays 9am to 6pm daily" or "overnight 22:00-07:00 weekly".
@@ -102,6 +110,7 @@ function formatHourRange(startHour: string, endHour: string): string {
 export function parseLayerDescription(input: string): ParsedLayerRule | null {
   const text = input.trim();
   if (!text) return null;
+  if (hasUnsupportedTimePrecision(text)) return null;
 
   let days: number[] | undefined;
   let startHour: string | undefined;
@@ -134,10 +143,8 @@ export function parseLayerDescription(input: string): ParsedLayerRule | null {
     }
   }
 
-  // Explicit hour range extraction: "9am to 6pm", "09:00-17:00", "22 to 7", "18h to 6h"
-  const rangeMatch = text.match(
-    /\b(\d{1,2})(?::00)?\s*(am|pm)?\s*(?:-|–|to|until)\s*(\d{1,2})(?::00)?\s*(am|pm)?\b/i
-  );
+  // Explicit hour range extraction: "9am to 6pm", "09:00-17:00", "22 to 7"
+  const rangeMatch = text.match(HOUR_RANGE_REGEX);
   if (rangeMatch) {
     const startVal = to24Hour(Number(rangeMatch[1]), rangeMatch[2]);
     const endVal = to24Hour(Number(rangeMatch[3]), rangeMatch[4]);
