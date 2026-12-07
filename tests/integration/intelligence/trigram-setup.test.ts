@@ -42,6 +42,6 @@ describe('search index script', () => {
     // Second run: nothing to install, and the indexes already exist.
     const again = runScript();
     expect(again).not.toContain('Installed the pg_trgm extension');
-    expect(again).toContain('Trigram search indexes are ready');
+    expect(again).toContain('✅ Assistant search indexes are ready.');
   }, 120_000);
 });
