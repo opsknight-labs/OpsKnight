@@ -28,6 +28,12 @@ export default function ShiftHandoffTile({
   assistantName,
 }: ShiftHandoffTileProps) {
   const shiftTone = toneClasses(catchUp.onCallNow ? 'ok' : 'shift');
+  const mineOpenDisplay =
+    typeof catchUp.assignedToMeCount === 'number'
+      ? String(catchUp.assignedToMeCount)
+      : catchUp.truncated && catchUp.assignedToMe.length >= 5
+        ? `${catchUp.assignedToMe.length}+`
+        : String(catchUp.assignedToMe.length);
 
   return (
     <section
@@ -73,7 +79,7 @@ export default function ShiftHandoffTile({
         </div>
         <div>
           <dt className="text-2xs text-muted-foreground">Mine open</dt>
-          <dd className="text-sm font-semibold text-foreground">{catchUp.assignedToMe.length}</dd>
+          <dd className="text-sm font-semibold text-foreground">{mineOpenDisplay}</dd>
         </div>
       </dl>
 

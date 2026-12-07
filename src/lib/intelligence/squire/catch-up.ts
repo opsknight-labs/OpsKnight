@@ -44,8 +44,10 @@ export interface SquireCatchUp {
   counts: { opened: number; resolved: number; active: number };
   /** Still open (OPEN or ACKNOWLEDGED) and high urgency, newest first. */
   stillOpenHighUrgency: Incident[];
-  /** Open and assigned to the person, most urgent first. */
+  /** Open and assigned to the person, most urgent first (truncated preview list). */
   assignedToMe: Incident[];
+  /** Exact count of visible open incidents assigned to the caller. */
+  assignedToMeCount?: number;
   /** Opened in the window and still open. */
   opened: Incident[];
   resolved: Incident[];
@@ -176,7 +178,7 @@ export async function buildCatchUp(
   if (capped) since = floor;
   if (since > now) since = now;
 
-  const [catchUp, notes] = await Promise.all([
+  const [catchUp, notes, assignedToMeCount] = await Promise.all([
     getCatchUp({ userId: actor.id, readWhere, since, limit: ROWS, scope: 'mine', now }),
     user
       ? prisma.incidentNote.findMany({
@@ -204,6 +206,11 @@ export async function buildCatchUp(
           },
         })
       : [],
+    prisma.incident.count({
+      where: {
+        AND: [readWhere, { status: { in: ['OPEN', 'ACKNOWLEDGED'] }, assigneeId: actor.id }],
+      },
+    }),
   ]);
 
   const shape = (row: (typeof catchUp.active)[number]): Incident => ({
@@ -224,6 +231,7 @@ export async function buildCatchUp(
     counts: catchUp.counts,
     stillOpenHighUrgency: catchUp.active.filter(row => row.urgency === 'HIGH').map(shape),
     assignedToMe: catchUp.assignedToMe.map(shape),
+    assignedToMeCount,
     opened: catchUp.active.filter(row => row.openedSinceThen).map(shape),
     resolved: catchUp.recentlyResolved.map(shape),
     pagedMe: catchUp.pagedMe.items.map(item => ({
