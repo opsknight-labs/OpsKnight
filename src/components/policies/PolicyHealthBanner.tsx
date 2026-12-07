@@ -1,22 +1,16 @@
 'use client';
 
 import { useMemo } from 'react';
-import Link from 'next/link';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
   Clock,
   Layers,
-  Settings2,
   ShieldAlert,
 } from 'lucide-react';
-import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
-import { toneClasses, type ToneKey } from '@/components/patterns/status-tone';
-import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
+import CompactHealthStrip, { type CompactFinding } from '@/components/patterns/CompactHealthStrip';
+import type { ToneKey } from '@/components/patterns/status-tone';
 import type { OnDemandDetail } from '@/lib/intelligence/helpers/on-demand';
-import { cn } from '@/lib/utils';
 
 export type PolicyHealthStepInput = {
   id: string;
@@ -25,16 +19,6 @@ export type PolicyHealthStepInput = {
   targetUserId?: string | null;
   targetTeamId?: string | null;
   targetScheduleId?: string | null;
-};
-
-type PolicyCheckFinding = {
-  id: string;
-  tone: ToneKey;
-  title: string;
-  description: string;
-  href?: string;
-  actionLabel?: string;
-  icon: typeof AlertTriangle;
 };
 
 type PolicyHealthBannerProps = {
@@ -65,7 +49,7 @@ export default function PolicyHealthBanner({
   explainAction,
 }: PolicyHealthBannerProps) {
   const { findings, strictestService } = useMemo(() => {
-    const items: PolicyCheckFinding[] = [];
+    const items: CompactFinding[] = [];
     const sortedServices = [...services].sort((a, b) => a.targetAckMinutes - b.targetAckMinutes);
     const strictest = sortedServices.at(0) ?? null;
 
@@ -89,18 +73,6 @@ export default function PolicyHealthBanner({
         });
       }
 
-      if (repeatCount === 0 && steps.length === 1) {
-        items.push({
-          id: 'no-repeat',
-          tone: 'elevated',
-          title: 'Policy stops after 1 pass without repeating',
-          description: 'Set repeats above 0 or add a backup step so unacknowledged pages retry.',
-          href: `/policies/${policyId}?tab=settings`,
-          actionLabel: 'Settings',
-          icon: AlertCircle,
-        });
-      }
-
       if (strictest && totalDurationMinutes > strictest.targetAckMinutes) {
         items.push({
           id: 'sla-mismatch',
@@ -111,6 +83,18 @@ export default function PolicyHealthBanner({
           href: `/services/${strictest.id}`,
           actionLabel: 'View service',
           icon: Clock,
+        });
+      }
+
+      if (repeatCount === 0 && steps.length === 1) {
+        items.push({
+          id: 'no-repeat',
+          tone: 'elevated',
+          title: 'Policy stops after 1 pass without repeating',
+          description: 'Set repeats above 0 or add a backup step so unacknowledged pages retry.',
+          href: `/policies/${policyId}?tab=settings`,
+          actionLabel: 'Settings',
+          icon: AlertCircle,
         });
       }
 
@@ -142,134 +126,48 @@ export default function PolicyHealthBanner({
     : findings.some(item => item.tone === 'elevated')
       ? 'elevated'
       : 'ok';
-  const badgeTone = toneClasses(overallTone);
 
   return (
-    <section
-      aria-labelledby="policy-health-heading"
-      className="overflow-hidden rounded-lg border border-border bg-card shadow-xs"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-3 sm:px-5">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 id="policy-health-heading" className="text-sm font-semibold text-foreground">
-              Policy readiness
-            </h3>
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
-                badgeTone.soft
-              )}
-            >
-              {overallTone === 'ok' ? (
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              )}
-              {overallTone === 'ok'
-                ? 'Ready'
-                : `${findings.length} ${findings.length === 1 ? 'check' : 'checks'}`}
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Automatic fallback, repeat, and service acknowledgement SLA alignment checks.
-          </p>
-        </div>
-
-        {squireEnabled && (
-          <AskSquireQuestion
-            assistantName={assistantName}
-            question={`Review escalation policy ${policyName} for timeout risks, single points of failure, and SLA alignment.`}
-            subject={policyName}
-          />
-        )}
-      </div>
-
-      {findings.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs sm:px-5">
-          <div className="flex items-center gap-2 text-foreground">
-            <CheckCircle2 className={cn('h-4 w-4 shrink-0', toneClasses('ok').text)} aria-hidden="true" />
-            <span className="tabular-nums">
-              {steps.length} {steps.length === 1 ? 'step' : 'steps'} configured (~
-              {totalDurationMinutes}m cycle{repeatCount > 0 ? `, repeats ${repeatCount}×` : ''})
-              {services.length > 0
-                ? ` across ${services.length} attached ${services.length === 1 ? 'service' : 'services'}.`
-                : '.'}
-            </span>
-          </div>
-        </div>
-      ) : (
-        <ul className="divide-y divide-border">
-          {findings.map(finding => {
-            const Icon = finding.icon;
-            const itemTone = toneClasses(finding.tone);
-            return (
-              <li
-                key={finding.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <Icon
-                    className={cn('mt-0.5 h-4 w-4 shrink-0', itemTone.text)}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-foreground">{finding.title}</p>
-                    <p className="text-xs text-muted-foreground">{finding.description}</p>
-                  </div>
-                </div>
-                {finding.href && finding.actionLabel && (
-                  <Link
-                    href={finding.href}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span>{finding.actionLabel}</span>
-                    <ArrowRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/15 px-4 py-2.5 sm:px-5">
-        {helpersOn ? (
-          <div className="min-w-0 flex-1">
-            <OnDemandExplain variant="inline" label="Review this policy" load={explainAction} />
-          </div>
-        ) : (
-          <details className="min-w-0 flex-1 text-xs text-muted-foreground">
-            <summary className="cursor-pointer select-none font-medium text-foreground/85 hover:text-foreground">
-              Built-in policy summary
-            </summary>
-            <ul className="mt-2 space-y-1 tabular-nums">
-              <li>
-                • {steps.length} escalation {steps.length === 1 ? 'level' : 'levels'} with ~
-                {totalDurationMinutes}m total wait cycle and{' '}
-                {repeatCount > 0 ? `${repeatCount} repeat pass(es)` : 'no repeat'}.
-              </li>
-              <li>
-                • {services.length} attached {services.length === 1 ? 'service' : 'services'}
-                {strictestService
-                  ? ` (tightest ack target: ${strictestService.targetAckMinutes}m on ${strictestService.name})`
-                  : ''}
-                .
-              </li>
-            </ul>
-          </details>
-        )}
-
-        {!helpersOn && canManageAi && (
-          <Link
-            href="/settings/intelligence"
-            className="inline-flex shrink-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <Settings2 className="h-3 w-3" aria-hidden="true" />
-            <span>Enable AI helpers</span>
-          </Link>
-        )}
-      </div>
-    </section>
+    <CompactHealthStrip
+      headingId="policy-health-heading"
+      title="Policy readiness"
+      statusLabel={
+        overallTone === 'ok'
+          ? 'Ready'
+          : `${findings.length} ${findings.length === 1 ? 'check' : 'checks'}`
+      }
+      overallTone={overallTone}
+      healthySummary={
+        <>
+          {steps.length} {steps.length === 1 ? 'step' : 'steps'} · ~{totalDurationMinutes}m cycle
+          {repeatCount > 0 ? ` · ${repeatCount}× repeat` : ''} · {services.length}{' '}
+          {services.length === 1 ? 'service' : 'services'}
+        </>
+      }
+      findings={findings}
+      factsSummaryLabel="Built-in policy summary"
+      facts={[
+        <span key="levels">
+          {steps.length} escalation {steps.length === 1 ? 'level' : 'levels'} with ~
+          {totalDurationMinutes}m total wait cycle and{' '}
+          {repeatCount > 0 ? `${repeatCount} repeat pass(es)` : 'no repeat'}.
+        </span>,
+        <span key="services">
+          {services.length} attached {services.length === 1 ? 'service' : 'services'}
+          {strictestService
+            ? ` (tightest ack target: ${strictestService.targetAckMinutes}m on ${strictestService.name})`
+            : ''}
+          .
+        </span>,
+      ]}
+      helpersOn={helpersOn}
+      explainLabel="Review this policy"
+      explainAction={explainAction}
+      squireEnabled={squireEnabled}
+      assistantName={assistantName}
+      squireQuestion={`Review escalation policy ${policyName} for timeout risks, single points of failure, and SLA alignment.`}
+      squireSubject={policyName}
+      canManageAi={canManageAi}
+    />
   );
 }

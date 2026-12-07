@@ -27,6 +27,8 @@ export default function OnDemandExplain({
   load,
   variant = 'standalone',
   footerAction,
+  fullWidthExpand = false,
+  triggerClassName,
 }: {
   label: string;
   /** A server action, already bound to its subject. */
@@ -38,6 +40,10 @@ export default function OnDemandExplain({
   variant?: 'standalone' | 'inline';
   /** Optional footer slot shown beneath the expanded panel (e.g. contextual Squire link). */
   footerAction?: ReactNode;
+  /** When true, the trigger sits directly inside a flex-wrap toolbar and its panel expands full-width below. */
+  fullWidthExpand?: boolean;
+  /** Optional class override on the disclosure button for compact strips. */
+  triggerClassName?: string;
 }) {
   const panelId = useId();
   const [state, setState] = useState<State>('idle');
@@ -80,7 +86,10 @@ export default function OnDemandExplain({
   const inline = variant === 'inline';
 
   return (
-    <div className="space-y-2 text-xs" data-testid="on-demand-explain">
+    <div
+      className={fullWidthExpand ? 'contents' : 'space-y-2 text-xs'}
+      data-testid="on-demand-explain"
+    >
       <Button
         type="button"
         variant="outline"
@@ -89,7 +98,8 @@ export default function OnDemandExplain({
           'gap-1.5',
           inline
             ? 'h-8 border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted/60'
-            : 'min-h-11 sm:min-h-9'
+            : 'min-h-11 sm:min-h-9',
+          triggerClassName
         )}
         aria-controls={panelId}
         aria-expanded={open}
@@ -117,7 +127,8 @@ export default function OnDemandExplain({
           aria-busy={state === 'loading'}
           aria-label={label}
           className={cn(
-            'overflow-hidden rounded-lg border border-border bg-card text-muted-foreground',
+            'overflow-hidden rounded-lg border border-border bg-card text-xs text-muted-foreground',
+            fullWidthExpand && 'order-last w-full basis-full',
             !inline && 'shadow-sm'
           )}
         >

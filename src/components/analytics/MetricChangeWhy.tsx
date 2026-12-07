@@ -62,10 +62,14 @@ export default function MetricChangeWhy({
         </button>
       </div>
       {open && (
-        <div id={panelId} aria-live="polite" className="space-y-1 pb-1">
+        <div
+          id={panelId}
+          aria-live="polite"
+          className="mt-1.5 space-y-1.5 rounded-md border border-border/70 bg-muted/30 p-2 text-2xs"
+        >
           {state === 'loading' && <p>Working it out…</p>}
           {state === 'done' && !detail && <p>No further detail is available right now.</p>}
-          {detail?.phrasing && <p className="text-foreground">{detail.phrasing}</p>}
+          {detail?.phrasing && <p className="text-xs leading-snug text-foreground">{detail.phrasing}</p>}
           {detail && <p>{detail.detail} From daily rollups, so today is not included.</p>}
           {state === 'done' && squireAvailable() && (
             <button
@@ -75,9 +79,9 @@ export default function MetricChangeWhy({
                   `Dig into why ${METRIC_WORDS.get(metric)} changed over the last ${windowDays} days: which services and incidents drove it, and what to look at next.`
                 )
               }
-              className="-my-2 inline-flex min-h-11 items-center rounded-md font-medium text-foreground/80 underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center rounded font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              Continue in Squire
+              Continue in Squire →
             </button>
           )}
         </div>

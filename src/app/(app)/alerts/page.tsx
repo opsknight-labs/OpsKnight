@@ -35,6 +35,8 @@ import { formatCount, overviewWindowSpec } from '@/lib/intelligence/overview/win
 import { assertCapability, getCurrentAuthorizationActor } from '@/lib/rbac';
 import { getUserTimeZone } from '@/lib/timezone';
 import { requirePageAccess } from '@/lib/access/server';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -69,10 +71,11 @@ export default async function AlertsPage({
   const canManage = hasCapability(user.role as AppRole, CAPABILITIES.INTELLIGENCE_MANAGE);
   const actor = await getCurrentAuthorizationActor();
   const filters = parseAlertListFilters((await searchParams) ?? {});
-  const [result, total, helpersOn] = await Promise.all([
+  const [result, total, helpersOn, aiStatus] = await Promise.all([
     loadSection('alerts', () => listAlertsForActor(actor, filters)),
     loadSection('alert count', () => countAlertsForActor(actor, filters)),
     opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
   ]);
 
   const query = {
@@ -134,19 +137,45 @@ export default async function AlertsPage({
         ]}
       />
 
-      {helpersOn && (
-        <div className="space-y-1">
-          <OnDemandExplain
-            label={filters.serviceId ? 'Why is this source noisy?' : 'Why are my sources noisy?'}
-            load={explainAlertNoiseAction.bind(null, filters.serviceId ?? null)}
-          />
+      {(helpersOn || aiStatus?.squireEnabled || heldBack > 0) && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-2xs"
+          data-testid="alerts-ai-bar"
+        >
+          <span className="min-w-[200px] flex-1 truncate text-muted-foreground tabular-nums">
+            {rows.length === 0
+              ? 'No alerts in this window.'
+              : heldBack > 0
+                ? `${heldBack} of ${rows.length} alerts on this page held back by noise controls (${withIncident} escalated).`
+                : `All ${rows.length} alerts on this page delivered cleanly (${withIncident} escalated).`}
+          </span>
+
           {canManage && (
             <Link
               href="/settings/intelligence/noise-controls#suppression-rules"
-              className="text-xs font-medium text-primary hover:underline"
+              className="inline-flex h-8 shrink-0 items-center px-1.5 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
-              Add a suppression rule
+              Add suppression rule
             </Link>
+          )}
+
+          {helpersOn && (
+            <OnDemandExplain
+              variant="inline"
+              fullWidthExpand
+              label={filters.serviceId ? 'Why is this source noisy?' : 'Why are my sources noisy?'}
+              load={explainAlertNoiseAction.bind(null, filters.serviceId ?? null)}
+            />
+          )}
+
+          {aiStatus?.squireEnabled && (
+            <AskSquireQuestion
+              assistantName={aiStatus.squireName}
+              label={`Ask ${aiStatus.squireName}`}
+              question="Which alert sources are generating the most noise right now and what rules or grouping improvements would help?"
+              subject="alert noise"
+              className="h-8 shrink-0 px-2.5 text-xs"
+            />
           )}
         </div>
       )}

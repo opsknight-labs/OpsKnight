@@ -10,9 +10,15 @@ import {
   METRIC_CHANGE_MAX_WINDOW_DAYS,
   type MetricChangeDetail,
 } from '@/lib/intelligence/helpers/metric-change-loader';
-import { ANALYTICS_QUERY_MAX_CHARS } from '@/lib/intelligence/helpers/analytics-query';
+import {
+  analyticsHref,
+  ANALYTICS_QUERY_MAX_CHARS,
+  parseAnalyticsQuery,
+  toAnalyticsFilters,
+} from '@/lib/intelligence/helpers/analytics-query';
 import {
   interpretAnalyticsQuery,
+  readableOptions,
   type AnalyticsQueryResult,
 } from '@/lib/intelligence/helpers/analytics-query-loader';
 
@@ -57,6 +63,28 @@ export async function interpretAnalyticsQueryAction(
     const actor = await getCurrentAuthorizationActor();
     if (!actorHasCapability(actor, CAPABILITIES.REPORT_READ)) return null;
     return await interpretAnalyticsQuery(actor, parsed.data);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deterministic zero-token keyword filter for Analytics when AI helpers are off.
+ * Scoped strictly to teams, services, and assignees the signed-in viewer may read.
+ */
+export async function filterAnalyticsKeywordsAction(
+  input: unknown
+): Promise<AnalyticsQueryResult | null> {
+  const parsed = querySchema.safeParse(input);
+  if (!parsed.success) return null;
+  try {
+    const actor = await getCurrentAuthorizationActor();
+    if (actor.status !== 'ACTIVE' || !actorHasCapability(actor, CAPABILITIES.REPORT_READ)) {
+      return null;
+    }
+    const options = await readableOptions(actor);
+    const filters = toAnalyticsFilters(parseAnalyticsQuery(parsed.data, options), options);
+    return { href: analyticsHref(filters), filters, source: 'keywords' };
   } catch {
     return null;
   }

@@ -5,20 +5,15 @@ import Link from 'next/link';
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowRight,
   CalendarX,
-  CheckCircle2,
   Clock,
   Scale,
-  Settings2,
   Users,
 } from 'lucide-react';
-import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
-import { toneClasses, type ToneKey } from '@/components/patterns/status-tone';
-import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
+import CompactHealthStrip, { type CompactFinding } from '@/components/patterns/CompactHealthStrip';
+import type { ToneKey } from '@/components/patterns/status-tone';
 import type { OnDemandDetail } from '@/lib/intelligence/helpers/on-demand';
 import { findCoverageGapDays } from '@/lib/oncall-load/coverage';
-import { cn } from '@/lib/utils';
 
 export type ReviewLayer = {
   id: string;
@@ -26,16 +21,6 @@ export type ReviewLayer = {
   end: string | null;
   restrictions?: { daysOfWeek?: number[]; startHour?: number; endHour?: number } | null;
   users: Array<{ userId: string }>;
-};
-
-type ReviewFinding = {
-  id: string;
-  tone: ToneKey;
-  title: string;
-  description: string;
-  href: string;
-  actionLabel: string;
-  icon: typeof AlertTriangle;
 };
 
 type ScheduleReviewPanelProps = {
@@ -77,7 +62,7 @@ export default function ScheduleReviewPanel({
   const loadHref = `/schedules/${scheduleId}?tab=load`;
 
   const { findings, gapDays, uniqueResponderCount, restrictedCount } = useMemo(() => {
-    const items: ReviewFinding[] = [];
+    const items: CompactFinding[] = [];
     const now = new Date();
     const responders = new Set(layers.flatMap(layer => layer.users.map(user => user.userId)));
     const restricted = layers.filter(layer =>
@@ -152,17 +137,17 @@ export default function ScheduleReviewPanel({
           id: `empty-${layer.id}`,
           tone: 'critical',
           title: `“${layer.name}” has no responders`,
-          description: 'Assign active responders to activate this layer.',
+          description: 'Assign responders to this layer or it will produce uncovered shifts.',
           href: `${rotationHref}#layer-${layer.id}`,
-          actionLabel: 'Add responders',
+          actionLabel: 'Assign responders',
           icon: Users,
         });
-      } else if (layer.users.length === 1) {
+      } else if (layer.users.length === 1 && layers.length === 1) {
         items.push({
           id: `single-${layer.id}`,
           tone: 'elevated',
           title: `“${layer.name}” has only 1 responder`,
-          description: 'Single-person rotation increases alert fatigue and handoff risk.',
+          description: 'Adding a backup responder or override protects against missed pages.',
           href: `${rotationHref}#layer-${layer.id}`,
           actionLabel: 'Add backup',
           icon: Users,
@@ -174,8 +159,8 @@ export default function ScheduleReviewPanel({
       items.push({
         id: 'active-overrides',
         tone: 'info',
-        title: `${activeOverrideCount} temporary override${activeOverrideCount === 1 ? '' : 's'} active`,
-        description: 'Temporary cover is currently overriding the base rotation.',
+        title: `${activeOverrideCount} active cover ${activeOverrideCount === 1 ? 'override' : 'overrides'}`,
+        description: 'Manual shift coverage changes are in effect right now.',
         href: overridesHref,
         actionLabel: 'View overrides',
         icon: AlertCircle,
@@ -198,7 +183,6 @@ export default function ScheduleReviewPanel({
     : findings.some(finding => finding.tone === 'elevated')
       ? 'elevated'
       : 'ok';
-  const badgeTone = toneClasses(overallTone);
 
   const squireQuestion =
     gapDays.length > 0
@@ -206,148 +190,57 @@ export default function ScheduleReviewPanel({
       : `Review coverage and workload balance for ${scheduleName}.`;
 
   return (
-    <section
-      aria-labelledby="schedule-review-heading"
-      className="overflow-hidden rounded-lg border border-border bg-card shadow-xs"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/20 px-4 py-3 sm:px-5">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 id="schedule-review-heading" className="text-sm font-semibold text-foreground">
-              Coverage review
-            </h3>
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
-                badgeTone.soft
-              )}
-            >
-              {overallTone === 'ok' ? (
-                <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-              )}
-              {statusLabelFor(overallTone, actionableCount)}
-            </span>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Automatic 14-day check of layers, coverage gaps, and active overrides.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {onCallInsightsOn && (
-            <Link
-              href={loadHref}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Scale className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              <span>Load & fairness</span>
-            </Link>
-          )}
-          {squireEnabled && (
-            <AskSquireQuestion
-              assistantName={assistantName}
-              label={gapDays.length > 0 ? `Ask ${assistantName} about gaps` : `Ask ${assistantName}`}
-              question={squireQuestion}
-              subject={scheduleName}
-            />
-          )}
-        </div>
-      </div>
-
-      {findings.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs sm:px-5">
-          <div className="flex items-center gap-2 text-foreground">
-            <CheckCircle2 className={cn('h-4 w-4 shrink-0', toneClasses('ok').text)} aria-hidden="true" />
-            <span>
-              Full 14-day coverage verified across {layers.length}{' '}
-              {layers.length === 1 ? 'layer' : 'layers'} ({uniqueResponderCount}{' '}
-              {uniqueResponderCount === 1 ? 'responder' : 'responders'}).
-            </span>
-          </div>
+    <CompactHealthStrip
+      headingId="schedule-review-heading"
+      title="Coverage review"
+      statusLabel={statusLabelFor(overallTone, actionableCount)}
+      overallTone={overallTone}
+      healthySummary={
+        <>
+          {layers.length} {layers.length === 1 ? 'layer' : 'layers'} · {uniqueResponderCount}{' '}
+          {uniqueResponderCount === 1 ? 'responder' : 'responders'} · {activeOverrideCount} active
+          overrides
+        </>
+      }
+      findings={findings}
+      factsSummaryLabel="Built-in schedule facts"
+      facts={[
+        <span key="layers">
+          {layers.length} {layers.length === 1 ? 'layer' : 'layers'} with {uniqueResponderCount}{' '}
+          unique {uniqueResponderCount === 1 ? 'responder' : 'responders'}
+          {restrictedCount > 0 ? ` (${restrictedCount} with restricted hours)` : ''}.
+        </span>,
+        <span key="gaps">
+          Next 14 days ({timeZone}):{' '}
+          {layers.length === 0
+            ? 'cannot verify without layers'
+            : gapDays.length === 0
+              ? 'no coverage gaps detected'
+              : `${gapDays.length} day${gapDays.length === 1 ? '' : 's'} with gaps (${gapDays.slice(0, 3).join(', ')})`}
+          .
+        </span>,
+        <span key="overrides">Active overrides right now: {activeOverrideCount}.</span>,
+      ]}
+      helpersOn={helpersOn}
+      explainLabel="Explain this rotation"
+      explainAction={explainAction}
+      squireEnabled={squireEnabled}
+      assistantName={assistantName}
+      squireLabel={gapDays.length > 0 ? `Ask ${assistantName} about gaps` : undefined}
+      squireQuestion={squireQuestion}
+      squireSubject={scheduleName}
+      canManageAi={canManageAi}
+      extraActions={
+        onCallInsightsOn ? (
           <Link
-            href={rotationHref}
-            className="text-xs font-medium text-muted-foreground hover:text-foreground"
+            href={loadHref}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            Inspect rotation
+            <Scale className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>Load & fairness</span>
           </Link>
-        </div>
-      ) : (
-        <ul className="divide-y divide-border">
-          {findings.slice(0, 4).map(finding => {
-            const Icon = finding.icon;
-            const itemTone = toneClasses(finding.tone);
-            return (
-              <li
-                key={finding.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  <Icon
-                    className={cn('mt-0.5 h-4 w-4 shrink-0', itemTone.text)}
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-foreground">{finding.title}</p>
-                    <p className="text-xs text-muted-foreground">{finding.description}</p>
-                  </div>
-                </div>
-                <Link
-                  href={finding.href}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <span>{finding.actionLabel}</span>
-                  <ArrowRight className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/15 px-4 py-2.5 sm:px-5">
-        {helpersOn ? (
-          <div className="min-w-0 flex-1">
-            <OnDemandExplain variant="inline" label="Explain this rotation" load={explainAction} />
-          </div>
-        ) : (
-          <details className="min-w-0 flex-1 text-xs text-muted-foreground">
-            <summary className="cursor-pointer select-none font-medium text-foreground/85 hover:text-foreground">
-              Built-in schedule facts
-            </summary>
-            <ul className="mt-2 space-y-1 tabular-nums">
-              <li>
-                • {layers.length} {layers.length === 1 ? 'layer' : 'layers'} with{' '}
-                {uniqueResponderCount} unique{' '}
-                {uniqueResponderCount === 1 ? 'responder' : 'responders'}
-                {restrictedCount > 0 ? ` (${restrictedCount} with restricted hours)` : ''}.
-              </li>
-              <li>
-                • Next 14 days ({timeZone}):{' '}
-                {layers.length === 0
-                  ? 'cannot verify without layers'
-                  : gapDays.length === 0
-                    ? 'no coverage gaps detected'
-                    : `${gapDays.length} day${gapDays.length === 1 ? '' : 's'} with gaps (${gapDays.slice(0, 3).join(', ')})`}.
-              </li>
-              <li>
-                • Active overrides right now: {activeOverrideCount}.
-              </li>
-            </ul>
-          </details>
-        )}
-
-        {!helpersOn && canManageAi && (
-          <Link
-            href="/settings/intelligence"
-            className="inline-flex shrink-0 items-center gap-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            <Settings2 className="h-3 w-3" aria-hidden="true" />
-            <span>Enable AI helpers</span>
-          </Link>
-        )}
-      </div>
-    </section>
+        ) : undefined
+      }
+    />
   );
 }

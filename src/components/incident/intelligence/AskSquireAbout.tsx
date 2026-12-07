@@ -16,6 +16,7 @@ export default function AskSquireAbout({
   subject,
   evidence,
   incidentId,
+  variant = 'ghost',
 }: {
   assistantName: string;
   question: string;
@@ -24,6 +25,8 @@ export default function AskSquireAbout({
   evidence: SquireEvidenceHandle;
   /** The incident on screen; omit on a service or business-service page. */
   incidentId?: string;
+  /** 'outline' aligns inside compact Quiet Control Room toolbars beside inline Explain pills. */
+  variant?: 'ghost' | 'outline';
 }) {
   return (
     <button
@@ -36,7 +39,11 @@ export default function AskSquireAbout({
         })
       }
       aria-label={`Ask ${assistantName} about ${subject}`}
-      className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+      className={
+        variant === 'outline'
+          ? 'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring'
+          : 'inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8'
+      }
     >
       <MessageCircleQuestion className="h-3.5 w-3.5" aria-hidden="true" />
       Ask {assistantName}

@@ -776,6 +776,7 @@ export default async function BusinessServiceOverviewPage({
           explain={
             own.reasons.length > 0 && showAiHelpers ? (
               <OnDemandExplain
+                variant="inline"
                 label="Explain in plain words"
                 load={businessServiceNarrativeAction.bind(null, item.id)}
               />
@@ -960,6 +961,7 @@ export default async function BusinessServiceOverviewPage({
                   {canManage && memberIds.length > 0 && showAiHelpers && (
                     <div className="mt-4">
                       <OnDemandExplain
+                        variant="inline"
                         label="Suggest members"
                         load={businessServiceModellingAction.bind(null, item.id)}
                       />

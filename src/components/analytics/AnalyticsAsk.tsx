@@ -1,18 +1,42 @@
 'use client';
 
-import { useId, useState, useTransition } from 'react';
+import { useId, useState, useTransition, type ReactNode } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { interpretAnalyticsQueryAction } from '@/app/(app)/insights/helper-actions';
+import { Search, Settings2, X } from 'lucide-react';
+import {
+  filterAnalyticsKeywordsAction,
+  interpretAnalyticsQueryAction,
+} from '@/app/(app)/insights/helper-actions';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { ANALYTICS_QUERY_MAX_CHARS } from '@/lib/intelligence/helpers/analytics-query';
 import { openSquire, squireAvailable } from '@/components/squire/squire-bus';
 
+type AnalyticsAskProps = {
+  /** When false, runs deterministic 0-token keyword matching rather than LLM query parsing. */
+  helpersOn?: boolean;
+  squireEnabled?: boolean;
+  assistantName?: string;
+  canManageAi?: boolean;
+  contextPrompt?: string;
+  /** Compact inline actions placed on the same single-line bar (e.g. OnDemandExplain with fullWidthExpand). */
+  rightActions?: ReactNode;
+};
+
 /**
- * "Show me high-urgency incidents on checkout this month": turns one sentence into the filter bar's own
- * settings and navigates there. Nothing is sent until the person submits.
+ * Single-row compact analytics utility bar: turns plain-language filter prompts into URL filter state
+ * (zero tokens when helpers are off, AI-assisted when enabled) alongside inline brief & Squire actions.
  */
-export default function AnalyticsAsk() {
+export default function AnalyticsAsk({
+  helpersOn = true,
+  squireEnabled = false,
+  assistantName = 'Squire',
+  canManageAi = false,
+  contextPrompt = 'Analyze reliability trends, response times, and top incident drivers in this analytics view.',
+  rightActions,
+}: AnalyticsAskProps) {
   const inputId = useId();
   const router = useRouter();
   const [text, setText] = useState('');
@@ -27,12 +51,13 @@ export default function AnalyticsAsk() {
     setMessage('');
     setUnfiltered('');
     startTransition(async () => {
-      const result = await interpretAnalyticsQueryAction(text).catch(() => null);
+      const action = helpersOn ? interpretAnalyticsQueryAction : filterAnalyticsKeywordsAction;
+      const result = await action(text).catch(() => null);
       if (!result || Object.keys(result.filters).length === 0) {
         // Squire may be switched off; then there is nothing to hand the question to.
-        const squire = squireAvailable();
+        const squire = squireEnabled || squireAvailable();
         setMessage(
-          `That is not a filter for these charts. Name a service, team, urgency or period${squire ? ', or ask Squire' : ''}.`
+          `No matching filter found. Name a service, team, urgency, status, or time range${squire ? `, or ask ${assistantName}` : ''}.`
         );
         if (squire) setUnfiltered(text.trim());
         return;
@@ -42,27 +67,90 @@ export default function AnalyticsAsk() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-1.5" role="search" aria-label="Filter by question">
-      <label htmlFor={inputId} className="text-xs font-medium text-muted-foreground">
-        Ask in plain words
-      </label>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          id={inputId}
-          value={text}
-          maxLength={ANALYTICS_QUERY_MAX_CHARS}
-          onChange={event => setText(event.target.value)}
-          placeholder="e.g. high urgency incidents on checkout in the last 30 days"
-          className="min-h-11"
-        />
-        <Button type="submit" className="min-h-11" disabled={pending || text.trim().length < 3}>
-          {pending ? 'Reading…' : 'Apply'}
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 shadow-2xs"
+      data-testid="analytics-ai-bar"
+    >
+      <form
+        onSubmit={submit}
+        className="flex min-w-[240px] flex-1 items-center gap-1.5"
+        role="search"
+        aria-label="Filter analytics by plain words"
+      >
+        <label htmlFor={inputId} className="sr-only">
+          Filter analytics in plain words
+        </label>
+        <div className="relative min-w-0 flex-1">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            id={inputId}
+            value={text}
+            maxLength={ANALYTICS_QUERY_MAX_CHARS}
+            onChange={event => setText(event.target.value)}
+            placeholder="Filter in plain words (e.g. high urgency checkout last 30 days)"
+            className="h-8 border-border/80 bg-background pl-8 pr-7 text-xs"
+          />
+          {text && (
+            <button
+              type="button"
+              onClick={() => {
+                setText('');
+                setMessage('');
+                setUnfiltered('');
+              }}
+              aria-label="Clear query"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <Button
+          type="submit"
+          variant="outline"
+          size="sm"
+          className="h-8 shrink-0 px-2.5 text-xs"
+          disabled={pending || text.trim().length < 3}
+        >
+          {pending ? 'Applying…' : 'Apply'}
         </Button>
-      </div>
+      </form>
+
+      {!helpersOn && (
+        <span className="inline-flex h-7 items-center rounded border border-border bg-muted/40 px-2 text-2xs font-medium text-muted-foreground tabular-nums">
+          0-token filter
+        </span>
+      )}
+
+      {rightActions}
+
+      {!helpersOn && canManageAi && (
+        <Link
+          href="/settings/intelligence"
+          className="inline-flex h-8 shrink-0 items-center gap-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+        >
+          <Settings2 className="h-3 w-3" aria-hidden="true" />
+          <span>Enable AI</span>
+        </Link>
+      )}
+
+      {squireEnabled && (
+        <AskSquireQuestion
+          assistantName={assistantName}
+          label={`Ask ${assistantName}`}
+          question={contextPrompt}
+          subject="analytics"
+          className="h-8 shrink-0 px-2.5 text-xs"
+        />
+      )}
+
       {message && (
         <div
           aria-live="polite"
-          className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+          className="flex basis-full flex-wrap items-center gap-2 border-t border-border/70 pt-1.5 text-xs text-muted-foreground"
         >
           <p>{message}</p>
           {unfiltered && (
@@ -70,14 +158,14 @@ export default function AnalyticsAsk() {
               type="button"
               variant="outline"
               size="sm"
-              className="min-h-11"
+              className="h-7 px-2 text-xs"
               onClick={() => openSquire(unfiltered)}
             >
-              Ask Squire
+              Ask {assistantName}
             </Button>
           )}
         </div>
       )}
-    </form>
+    </div>
   );
 }
