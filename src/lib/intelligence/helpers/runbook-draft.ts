@@ -115,7 +115,8 @@ export async function draftRunbookSteps(
     prompt: RUNBOOK_DRAFT_PROMPT,
     instruction: INSTRUCTION,
     facts: `Runbook: ${input.runbookName}\nDesired workflow: ${description}`,
-    dataClass: 'INTERNAL',
+    // Free-text runbook names and workflow descriptions can name people, so only use a provider cleared for Personal data.
+    dataClass: 'PERSONAL',
   });
 
   const aiSteps = text ? parseAiDraftSteps(text, input.existingKeys) : null;

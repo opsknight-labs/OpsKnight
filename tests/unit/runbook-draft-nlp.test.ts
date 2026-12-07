@@ -5,8 +5,19 @@ import {
   RUNBOOK_DRAFT_PRESETS,
 } from '@/lib/runbooks/draft-nlp';
 
+const opsHelpersOn = vi.fn<() => Promise<boolean>>(async () => true);
+const phraseOnDemand = vi.fn<(actor: unknown, input: unknown) => Promise<string | null>>(
+  async () => null
+);
+
 vi.mock('server-only', () => ({}));
-const { parseAiDraftSteps } = await import('@/lib/intelligence/helpers/runbook-draft');
+vi.mock('@/lib/intelligence/helpers/on-demand', () => ({
+  opsHelpersOn: () => opsHelpersOn(),
+  phraseOnDemand: (actor: unknown, input: unknown) => phraseOnDemand(actor, input),
+}));
+const { draftRunbookSteps, parseAiDraftSteps } = await import(
+  '@/lib/intelligence/helpers/runbook-draft'
+);
 
 describe('runbook draft-nlp', () => {
   it('creates unique valid steps for presets', () => {
@@ -64,5 +75,29 @@ describe('runbook draft-nlp', () => {
 
   it('returns empty array for blank input', () => {
     expect(draftRunbookStepsFromText('   ', [])).toEqual([]);
+  });
+
+  it('requests PERSONAL data clearance for free-text runbook drafts and falls back to rules', async () => {
+    opsHelpersOn.mockResolvedValueOnce(true);
+    phraseOnDemand.mockResolvedValueOnce(null);
+
+    const result = await draftRunbookSteps(
+      { id: 'u1', status: 'ACTIVE', role: 'ADMIN', teamIds: [] } as never,
+      {
+        runbookName: 'API Recovery',
+        description: 'Ask Jane Doe to approve, then restart service',
+        existingKeys: [],
+      }
+    );
+
+    expect(phraseOnDemand).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        feature: 'runbooks.draft-steps',
+        dataClass: 'PERSONAL',
+      })
+    );
+    expect(result.source).toBe('rules');
+    expect(result.steps.map(step => step.type)).toEqual(['APPROVAL', 'SYSTEMD']);
   });
 });
