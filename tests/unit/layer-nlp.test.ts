@@ -53,6 +53,29 @@ describe('layer-nlp zero-token parser', () => {
     });
   });
 
+  it('expands inclusive day ranges including through, dash, and wraparound spans', () => {
+    expect(parseLayerDescription('Mon–Thu 9am to 5pm daily')).toMatchObject({
+      days: [1, 2, 3, 4],
+      startHour: '9',
+      endHour: '17',
+      rotationDuration: '24',
+    });
+    expect(parseLayerDescription('Monday through Thursday 09:00-17:00 weekly')).toMatchObject({
+      days: [1, 2, 3, 4],
+      startHour: '9',
+      endHour: '17',
+      rotationDuration: '168',
+    });
+    expect(parseLayerDescription('Fri to Mon overnight')).toMatchObject({
+      days: [0, 1, 5, 6],
+      startHour: '18',
+      endHour: '6',
+    });
+    expect(parseLayerDescription('Mon-Wed and Fri')).toMatchObject({
+      days: [1, 2, 3, 5],
+    });
+  });
+
   it('returns null on unparseable free text', () => {
     expect(parseLayerDescription('')).toBeNull();
     expect(parseLayerDescription('checkout service')).toBeNull();

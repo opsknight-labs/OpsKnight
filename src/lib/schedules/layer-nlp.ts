@@ -81,6 +81,57 @@ const DAY_PATTERNS: Array<{ day: number; regex: RegExp }> = [
   { day: 6, regex: /\b(sat|saturday|saturdays)\b/i },
 ];
 
+const DAY_NAME_TO_INDEX = new Map<string, number>([
+  ['sun', 0],
+  ['sunday', 0],
+  ['sundays', 0],
+  ['mon', 1],
+  ['monday', 1],
+  ['mondays', 1],
+  ['tue', 2],
+  ['tues', 2],
+  ['tuesday', 2],
+  ['tuesdays', 2],
+  ['wed', 3],
+  ['wednesday', 3],
+  ['wednesdays', 3],
+  ['thu', 4],
+  ['thur', 4],
+  ['thurs', 4],
+  ['thursday', 4],
+  ['thursdays', 4],
+  ['fri', 5],
+  ['friday', 5],
+  ['fridays', 5],
+  ['sat', 6],
+  ['saturday', 6],
+  ['saturdays', 6],
+]);
+
+const DAY_RANGE_REGEX =
+  /\b(sundays?|sun|mondays?|mon|tuesdays?|tues|tue|wednesdays?|wed|thursdays?|thurs|thur|thu|fridays?|fri|saturdays?|sat)(?:\s{0,3}[-–—]\s{0,3}|\s{1,3}(?:to|thru|through|until)\s{1,3})(sundays?|sun|mondays?|mon|tuesdays?|tues|tue|wednesdays?|wed|thursdays?|thurs|thur|thu|fridays?|fri|saturdays?|sat)\b/gi;
+
+function extractExplicitDays(text: string): number[] {
+  const daySet = new Set<number>();
+  for (const match of text.matchAll(DAY_RANGE_REGEX)) {
+    const start = DAY_NAME_TO_INDEX.get(match[1].toLowerCase());
+    const end = DAY_NAME_TO_INDEX.get(match[2].toLowerCase());
+    if (start === undefined || end === undefined) continue;
+    let cursor = start;
+    for (let step = 0; step < 7; step += 1) {
+      daySet.add(cursor);
+      if (cursor === end) break;
+      cursor = (cursor + 1) % 7;
+    }
+  }
+  for (const item of DAY_PATTERNS) {
+    if (item.regex.test(text)) {
+      daySet.add(item.day);
+    }
+  }
+  return [...daySet].sort((a, b) => a - b);
+}
+
 function to24Hour(rawHour: number, meridiem?: string): number | null {
   if (!Number.isInteger(rawHour) || rawHour < 0 || rawHour > 24) return null;
   if (!meridiem) return rawHour === 24 ? 0 : rawHour;
@@ -126,21 +177,28 @@ export function parseLayerDescription(input: string): ParsedLayerRule | null {
   }
 
   // Day extraction
-  if (/\b(weekdays?|mon\s*[-–to]+\s*fri|monday\s*(?:through|thru|to|-)\s*friday|business days?)\b/i.test(text)) {
+  const explicitDays = extractExplicitDays(text);
+  if (explicitDays.length === 7) {
+    days = [];
+    parts.push('Every day');
+  } else if (explicitDays.length > 0) {
+    days = explicitDays;
+    if (explicitDays.length === 5 && !explicitDays.includes(0) && !explicitDays.includes(6)) {
+      parts.push('Weekdays');
+    } else if (explicitDays.length === 2 && explicitDays.includes(0) && explicitDays.includes(6)) {
+      parts.push('Weekends');
+    } else {
+      parts.push(`${explicitDays.length} day${explicitDays.length === 1 ? '' : 's'}`);
+    }
+  } else if (/\b(weekdays?|business days?)\b/i.test(text)) {
     days = [1, 2, 3, 4, 5];
     parts.push('Weekdays');
-  } else if (/\b(weekends?|sat\s*(?:&|and|-|to)\s*sun|saturday\s*(?:&|and|-|to)\s*sunday)\b/i.test(text)) {
+  } else if (/\bweekends?\b/i.test(text)) {
     days = [0, 6];
     parts.push('Weekends');
   } else if (/\bevery day\b/i.test(text)) {
     days = [];
     parts.push('Every day');
-  } else {
-    const matchedDays = DAY_PATTERNS.filter(item => item.regex.test(text)).map(item => item.day);
-    if (matchedDays.length > 0) {
-      days = matchedDays;
-      parts.push(`${matchedDays.length} day${matchedDays.length === 1 ? '' : 's'}`);
-    }
   }
 
   // Explicit hour range extraction: "9am to 6pm", "09:00-17:00", "22 to 7"
