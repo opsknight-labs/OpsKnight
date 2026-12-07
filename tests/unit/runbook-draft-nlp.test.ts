@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildPresetSteps,
   draftRunbookStepsFromText,
   RUNBOOK_DRAFT_PRESETS,
 } from '@/lib/runbooks/draft-nlp';
+
+vi.mock('server-only', () => ({}));
+const { parseAiDraftSteps } = await import('@/lib/intelligence/helpers/runbook-draft');
 
 describe('runbook draft-nlp', () => {
   it('creates unique valid steps for presets', () => {
@@ -37,6 +40,26 @@ describe('runbook draft-nlp', () => {
     ]);
     expect(steps[2].config.durationSeconds).toBe(30);
     expect(steps[0].key).not.toBe('existing');
+  });
+
+  it('preserves restart action and approval requirements in AI-drafted SYSTEMD steps', () => {
+    const parsed = parseAiDraftSteps(
+      JSON.stringify([
+        { type: 'SYSTEMD', name: 'Restart nginx service' },
+        { type: 'WAIT', name: 'Warm up', waitSeconds: 20 },
+      ]),
+      []
+    );
+    expect(parsed?.[0]).toMatchObject({
+      type: 'SYSTEMD',
+      riskClass: 'NON_IDEMPOTENT',
+      requiresApproval: true,
+      config: { action: 'restart', unit: 'api.service' },
+    });
+    expect(parsed?.[1]).toMatchObject({
+      type: 'WAIT',
+      config: { durationSeconds: 20 },
+    });
   });
 
   it('returns empty array for blank input', () => {

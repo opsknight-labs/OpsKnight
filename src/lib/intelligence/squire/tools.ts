@@ -969,11 +969,16 @@ export function buildSquireTools(
                   schedule: row.name,
                   timeZone: row.timeZone,
                   layerCount: row._count.layers,
-                  gapDaysNext14: insight?.gapDays ?? [],
-                  samePersonOverlapHours: (insight?.samePersonHours ?? []).reduce(
-                    (sum, item) => sum + item.hours,
-                    0
-                  ),
+                  coverageVerified: Boolean(insight),
+                  gapDaysNext14: insight ? insight.gapDays : null,
+                  samePersonOverlapHours: insight
+                    ? insight.samePersonHours.reduce((sum, item) => sum + item.hours, 0)
+                    : null,
+                  ...(insight
+                    ? {}
+                    : {
+                        note: 'Coverage could not be verified (schedule may have no layers yet or coverage lookup failed).',
+                      }),
                 };
               })
             );
