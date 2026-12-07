@@ -58,7 +58,9 @@ import {
   type AnalyticsPage,
 } from './tools-analytics';
 import { readEvidencePackForActor } from '../auto-investigation/view';
-import { connectionGaps, gapLines } from '../auto-investigation/evidence';
+import { investigationEvidence } from '../auto-investigation/projection';
+import { alertContext } from '../auto-investigation/alert-context';
+import { leadAlert } from '../auto-investigation/facts';
 
 const NOT_FOUND = { error: 'Not found, or you do not have access to it.' };
 const MAX_ROWS = 10;
@@ -470,29 +472,33 @@ export function buildSquireTools(
     ),
     readTool(
       'get_telemetry_evidence',
-      'For one incident: the telemetry evidence pack gathered automatically from the service’s bound observability connections (golden-signal metrics with week-over-week deltas, error-log templates, error traces, error-tracker issues, dependencies, changes) and what could not be read. Read this before writing metric or log queries yourself.',
-      idOnly,
+      'For one incident: the telemetry evidence pack gathered automatically from the service’s bound observability connections (golden-signal metrics with week-over-week deltas, error-log templates, error traces, error-tracker issues, dependencies, changes) and what could not be read. Read this before writing metric or log queries yourself. Cite the section’s server-minted evidenceHandle for an interpretation; a whole-pack or connection handle verifies only the read. sectionRefs lists all available sections by signal; pass section (the s-number as an integer) and generatedAt from this overview to inspect one section without another vendor call. If the pack changed, refresh the overview with its new generatedAt first.',
+      {
+        ...idOnly,
+        properties: {
+          ...idOnly.properties,
+          section: { type: 'integer', minimum: 1, maximum: 40 },
+          generatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
       async input => {
-        const parsed = idInput.safeParse(input);
+        const parsed = idInput
+          .extend({
+            section: z.number().int().min(1).max(40).optional(),
+            generatedAt: z.iso.datetime().optional(),
+          })
+          .safeParse(input);
         if (!parsed.success) return { error: 'Invalid input' };
         const pack = await readEvidencePackForActor(actor, parsed.data.id);
         if (!pack) return { error: 'No telemetry evidence has been gathered for this incident.' };
-        // Compact on purpose: an investigation keeps only the first ~2,500 characters of a read, so what was
-        // read comes first (its numbers are in the summary) and empty or failed reads collapse to one line each.
-        const read = pack.sections.filter(section => section.status === 'ok');
-        return {
-          incidentId: parsed.data.id,
-          window: `${pack.window.start} → ${pack.window.end}${pack.baselineWindow ? ' (baseline: one week earlier)' : ''}`,
-          service: pack.resolution.service,
-          sections: read.map(section => ({
-            label: section.label,
-            summary: short(section.summary, 600),
-            ...(section.connection
-              ? { connectionId: section.connection.id, connectionName: section.connection.name }
-              : {}),
-          })),
-          gaps: [...gapLines(pack.sections), ...connectionGaps(pack)],
-        };
+        if (parsed.data.section && parsed.data.generatedAt !== pack.generatedAt)
+          return {
+            error: 'Read the current evidence overview before selecting a section.',
+            generatedAt: pack.generatedAt,
+          };
+        if (parsed.data.section && parsed.data.section > pack.sections.length)
+          return { error: 'No such section in this evidence pack.' };
+        return investigationEvidence(pack, parsed.data.id, 4400, parsed.data.section);
       }
     ),
     readTool(
@@ -684,6 +690,7 @@ export function buildSquireTools(
         properties: {
           serviceId: idSchema,
           hours: { type: 'integer', minimum: 1, maximum: 72 },
+          incidentId: idSchema,
           around: { type: 'string', maxLength: 40 },
           windowHours: { type: 'integer', minimum: 1, maximum: 72 },
         },
@@ -694,6 +701,7 @@ export function buildSquireTools(
           .object({
             serviceId: z.string().trim().min(1).max(64).optional(),
             hours: z.number().int().min(1).max(72).optional(),
+            incidentId: z.string().trim().min(1).max(64).optional(),
             around: z.iso.datetime().optional(),
             windowHours: z.number().int().min(1).max(72).optional(),
           })
@@ -702,7 +710,27 @@ export function buildSquireTools(
         if (!parsed.success) return { error: 'Invalid input' };
         const readable = scoped(() => serviceReadWhere(actor));
         if (!readable) return NOT_FOUND;
-        const until = parsed.data.around ? new Date(parsed.data.around) : null;
+        const subject = parsed.data.incidentId
+          ? await prisma.incident.findFirst({
+              where: { AND: [{ id: parsed.data.incidentId }, incidentReadWhere(actor)] },
+              select: {
+                serviceId: true,
+                createdAt: true,
+                alerts: {
+                  orderBy: { createdAt: 'asc' },
+                  take: 5,
+                  select: { severity: true, payload: true, labels: true },
+                },
+              },
+            })
+          : null;
+        if (parsed.data.incidentId && !subject) return NOT_FOUND;
+        if (subject && parsed.data.serviceId && parsed.data.serviceId !== subject.serviceId)
+          return { error: 'The service must match the incident being investigated.' };
+        const serviceId = subject?.serviceId ?? parsed.data.serviceId;
+        const firedAt = subject ? alertContext(leadAlert(subject.alerts)).startsAt : null;
+        const onset = firedAt && firedAt <= new Date() ? firedAt : (subject?.createdAt ?? null);
+        const until = parsed.data.around ? new Date(parsed.data.around) : onset;
         const since = new Date(
           (until?.getTime() ?? Date.now()) -
             (parsed.data.windowHours ?? parsed.data.hours ?? 6) * 3_600_000
@@ -710,8 +738,8 @@ export function buildSquireTools(
         const rows = await prisma.changeEvent.findMany({
           where: {
             occurredAt: { gte: since, ...(until ? { lte: until } : {}) },
-            ...(parsed.data.serviceId
-              ? { service: { AND: [{ id: parsed.data.serviceId }, readable] } }
+            ...(serviceId
+              ? { service: { AND: [{ id: serviceId }, readable] } }
               : Object.keys(readable).length
                 ? { OR: [{ serviceId: null, unmappedIntegrationId: null }, { service: readable }] }
                 : {}),

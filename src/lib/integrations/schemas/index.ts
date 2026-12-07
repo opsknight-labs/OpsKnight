@@ -99,6 +99,7 @@ export const AzureAlertSchema = z
           .object({
             alertId: z.string().optional(),
             alertRule: z.string().optional(),
+            alertTargetIDs: z.array(z.string()).optional(),
             severity: z.string().optional(),
             signalType: z.string().optional(),
             monitorCondition: z.string().optional(),

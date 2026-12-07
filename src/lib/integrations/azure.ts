@@ -9,6 +9,7 @@ export type AzureAlertData = {
     essentials?: {
       alertId?: string;
       alertRule?: string;
+      alertTargetIDs?: string[];
       severity?: string;
       signalType?: string;
       monitorCondition?: string;
@@ -91,6 +92,7 @@ export function transformAzureToEvent(data: AzureAlertData): {
         monitorService: essentials?.monitorService,
         firedDateTime: essentials?.firedDateTime,
         resolvedDateTime: essentials?.resolvedDateTime,
+        essentials,
         alertContext: data.data?.alertContext,
         context: context,
         properties: data.data?.properties,

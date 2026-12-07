@@ -1,3 +1,4 @@
+import { evidenceCoverage } from './coverage';
 import { kumaContext } from '@/lib/integrations/uptime-kuma-context';
 import 'server-only';
 import { Prisma } from '@prisma/client';
@@ -31,7 +32,7 @@ import {
   type Trigger,
 } from './contract';
 import { classificationTrigger, selectRule, type PolicyLink } from './evaluate';
-import { buildFacts, loadIncidentForFacts } from './facts';
+import { buildFacts, loadIncidentForFacts, leadAlert } from './facts';
 import { getPolicy, policyChain } from './policy';
 import {
   collectEvidence,
@@ -371,7 +372,8 @@ async function resolveIncidentResolutionHints(
   const kuma =
     facts.source === 'UPTIME_KUMA'
       ? kumaContext(
-          (incident.alerts[0]?.payload as { custom_details?: unknown } | undefined)?.custom_details
+          (leadAlert(incident.alerts)?.payload as { custom_details?: unknown } | undefined)
+            ?.custom_details
         )
       : null;
   const telemetryService =
@@ -766,7 +768,7 @@ export async function runAutoInvestigation(
         now,
         resolution,
         options: action.evidence,
-        leadAlert: incident.alerts[0] ?? null,
+        leadAlert: leadAlert(incident.alerts) ?? null,
         signal,
         ...(autoUseAbove !== undefined ? { autoUseSuggestionsAbove: autoUseAbove } : {}),
       },
@@ -827,7 +829,8 @@ export async function runAutoInvestigation(
   const kuma =
     facts.source === 'UPTIME_KUMA'
       ? kumaContext(
-          (incident.alerts[0]?.payload as { custom_details?: unknown } | undefined)?.custom_details
+          (leadAlert(incident.alerts)?.payload as { custom_details?: unknown } | undefined)
+            ?.custom_details
         )
       : null;
   // A monitor label names the check; only an explicit service tag/mapping can name telemetry.
@@ -855,7 +858,7 @@ export async function runAutoInvestigation(
           source: facts.source,
         },
         options: action.evidence,
-        leadAlert: incident.alerts[0] ?? null,
+        leadAlert: leadAlert(incident.alerts) ?? null,
         signal,
         ...(autoUseAbove !== undefined ? { autoUseSuggestionsAbove: autoUseAbove } : {}),
       },
@@ -895,7 +898,7 @@ export async function runAutoInvestigation(
             incidentId,
             incident.serviceId,
             incident.teamId,
-            incident.alerts.find(alert => alert.fingerprintHash)?.fingerprintHash ?? null,
+            leadAlert(incident.alerts)?.fingerprintHash ?? null,
             pack.digest,
             action.dedupWindowMinutes,
             now,
@@ -1010,6 +1013,7 @@ export async function runAutoInvestigation(
     : null;
   const completionFacts: Record<string, unknown> = {
     ...baseFacts,
+    ...(pack ? { evidenceQuality: evidenceCoverage(pack) } : {}),
     ...(content ? { verdict: readVerdict(content.answer) } : {}),
     ...(initialDelivery
       ? {
@@ -1235,7 +1239,7 @@ async function reassess(input: {
       now,
       resolution: input.resolution,
       options: action.evidence,
-      leadAlert: incident.alerts[0] ?? null,
+      leadAlert: leadAlert(incident.alerts) ?? null,
       signal,
     },
     input.deps
@@ -1345,6 +1349,7 @@ async function reassess(input: {
     : null;
   const finalReassessFacts: Record<string, unknown> = {
     ...reassessFacts,
+    ...(pack ? { evidenceQuality: evidenceCoverage(pack) } : {}),
     verdict: readVerdict(written.answer),
     ...(initialDelivery
       ? {

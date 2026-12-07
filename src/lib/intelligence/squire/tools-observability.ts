@@ -18,6 +18,8 @@ import { ConnectorError, type ConnectorFetch } from '../connectors/http';
 import { LIMITS, type TimeWindow } from '../connectors/normalize';
 import { contextFor, loadConnectionForActor, type EligibleConnection } from '../connectors/service';
 import { readIncidentForActor } from './deterministic';
+import { alertContext } from '../auto-investigation/alert-context';
+import { leadAlert } from '../auto-investigation/facts';
 import { SQUIRE_CHART_LIMITS, squireChartSchema, type SquireChart } from './contract';
 import {
   buildDiscoveryTools,
@@ -90,16 +92,18 @@ const ERROR_MESSAGES: Record<ConnectorError['code'], string> = {
 export function connectorErrorMessage(error: unknown): string {
   if (!(error instanceof ConnectorError)) return ERROR_MESSAGES.UNREACHABLE;
   // Adapter-written: names the missing argument (e.g. "A service=<name> filter is required").
-  if (error.code === 'UNSUPPORTED') return error.message.slice(0, 300) || ERROR_MESSAGES.UNSUPPORTED;
+  if (error.code === 'UNSUPPORTED')
+    return error.message.slice(0, 300) || ERROR_MESSAGES.UNSUPPORTED;
   const detail = error.extra.detail ? ` The backend said: ${error.extra.detail}` : '';
-  if (error.code !== 'HTTP_ERROR')
-    return ERROR_MESSAGES[error.code];
+  if (error.code !== 'HTTP_ERROR') return ERROR_MESSAGES[error.code];
   const wait = error.extra.retryAfterMs
     ? ` Retry in about ${Math.ceil(error.extra.retryAfterMs / 1000)} s.`
     : '';
   const byStatus =
     error.status === 401 || error.status === 403
-      ? 'The connection refused the credential (HTTP ' + error.status + '); the token may lack access.'
+      ? 'The connection refused the credential (HTTP ' +
+        error.status +
+        '); the token may lack access.'
       : error.status === 404
         ? 'Not found in this connection (HTTP 404): the name, id or index may not exist in this window.'
         : error.status === 429
@@ -130,7 +134,7 @@ const windowInput = {
 type WindowInput = { incidentId?: string; start?: string; end?: string; minutes?: number };
 
 /**
- * The query window. Explicit start/end win; otherwise one hour around the incident's start; otherwise the
+ * The query window. Explicit start/end win; otherwise one hour around the reported alert onset (incident opening when unavailable); otherwise the
  * last `minutes` (default 60). Never longer than 24 hours and never in the future.
  */
 export async function resolveWindow(
@@ -147,7 +151,16 @@ export async function resolveWindow(
   } else if (input.incidentId) {
     const incident = await readIncidentForActor(actor, input.incidentId);
     if (!incident) return null;
-    const onset = incident.createdAt.getTime();
+    // The incident can arrive late: use the same lead and onset as the automatic collector.
+    // Read payloads only after incident authorization; only the timestamp is used in the query.
+    const alerts = await prisma.alert.findMany({
+      where: { incidentId: input.incidentId },
+      orderBy: { createdAt: 'asc' },
+      take: 5,
+      select: { severity: true, payload: true, labels: true },
+    });
+    const fired = alertContext(leadAlert(alerts)).startsAt;
+    const onset = fired && fired <= now ? fired.getTime() : incident.createdAt.getTime();
     start = onset - HALF_HOUR;
     end = Math.min(now.getTime(), onset + HALF_HOUR);
   } else {
@@ -379,7 +392,7 @@ export function buildObservabilityTools(
 
   add(
     'query_metrics',
-    "Query a metrics backend (PromQL for Prometheus and Grafana, a Datadog metrics query, a CloudWatch Metrics Insights / SEARCH expression, or for base14 Scout key=value filters: service=<name> metric=<name> [group_by=<attr>] [attr_<key>=<value>]). Returns per-series min, max, mean, last value, the biggest jump and a few samples. Default window: one hour around the incident's start when incidentId is given, otherwise the last hour; at most 24 hours.",
+    'Query a metrics backend (PromQL for Prometheus and Grafana, a Datadog metrics query, a CloudWatch Metrics Insights / SEARCH expression, or for base14 Scout key=value filters: service=<name> metric=<name> [group_by=<attr>] [attr_<key>=<value>]). Returns per-series min, max, mean, last value, the biggest jump and a few samples. Default window: one hour around the reported alert onset (incident opening when unavailable) when incidentId is given, otherwise the last hour; at most 24 hours.',
     { query: { type: 'string', minLength: 1, maxLength: 1000 }, ...windowFields },
     ['query'],
     async input => {

@@ -50,6 +50,7 @@ const section = (id: string, over: Partial<EvidenceSection> = {}): EvidenceSecti
   binding: 'MANUAL',
   status: 'ok',
   summary: 'fixture observation',
+  scopeVerified: true,
   identity: { service: 'checkout', environment: 'prod' },
   ...over,
 });
@@ -303,7 +304,7 @@ describe('correlation confidence', () => {
         { ...summary, hypotheses: [{ ...summary.hypotheses[0], evidence: ['s1', 's2', 's3'] }] },
         base
       )
-    ).toMatchObject({ topConfidence: 0.95, inconclusive: false });
+    ).toMatchObject({ topConfidence: 0.69, inconclusive: false });
     base.sections[2].scopeVerified = false;
     expect(
       renderSummary(

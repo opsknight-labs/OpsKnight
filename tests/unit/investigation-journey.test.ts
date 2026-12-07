@@ -101,6 +101,41 @@ beforeEach(async () => {
   await resetEvidenceCache();
 });
 describe('incident journey fixtures through the worker collector', () => {
+  it('queries around the reported alert onset when ingestion is delayed', async () => {
+    const pack = await collectEvidence(
+      {
+        ...request,
+        leadAlert: { payload: { custom_details: { startsAt: '2026-12-01T08:00:00Z' } } },
+      },
+      { admit: async () => true }
+    );
+    expect(pack.window.start).toBe('2026-12-01T07:30:00.000Z');
+    expect(pack.openedAt).toBe('2026-12-01T08:00:00.000Z');
+  });
+
+  it('reports onset outside the bounded window instead of implying it was investigated', async () => {
+    const pack = await collectEvidence(
+      {
+        ...request,
+        leadAlert: { payload: { custom_details: { startsAt: '2026-11-01T08:00:00Z' } } },
+      },
+      { admit: async () => true }
+    );
+    expect(pack.missing.some(gap => gap.detail.includes('outside the provider'))).toBe(true);
+  });
+
+  it('does not let a future alert timestamp move the investigation window', async () => {
+    const pack = await collectEvidence(
+      {
+        ...request,
+        leadAlert: { payload: { custom_details: { startsAt: '2026-12-31T08:00:00Z' } } },
+      },
+      { admit: async () => true }
+    );
+    expect(pack.openedAt).toBe(request.openedAt.toISOString());
+    expect(pack.missing.some(gap => gap.detail.includes('in the future'))).toBe(true);
+  });
+
   it('keeps APM cache entries separate across environments on the same connection', async () => {
     bind('apm', 'DATADOG', [
       {

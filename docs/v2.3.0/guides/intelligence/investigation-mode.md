@@ -9,13 +9,14 @@ reader:
   task: Enable investigation mode, configure per-capability model routing, and interpret ranked hypotheses.
 verification:
   level: test
-  verified_at: 2026-12-01
+  verified_at: 2026-12-06
   evidence:
     [
       src/lib/intelligence/squire/investigation,
       src/lib/intelligence/squire/tools-incident.ts,
       src/lib/intelligence/ai/routing.ts,
       tests/unit/intelligence-squire-investigation.test.ts,
+      tests/unit/squire-grounded-investigation.test.ts,
       tests/integration/intelligence/squire-investigation.test.ts,
       tests/integration/intelligence/squire-incident-tools.test.ts,
       tests/integration/intelligence/ai-routing.test.ts,
@@ -28,6 +29,42 @@ Investigation mode lets the assistant work through a diagnostic question in seve
 what to check, reads several sources at once, and answers with ranked hypotheses tied to the evidence it
 read. It needs AI to be enabled with at least one provider cleared for Personal data. It is **off by
 default**.
+
+## How evidence controls the answer
+
+Squire shows source observations separately from AI interpretations. Both one-call summaries and full
+investigations use the same evidence support rules. An alert citation, a service catalog read, a nearby
+change or a failed build cannot establish a runtime cause. Evidence from different environments cannot strengthen one explanation. Cross-service dependency leads
+require exact trace or operation lineage. A deployed revision, matching commit and failing operation establish a
+change-related lead; the causal mechanism still needs verification.
+
+AI-generated hypotheses cannot label themselves **validated** or **alternatives ruled out** merely because
+a source was read. Displayed confidence remains a model estimate constrained by evidence support, not a
+calibrated probability. Scoped interpretations are capped at 69%; unverified or conflicting scopes and
+unjoined deployment leads are capped at 39%. These guards constrain evidence use; they do not prove
+every inference is correct. Unsupported hypotheses are removed; the headline is assembled from the remaining
+interpretations so a rejected cause cannot survive in a free-form summary. Suggested checks remain proposals
+for a responder; investigation tools are read-only.
+
+The evidence handoff preserves exact identities, scope, units, partial coverage and read outcomes. A compact
+overview reserves space across signals. Its `sectionRefs` index lets the planner retrieve a particular
+omitted or excerpted section from the saved pack without another vendor request. Section reads must
+match the overview’s generation timestamp; if a reassessment changed the pack, Squire refreshes the
+overview before selecting a section. Each retained section receives an exact citation bound to that
+generation; reading a connection does not establish that every section supports a claim. Old section
+citations and observations are retired when a newer generation arrives, including when an older read
+finishes late. Deferred reads run in
+later batches within the existing step, time and token limits. Recent-change reads initiated for an
+incident use that incident's service and onset rather than unrelated recent changes. Connector follow-up
+queries also default to the reported alert onset, falling back to incident opening when it is unavailable.
+
+Stopping because of a deadline, unusable planner output, no eligible new reads or a budget limit remains
+visible in the answer. A run with no usable evidence returns a partial collection result rather than
+asking AI to invent a conclusion. Missing selectors, denied reads and empty results remain coverage gaps.
+
+A helpful/not-helpful rating measures answer usefulness. It does not change the confidence of service-to-
+connection mappings. Decision facts record bounded evidence coverage counts and diagnostic reason codes
+for comparing failures without recording raw log text or credentials.
 
 ## Turn it on
 
@@ -63,11 +100,10 @@ complete.
 - **Ranked hypotheses**, most likely first, each with a confidence (the model's estimate, not proof) and
   links to the evidence that supports it. Only sources read during this answer can be cited; an
   explanation that cited nothing it read is left out and counted.
-- An **evidence level** for each hypothesis: speculation, matches a past pattern, supported by evidence,
-  validated by system state, or validated with alternatives ruled out. The model is asked to try to
-  disprove its leading hypothesis first.
-- **Ruled out**: hypotheses the evidence contradicts, kept (struck through) so you can see what was
-  checked.
+- An **evidence level** for each hypothesis: speculation, matches a past pattern, or supported by
+  scoped observations. A source read alone cannot grant validation or exclude alternatives.
+- **Weaker alternatives (not independently excluded)**: hypotheses the model considers contradicted,
+  retained for review without claiming that alternatives were conclusively tested.
 - **Result: inconclusive** at the top when nothing read so far establishes a cause.
 - **Next checks** to confirm or rule out the top hypotheses.
 
@@ -132,7 +168,7 @@ reads workspace-wide instead, still read-only. Such a run posts only a link in S
 email, never its findings, and it is discarded if it read more sources than it could cite.
 
 The result appears on the incident page as **Squire investigated this**, with the same diagnosis, evidence
-levels and **Ruled out** section as a chat investigation. Each time someone opens the page, every source
+levels and **Weaker alternatives** section as a chat investigation. Each time someone opens the page, every source
 the investigation read is checked again with that person's permissions; if they cannot open one of them,
 the diagnosis is withheld from them. To dig further, use **Ask Squire** on the same card.
 

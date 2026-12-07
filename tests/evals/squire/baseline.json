@@ -13,7 +13,7 @@
   "medianTokensPerCase": null,
   "modelMedianPromptTokens": 16027,
   "modelCacheReadShare": 0.514,
-  "investigationMedianPromptTokens": 7817,
+  "investigationMedianPromptTokens": 10697,
   "judge": {
     "minimumMeanScore": 3.5,
     "minimumPassRate": 0.75,

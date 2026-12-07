@@ -368,9 +368,26 @@ describe('recipes', () => {
 describe('summary rendering', () => {
   const pack = {
     sections: [
-      { recipeId: 'errors', label: 'Request errors (Datadog)', status: 'ok' },
-      { recipeId: 'latency', label: 'Average latency (Datadog)', status: 'ok' },
+      {
+        recipeId: 'errors',
+        label: 'Request errors (Datadog)',
+        status: 'ok',
+        summary: 'Request errors increased',
+        signal: 'golden',
+        connection: null,
+        binding: 'BUILT_IN',
+      },
+      {
+        recipeId: 'latency',
+        label: 'Average latency (Datadog)',
+        status: 'ok',
+        summary: 'Latency increased',
+        signal: 'golden',
+        connection: null,
+        binding: 'BUILT_IN',
+      },
     ],
+    missing: [],
   } as unknown as EvidencePack;
 
   it('keeps only hypotheses that cite the pack and reads the verdict back', () => {
@@ -392,9 +409,9 @@ describe('summary rendering', () => {
       },
       pack
     );
-    expect(rendered.answer).toContain('1. **Request errors** — confidence 80%');
+    expect(rendered.answer).toContain('1. **Request errors** — confidence 39%');
     expect(rendered.answer).not.toContain('Made up');
-    expect(readVerdict(rendered.answer)).toEqual({ topConfidence: 0.8, inconclusive: false });
+    expect(readVerdict(rendered.answer)).toEqual({ topConfidence: 0.39, inconclusive: true });
   });
 
   it('is inconclusive when nothing is supported', () => {
