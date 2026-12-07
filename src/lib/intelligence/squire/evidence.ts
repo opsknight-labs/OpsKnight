@@ -189,7 +189,7 @@ export class SquireEvidenceRegistry {
       tools: Set<string>;
     }
   >();
-  private readonly sectionEvidence = new Map<
+  private sectionEvidence = new Map<
     string,
     {
       handle: string;
@@ -636,8 +636,9 @@ export class SquireEvidenceRegistry {
     const previous = this.packGenerations.get(incidentId);
     if (previous && Date.parse(generation) < Date.parse(previous)) return false;
     if (previous && previous !== generation) {
-      for (const [key, entry] of this.sectionEvidence)
-        if (entry.incidentId === incidentId) this.sectionEvidence.delete(key);
+      this.sectionEvidence = new Map(
+        [...this.sectionEvidence].filter(([, entry]) => entry.incidentId !== incidentId)
+      );
       this.coverageNotices.add(
         'The evidence pack changed. Earlier section handles are obsolete; cite the latest section handles.'
       );
@@ -670,7 +671,9 @@ export class SquireEvidenceRegistry {
       const { ref, connectionId: _connectionId, connectionName: _connectionName, ...raw } = clean;
       if (typeof ref !== 'string' || !/^s(?:[1-9]|[1-3]\d|40)$/.test(ref)) return clean;
       const key = `${incidentId}:${ref}`;
-      this.sectionEvidence.delete(key);
+      this.sectionEvidence = new Map(
+        [...this.sectionEvidence].filter(([entryKey]) => entryKey !== key)
+      );
       const parsed = evidenceSectionSchema.safeParse(raw);
       if (!parsed.success) return clean;
       const data = parsed.data;
