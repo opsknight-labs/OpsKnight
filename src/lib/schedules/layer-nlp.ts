@@ -151,7 +151,40 @@ function hasUnsupportedTimePrecision(text: string): boolean {
 }
 
 const HOUR_RANGE_REGEX =
-  /(?:^|[^\w:])(\d{1,2})(?::00)? ?(am|pm)?\s{0,3}(?:-|–|to|until)\s{0,3}(\d{1,2})(?::00)? ?(am|pm)?(?=$|[^\w:])/i;
+  /(?:^|[^\w:])(\d{1,2})(:00)? ?(am|pm)?\s{0,3}(?:-|–|to|until)\s{0,3}(\d{1,2})(:00)? ?(am|pm)?(?=$|[^\w:])/i;
+
+function resolveHourRange(match: RegExpMatchArray): [number, number] | null {
+  const [, rawStart, startColon, rawStartMeridiem, rawEnd, endColon, rawEndMeridiem] = match;
+  const startNum = Number(rawStart);
+  const endNum = Number(rawEnd);
+
+  let startMeridiem = rawStartMeridiem;
+  let endMeridiem = rawEndMeridiem;
+
+  if (Boolean(startMeridiem) !== Boolean(endMeridiem)) {
+    const unmarkedRaw = startMeridiem ? rawEnd : rawStart;
+    const unmarkedColon = startMeridiem ? endColon : startColon;
+    const shared = startMeridiem ?? endMeridiem;
+    const canShare =
+      !unmarkedColon &&
+      !/^0\d/.test(unmarkedRaw) &&
+      startNum >= 1 &&
+      startNum <= 12 &&
+      endNum >= 1 &&
+      endNum <= 12 &&
+      ((startNum === 12 && endNum < 12) || (startNum < endNum && endNum < 12));
+    if (!canShare) return null;
+    startMeridiem = shared;
+    endMeridiem = shared;
+  }
+
+  const startVal = to24Hour(startNum, startMeridiem);
+  const endVal = to24Hour(endNum, endMeridiem);
+  if (startVal === null || endVal === null || startVal === endVal) {
+    return null;
+  }
+  return [startVal, endVal];
+}
 
 /**
  * Deterministic, zero-token parser for common on-call rotation descriptions like
@@ -201,16 +234,15 @@ export function parseLayerDescription(input: string): ParsedLayerRule | null {
     parts.push('Every day');
   }
 
-  // Explicit hour range extraction: "9am to 6pm", "09:00-17:00", "22 to 7"
+  // Explicit hour range extraction: "9am to 6pm", "09:00-17:00", "22 to 7", "1-5pm"
   const rangeMatch = text.match(HOUR_RANGE_REGEX);
   if (rangeMatch) {
-    const startVal = to24Hour(Number(rangeMatch[1]), rangeMatch[2]);
-    const endVal = to24Hour(Number(rangeMatch[3]), rangeMatch[4]);
-    if (startVal !== null && endVal !== null && startVal !== endVal) {
-      startHour = String(startVal);
-      endHour = String(endVal);
-      parts.push(formatHourRange(startHour, endHour));
-    }
+    const resolved = resolveHourRange(rangeMatch);
+    if (!resolved) return null;
+    const [startVal, endVal] = resolved;
+    startHour = String(startVal);
+    endHour = String(endVal);
+    parts.push(formatHourRange(startHour, endHour));
   } else if (/\b(overnight|nights?|nighttime|after[\s-]?hours)\b/i.test(text)) {
     startHour = '18';
     endHour = '6';

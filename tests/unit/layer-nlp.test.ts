@@ -76,6 +76,28 @@ describe('layer-nlp zero-token parser', () => {
     });
   });
 
+  it('infers shared meridiem safely and rejects ambiguous or invalid hour ranges', () => {
+    expect(parseLayerDescription('Mon-Fri 1-5pm daily')).toMatchObject({
+      days: [1, 2, 3, 4, 5],
+      startHour: '13',
+      endHour: '17',
+      rotationDuration: '24',
+    });
+    expect(parseLayerDescription('12-4pm')).toMatchObject({
+      startHour: '12',
+      endHour: '16',
+    });
+    expect(parseLayerDescription('1pm-5')).toMatchObject({
+      startHour: '13',
+      endHour: '17',
+    });
+    expect(parseLayerDescription('Mon-Fri 9-5pm daily')).toBeNull();
+    expect(parseLayerDescription('Mon-Fri 09:00-5pm daily')).toBeNull();
+    expect(parseLayerDescription('Mon-Fri 13-5pm daily')).toBeNull();
+    expect(parseLayerDescription('weekdays 9am-9am daily')).toBeNull();
+    expect(parseLayerDescription('weekdays 25:00-17:00 daily')).toBeNull();
+  });
+
   it('returns null on unparseable free text', () => {
     expect(parseLayerDescription('')).toBeNull();
     expect(parseLayerDescription('checkout service')).toBeNull();
