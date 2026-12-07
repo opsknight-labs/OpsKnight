@@ -472,7 +472,7 @@ export function buildSquireTools(
     ),
     readTool(
       'get_telemetry_evidence',
-      'For one incident: the telemetry evidence pack gathered automatically from the service’s bound observability connections (golden-signal metrics with week-over-week deltas, error-log templates, error traces, error-tracker issues, dependencies, changes) and what could not be read. Read this before writing metric or log queries yourself. sectionRefs lists all available sections by signal; pass section (the s-number as an integer) and generatedAt from this overview to inspect one section without another vendor call. If the pack changed, refresh the overview with its new generatedAt first.',
+      'For one incident: the telemetry evidence pack gathered automatically from the service’s bound observability connections (golden-signal metrics with week-over-week deltas, error-log templates, error traces, error-tracker issues, dependencies, changes) and what could not be read. Read this before writing metric or log queries yourself. Cite the section’s server-minted evidenceHandle for an interpretation; a whole-pack or connection handle verifies only the read. sectionRefs lists all available sections by signal; pass section (the s-number as an integer) and generatedAt from this overview to inspect one section without another vendor call. If the pack changed, refresh the overview with its new generatedAt first.',
       {
         ...idOnly,
         properties: {

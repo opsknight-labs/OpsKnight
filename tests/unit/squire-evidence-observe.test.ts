@@ -20,41 +20,47 @@ type Observed = {
   error?: string;
 };
 
+const telemetryPack = (): EvidencePack => ({
+  v: 1,
+  generatedAt: '2026-12-06T10:00:00Z',
+  window: { start: '2026-12-06T09:00:00Z', end: '2026-12-06T10:00:00Z' },
+  baselineWindow: null,
+  resolution: { service: 'checkout', env: 'prod', entity: null, source: null },
+  sections: [
+    {
+      recipeId: 'trace',
+      signal: 'traces',
+      label: 'Failure',
+      binding: 'MANUAL',
+      status: 'ok',
+      scopeVerified: true,
+      connection: { id: 'tempo', name: 'Tempo', kind: 'TEMPO' },
+      identity: { service: 'checkout', environment: 'prod', traceId: 'a'.repeat(32) },
+      summary: 'Failure observed.',
+    },
+  ],
+  missing: [],
+  digest: 'fixture',
+});
+
 describe('SquireEvidenceRegistry.observe', () => {
   it('carries only retained validated section metadata into the claim ledger', async () => {
     const evidence = registry();
-    const source: EvidencePack = {
-      v: 1,
-      generatedAt: '2026-12-06T10:00:00Z',
-      window: { start: '2026-12-06T09:00:00Z', end: '2026-12-06T10:00:00Z' },
-      baselineWindow: null,
-      resolution: { service: 'checkout', env: 'prod', entity: null, source: null },
-      sections: [
-        {
-          recipeId: 'trace',
-          signal: 'traces',
-          label: 'Failure',
-          binding: 'MANUAL',
-          status: 'ok',
-          scopeVerified: true,
-          connection: { id: 'tempo', name: 'Tempo', kind: 'TEMPO' },
-          identity: { service: 'checkout', environment: 'prod', traceId: 'a'.repeat(32) },
-          summary: 'Failure observed.',
-        },
-      ],
-      missing: [],
-      digest: 'fixture',
-    };
+    const source = telemetryPack();
     const out = (await evidence.observe(
       'get_telemetry_evidence',
       { id: 'i1' },
       investigationEvidence(source, 'i1')
     )) as Observed;
     expect(out.error).toBeUndefined();
-    expect(evidence.entries().find(e => e.kind === 'observability')?.sections?.[0]).toMatchObject({
+    const handle = (out.data as { sections: Array<{ evidenceHandle: string }> }).sections[0]
+      .evidenceHandle;
+    expect(handle).toMatch(/^E\d+:s1:[0-9a-f]{12}$/);
+    expect(evidence.entries().find(e => e.handle === handle)?.sections?.[0]).toMatchObject({
       scopeVerified: true,
       identity: { traceId: 'a'.repeat(32), environment: 'prod' },
     });
+    expect(evidence.entries().find(e => e.kind === 'observability')?.sections).toBeUndefined();
     // Unrelated source reads cannot manufacture telemetry metadata merely by returning a similar field.
     await evidence.observe(
       'get_service',
@@ -62,6 +68,193 @@ describe('SquireEvidenceRegistry.observe', () => {
       { id: 'svc', name: 'Checkout', sections: source.sections }
     );
     expect(evidence.entries().find(e => e.id === 'svc')?.sections).toBeUndefined();
+  });
+
+  it('isolates a cited section from unrelated evidence and retires stale generations', async () => {
+    const evidence = registry();
+    const source = telemetryPack();
+    source.sections.push({
+      ...source.sections[0],
+      recipeId: 'other',
+      identity: { service: 'checkout', environment: 'staging' },
+    });
+    const observe = async () =>
+      (await evidence.observe(
+        'get_telemetry_evidence',
+        { id: 'i1' },
+        investigationEvidence(source, 'i1')
+      )) as {
+        data: { sections: Array<{ evidenceHandle: string }> };
+      };
+    const first = await observe();
+    const handle = first.data.sections[0].evidenceHandle;
+    const { renderDiagnosis } = await import('@/lib/intelligence/squire/investigation/engine');
+    const diagnose = (handles: string[]) =>
+      renderDiagnosis(
+        {
+          summary: 'x',
+          hypotheses: [
+            {
+              title: 'Pool failure',
+              explanation: 'Timeouts observed.',
+              confidence: 0.9,
+              evidence: handles,
+            },
+          ],
+          nextChecks: [],
+        },
+        evidence.entries(),
+        { steps: 1, reads: 1 }
+      );
+    expect(diagnose([handle]).diagnosis.hypotheses[0].confidence).toBe(0.69);
+    expect(
+      diagnose(first.data.sections.map(s => s.evidenceHandle)).diagnosis.hypotheses[0].confidence
+    ).toBe(0.39);
+    expect(diagnose(['E1']).diagnosis.hypotheses[0].confidence).toBe(0.39);
+    source.generatedAt = '2026-12-06T10:01:00Z';
+    const refreshed = await observe();
+    expect(refreshed.data.sections[0].evidenceHandle).not.toBe(handle);
+    expect(diagnose([handle]).diagnosis.hypotheses).toHaveLength(0);
+    expect(evidence.notices().join(' ')).toContain('Earlier section handles are obsolete');
+    expect(evidence.sources()).toHaveLength(2); // Aliases never bypass the real source/permission cap.
+  });
+
+  it('does not mint a section citation when its named connection was not verified', async () => {
+    const evidence = registry();
+    const source = investigationEvidence(telemetryPack(), 'i1');
+    source.sections[0].connectionId = 'different-connection';
+    const out = (await evidence.observe('get_telemetry_evidence', { id: 'i1' }, source)) as {
+      data: { sections: Array<{ evidenceHandle?: string }> };
+    };
+    expect(out.data.sections[0].evidenceHandle).toBeUndefined();
+    expect(evidence.entries().some(e => e.sections?.length)).toBe(false);
+  });
+
+  it('keeps section enrichment inside the observation byte budget', async () => {
+    const evidence = registry();
+    const source = telemetryPack();
+    source.sections = Array.from({ length: 40 }, (_, i) => ({
+      ...source.sections[0],
+      recipeId: `trace-${i}`,
+      label: '界'.repeat(100),
+      summary: '界'.repeat(1000),
+    }));
+    const out = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1'),
+      5300
+    )) as { data: { sections: Array<{ evidenceHandle?: string }> } };
+    expect(out.data.sections.some(s => s.evidenceHandle)).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(out), 'utf8')).toBeLessThan(5300);
+    expect(evidence.sources()).toHaveLength(2);
+  });
+
+  it('retires section handles as soon as a failed follow-up reports a newer pack', async () => {
+    const evidence = registry();
+    const source = telemetryPack();
+    const out = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    )) as { data: { sections: Array<{ evidenceHandle: string }> } };
+    const old = out.data.sections[0].evidenceHandle;
+    await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1', section: 1, generatedAt: source.generatedAt },
+      { error: 'Pack changed', generatedAt: '2026-12-06T10:01:00Z' }
+    );
+    expect(evidence.entries().some(e => e.handle === old)).toBe(false);
+    const late = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    )) as { error: string };
+    expect(late.error).toContain('newer evidence pack');
+    expect(evidence.entries().some(e => e.sections?.length)).toBe(false);
+  });
+
+  it('does not restore an old pack that completes after a newer one', async () => {
+    const evidence = registry();
+    const source = telemetryPack();
+    source.generatedAt = '2026-12-06T10:01:00Z';
+    const newer = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    )) as { data: { sections: Array<{ evidenceHandle: string }> } };
+    const versions = evidence.sources().map(s => s.version);
+    source.generatedAt = '2026-12-06T10:00:00Z';
+    const late = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    )) as { error: string };
+    expect(late.error).toContain('newer evidence pack');
+    expect(evidence.entries().some(e => e.handle === newer.data.sections[0].evidenceHandle)).toBe(
+      true
+    );
+    expect(evidence.sources().map(s => s.version)).toEqual(versions);
+  });
+
+  it('enforces the source cap across concurrent visibility checks', async () => {
+    const evidence = registry();
+    await evidence.capture(
+      Array.from({ length: 31 }, (_, i) => ({ kind: 'incident' as const, id: `i${i}`, data: {} }))
+    );
+    const results = await Promise.all([
+      evidence.capture([{ kind: 'incident', id: 'next-a', data: {} }]),
+      evidence.capture([{ kind: 'incident', id: 'next-b', data: {} }]),
+    ]);
+    expect(evidence.sources()).toHaveLength(32);
+    expect(results.filter(result => result === null)).toHaveLength(1);
+    expect(evidence.verified).toBe(false);
+  });
+
+  it('rejects a mismatched incident and never trusts a supplied section handle', async () => {
+    const evidence = registry();
+    const forged = investigationEvidence(telemetryPack(), 'wrong-incident');
+    expect(await evidence.observe('get_telemetry_evidence', { id: 'i1' }, forged)).toMatchObject({
+      error: expect.any(String),
+    });
+    expect(evidence.sources()).toHaveLength(0);
+    const invalid = investigationEvidence(telemetryPack(), 'i1');
+    const section = invalid.sections[0] as unknown as Record<string, unknown>;
+    section.evidenceHandle = 'invented-handle';
+    section.status = 'invalid-status';
+    const out = (await registry().observe('get_telemetry_evidence', { id: 'i1' }, invalid)) as {
+      data: { sections: Array<{ evidenceHandle?: string }> };
+    };
+    expect(out.data.sections[0].evidenceHandle).toBeUndefined();
+  });
+
+  it('discards obsolete connections without exhausting or invalidating the current source budget', async () => {
+    const evidence = registry();
+    const source = telemetryPack();
+    source.generatedAt = '2026-12-06T10:01:00Z';
+    await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    );
+    await evidence.capture(
+      Array.from({ length: 30 }, (_, i) => ({
+        kind: 'service' as const,
+        id: `service-${i}`,
+        data: {},
+      }))
+    );
+    source.generatedAt = '2026-12-06T10:00:00Z';
+    source.sections[0].connection!.id = 'old-connection';
+    const late = (await evidence.observe(
+      'get_telemetry_evidence',
+      { id: 'i1' },
+      investigationEvidence(source, 'i1')
+    )) as { error: string };
+    expect(late.error).toContain('newer evidence pack');
+    expect(evidence.sources()).toHaveLength(32);
+    expect(evidence.verified).toBe(true);
+    expect(evidence.entries().filter(e => e.sections?.length)).toHaveLength(1);
   });
 
   it('cites a business service at its own page, not as a service', async () => {

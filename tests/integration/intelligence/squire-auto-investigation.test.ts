@@ -875,6 +875,48 @@ describe('squire auto-investigation', () => {
     expect(decision.costMicros).not.toBeNull();
   });
 
+  it('grounds a full investigation in the particular log section the model cited', async () => {
+    const { audit, high } = await setup({ ai: true });
+    await policy(audit, 'ON', [
+      rule('all', {}, { depth: 'INVESTIGATE', delivery: { targets: [] } }),
+    ]);
+    model.script = {
+      shift: () => {
+        const text = allText(model.requests.at(-1)!.body as Body);
+        if (text.includes('You are planning an incident investigation'))
+          return { content: JSON.stringify({ thought: 'Enough', calls: [], done: true }) };
+        const handle = /"label":"Error logs \(Datadog\)"[\s\S]*?"evidenceHandle":"([^"]+)"/.exec(
+          text
+        )?.[1];
+        return {
+          content: JSON.stringify({
+            summary: 'An unsupported headline must not bypass verification.',
+            hypotheses: [
+              {
+                title: 'Payment dependency timeout',
+                explanation: 'Logs report dependency timeouts.',
+                confidence: 0.9,
+                support: 'validated',
+                evidence: handle ? [handle] : [],
+              },
+            ],
+            nextChecks: ['Inspect the same request trace'],
+          }),
+        };
+      },
+      length: 0,
+    } as unknown as FakeServer['script'];
+    expect(await run(high.id)).toBe('ran');
+    const note = await db.squireProactiveNote.findUniqueOrThrow({
+      where: { incidentId_kind: { incidentId: high.id, kind: 'INVESTIGATION' } },
+    });
+    const answer = (note.content as { answer: string }).answer;
+    expect(answer).toContain('Payment dependency timeout** — confidence 69%');
+    expect(answer).toContain('scoped interpretation; cause unverified');
+    expect(answer).not.toContain('validated by system state');
+    expect(answer).not.toContain('An unsupported headline');
+  });
+
   it('investigates with the evidence pack as a first read', async () => {
     const { audit, high } = await setup({ ai: true });
     await policy(audit, 'ON', [

@@ -13,7 +13,7 @@ import { catchUpEvidence, type SquireCatchUp } from './catch-up';
 export type EvidenceSnapshot = SourceIdentity & {
   data: unknown;
   label?: string;
-  sections?: EvidenceSection[];
+  pack?: { incidentId: string; generation: string };
 };
 type Row = Record<string, unknown>;
 const row = (value: unknown): Row =>
@@ -187,9 +187,23 @@ export class SquireEvidenceRegistry {
       label: string;
       ref: string;
       tools: Set<string>;
-      sections?: EvidenceSection[];
     }
   >();
+  private readonly sectionEvidence = new Map<
+    string,
+    {
+      handle: string;
+      kind: SourceReference['kind'];
+      id: string;
+      label: string;
+      href: string;
+      tools: string[];
+      sections: EvidenceSection[];
+      incidentId: string;
+      generation: string;
+    }
+  >();
+  private readonly packGenerations = new Map<string, string>();
   private complete = true;
   private readonly coverageNotices = new Set<string>();
   notices(): string[] {
@@ -209,20 +223,39 @@ export class SquireEvidenceRegistry {
 
   /** `via`: the read tool the snapshots came back from, kept so live-state reads can be told apart. */
   async capture(snapshots: EvidenceSnapshot[], via?: string): Promise<SourceReference[] | null> {
-    const unique = [...new Map(snapshots.map(source => [sourceKey(source), source])).values()];
+    const obsolete = (snapshot: EvidenceSnapshot) => {
+      const current = snapshot.pack
+        ? this.packGenerations.get(snapshot.pack.incidentId)
+        : undefined;
+      return !!current && Date.parse(snapshot.pack!.generation) < Date.parse(current);
+    };
+    const unique = [
+      ...new Map(snapshots.map(source => [sourceKey(source), source])).values(),
+    ].filter(snapshot => !obsolete(snapshot));
     const additional = unique.filter(source => !this.captured.has(sourceKey(source)));
     if (this.captured.size + additional.length > MAX_EVIDENCE_SOURCES) {
       this.complete = false;
       return null;
     }
     const states = await readSourceStates(this.actor, unique);
-    if (unique.some(source => !states.has(sourceKey(source)))) {
+    const current = unique.filter(snapshot => !obsolete(snapshot));
+    if (current.some(source => !states.has(sourceKey(source)))) {
+      this.complete = false;
+      return null;
+    }
+    // Other reads may have filled the source budget while visibility was being checked.
+    if (
+      this.captured.size + current.filter(source => !this.captured.has(sourceKey(source))).length >
+      MAX_EVIDENCE_SOURCES
+    ) {
       this.complete = false;
       return null;
     }
     const observedAt = new Date().toISOString();
     const result: SourceReference[] = [];
-    for (const snapshot of unique) {
+    for (const snapshot of current) {
+      if (snapshot.pack && !this.advancePack(snapshot.pack.incidentId, snapshot.pack.generation))
+        continue;
       const version = sha256(JSON.stringify(snapshot.data));
       const existing = this.captured.get(sourceKey(snapshot));
       // Different views of the same source can have different snapshot digests.
@@ -254,16 +287,6 @@ export class SquireEvidenceRegistry {
         // The model sees this short handle; the uuid, digest and read time stay on the server.
         ref: existing?.ref ?? `E${this.captured.size + 1}`,
         tools: new Set([...(existing?.tools ?? []), ...(via ? [via] : [])]),
-        sections: snapshot.sections
-          ? [
-              ...new Map(
-                [...(existing?.sections ?? []), ...snapshot.sections].map(section => [
-                  `${section.connection?.id ?? 'builtin'}:${section.recipeId}`,
-                  section,
-                ])
-              ).values(),
-            ]
-          : existing?.sections,
       });
       result.push(source);
     }
@@ -330,7 +353,20 @@ export class SquireEvidenceRegistry {
           'Semantic search is unavailable. This does not establish that there are no matching incidents.'
         );
     }
-    if (object.error) return result;
+    if (object.error) {
+      const incidentId = row(input).id;
+      if (
+        name === 'get_telemetry_evidence' &&
+        typeof incidentId === 'string' &&
+        this.packGenerations.has(incidentId)
+      )
+        this.advancePack(incidentId, object.generatedAt);
+      return result;
+    }
+    if (name === 'get_telemetry_evidence' && object.incidentId !== row(input).id) {
+      this.complete = false;
+      return unavailable;
+    }
     const snapshots: EvidenceSnapshot[] = [];
     const add = (kind: SourceReference['kind'], data: Row, field = 'id') => {
       const id =
@@ -350,20 +386,10 @@ export class SquireEvidenceRegistry {
         id,
         data,
         label: String(data.title ?? data.name ?? data.summary ?? id),
-        ...(name === 'get_telemetry_evidence'
-          ? {
-              sections: rows(object.sections).flatMap(section => {
-                if (kind === 'observability' && section.connectionId !== id) return [];
-                const {
-                  ref: _ref,
-                  connectionId: _connectionId,
-                  connectionName: _connectionName,
-                  ...raw
-                } = section;
-                const checked = evidenceSectionSchema.safeParse(raw);
-                return checked.success ? [checked.data] : [];
-              }),
-            }
+        ...(name === 'get_telemetry_evidence' &&
+        typeof object.incidentId === 'string' &&
+        typeof object.generatedAt === 'string'
+          ? { pack: { incidentId: object.incidentId, generation: object.generatedAt } }
           : {}),
       });
     };
@@ -554,24 +580,128 @@ export class SquireEvidenceRegistry {
     }
     // The cap bounds citations, not answers: past it the data is still returned, citing only sources this turn
     // already holds, and the answer is no longer fully verified.
-    const fresh = new Set(snapshots.map(sourceKey).filter(key => !this.captured.has(key))).size;
+    const activeSnapshots = snapshots.filter(snapshot => {
+      const generation = snapshot.pack
+        ? this.packGenerations.get(snapshot.pack.incidentId)
+        : undefined;
+      return !generation || Date.parse(snapshot.pack!.generation) >= Date.parse(generation);
+    });
+    const fresh = new Set(activeSnapshots.map(sourceKey).filter(key => !this.captured.has(key)))
+      .size;
     const citable =
       this.captured.size + fresh > MAX_EVIDENCE_SOURCES
-        ? snapshots.filter(source => this.captured.has(sourceKey(source)))
-        : snapshots;
-    if (citable !== snapshots) {
+        ? activeSnapshots.filter(source => this.captured.has(sourceKey(source)))
+        : activeSnapshots;
+    if (citable !== activeSnapshots) {
       this.complete = false;
       this.coverageNotices.add(OVER_CAP_NOTICE);
     }
     const evidence = await this.capture(citable, name);
     if (!evidence) return unavailable;
-    const refs = evidence.map(source => ({
-      handle: this.captured.get(sourceKey(source))!.ref,
-      kind: source.kind,
-      id: source.id,
-    }));
+    const currentGeneration =
+      typeof object.incidentId === 'string'
+        ? this.packGenerations.get(object.incidentId)
+        : undefined;
+    if (
+      name === 'get_telemetry_evidence' &&
+      currentGeneration &&
+      typeof object.generatedAt === 'string' &&
+      Date.parse(object.generatedAt) < Date.parse(currentGeneration)
+    )
+      return {
+        error: 'A newer evidence pack was already read; use the current section handles.',
+        generatedAt: currentGeneration,
+      };
+    const refs = evidence
+      .filter(source => name !== 'get_telemetry_evidence' || source.kind === 'incident')
+      .map(source => ({
+        handle: this.captured.get(sourceKey(source))!.ref,
+        kind: source.kind,
+        id: source.id,
+      }));
+    const displayed =
+      name === 'get_telemetry_evidence' ? this.sectionCitations(input, result, evidence) : result;
     // Handles first: if the envelope cuts the text, the model still has what it may cite.
-    return { evidence: refs, ...(truncated ? { truncated: true } : {}), data: result };
+    return { evidence: refs, ...(truncated ? { truncated: true } : {}), data: displayed };
+  }
+
+  /** Retire obsolete claims; an older read completing late must never roll back the ledger. */
+  private advancePack(incidentId: string, generation: unknown): boolean {
+    if (
+      typeof generation !== 'string' ||
+      generation.length > 40 ||
+      !Number.isFinite(Date.parse(generation))
+    )
+      return false;
+    const previous = this.packGenerations.get(incidentId);
+    if (previous && Date.parse(generation) < Date.parse(previous)) return false;
+    if (previous && previous !== generation) {
+      for (const [key, entry] of this.sectionEvidence)
+        if (entry.incidentId === incidentId) this.sectionEvidence.delete(key);
+      this.coverageNotices.add(
+        'The evidence pack changed. Earlier section handles are obsolete; cite the latest section handles.'
+      );
+    }
+    this.packGenerations.set(incidentId, generation);
+    return true;
+  }
+
+  /** Exact, generation-bound sections share their real incident/connection authorization sources. */
+  private sectionCitations(input: unknown, result: unknown, verified: SourceReference[]): unknown {
+    const object = row(result);
+    const incidentId = row(input).id;
+    const generation = object.generatedAt;
+    if (
+      typeof incidentId !== 'string' ||
+      object.incidentId !== incidentId ||
+      typeof generation !== 'string' ||
+      generation.length > 40 ||
+      !Number.isFinite(Date.parse(generation))
+    )
+      return result;
+    const incident = verified.find(
+      source => source.kind === 'incident' && source.id === incidentId
+    );
+    if (!incident) return result;
+    const base = this.captured.get(sourceKey(incident))!;
+    if (!this.advancePack(incidentId, generation)) return result;
+    const sections = rows(object.sections).map(section => {
+      const { evidenceHandle: _untrustedHandle, ...clean } = section;
+      const { ref, connectionId: _connectionId, connectionName: _connectionName, ...raw } = clean;
+      if (typeof ref !== 'string' || !/^s(?:[1-9]|[1-3]\d|40)$/.test(ref)) return clean;
+      const key = `${incidentId}:${ref}`;
+      this.sectionEvidence.delete(key);
+      const parsed = evidenceSectionSchema.safeParse(raw);
+      if (!parsed.success) return clean;
+      const data = parsed.data;
+      if (
+        data.connection &&
+        !verified.some(
+          source => source.kind === 'observability' && source.id === data.connection!.id
+        )
+      )
+        return clean;
+      if (!this.sectionEvidence.has(key) && this.sectionEvidence.size >= 40) {
+        this.coverageNotices.add(
+          'The section citation limit was reached; further reads cannot strengthen a claim without a section citation.'
+        );
+        return clean;
+      }
+      const handle = `${base.ref}:${ref}:${sha256(JSON.stringify([generation, data])).slice(0, 12)}`;
+      this.sectionEvidence.set(key, {
+        handle,
+        kind: 'incident',
+        id: incidentId,
+        label: data.label,
+        href: `/incidents/${encodeURIComponent(incidentId)}`,
+        tools: ['get_telemetry_evidence'],
+        sections: [data],
+        incidentId,
+        generation,
+      });
+      return { ...clean, evidenceHandle: handle };
+    });
+    return { ...object, sections };
   }
 
   /**
@@ -587,7 +717,7 @@ export class SquireEvidenceRegistry {
     tools: string[];
     sections?: EvidenceSection[];
   }> {
-    return [...this.captured.values()].map(({ source, label, ref, tools, sections }) => {
+    const sources = [...this.captured.values()].map(({ source, label, ref, tools }) => {
       const prefix = prefixes.get(source.kind);
       return {
         // The short handle the model saw; it is only ever resolved back through this turn's ledger.
@@ -597,9 +727,14 @@ export class SquireEvidenceRegistry {
         label,
         href: prefix ? `${prefix}${encodeURIComponent(source.id)}` : null,
         tools: [...tools],
-        ...(sections ? { sections } : {}),
       };
     });
+    return [
+      ...sources,
+      ...[...this.sectionEvidence.values()].map(
+        ({ incidentId: _incidentId, generation: _generation, ...entry }) => entry
+      ),
+    ];
   }
 
   /** A readable but unretrieved URL never becomes a citation. */

@@ -251,6 +251,7 @@ const PLANNER_RULES = [
 const DIAGNOSIS_RULES = [
   'Conclude the incident investigation from the evidence below only.',
   'Return up to 5 hypotheses ranked by likelihood. For each give a short title, an explanation that says what evidence supports or weakens it, a confidence between 0 and 1, and the evidence handles (the "handle" values in the results) that support it.',
+  'When a telemetry section has evidenceHandle, cite that exact handle. Whole-incident and connection handles prove a read, not the contents of every section. Obsolete section handles cannot support a claim.',
   'Only cite handles that appear in the evidence. A hypothesis without supporting evidence should not be listed.',
   'For each also give "support": "speculation" (no direct evidence), "pattern_match" (looks like a past incident), "supported" (evidence points to it), "validated" (system state confirms it), "alternatives_ruled_out" (validated and the other hypotheses were checked and excluded), or "contradicted" (evidence argues against it). Try to disprove the leading hypothesis before rating it; keep contradicted ones in the list so the responder sees what was ruled out.',
   'Then list up to 5 next checks a responder should run to confirm or rule out the top hypotheses.',
@@ -302,6 +303,8 @@ interface Observation {
   ok: boolean;
   test?: string;
   pinned?: boolean;
+  pack?: { incidentId: string; generation: string };
+  superseded?: boolean;
 }
 
 /**
@@ -312,9 +315,10 @@ const ONCE_PER_RUN: ReadonlySet<string> = new Set(['get_telemetry_evidence']);
 
 function observationContext(observations: Observation[]): string {
   if (observations.length === 0) return 'No evidence has been read yet.';
-  const full = observations.map(
-    item =>
-      `[step ${item.step}] ${item.tool}(${item.input})${item.ok ? '' : ' FAILED'}${item.test ? `\nProposed test (expectation, not evidence): ${item.test}` : ''}\n${item.text}`
+  const full = observations.map(item =>
+    item.superseded
+      ? `[step ${item.step}] ${item.tool} — obsolete evidence generation; do not use its sections.`
+      : `[step ${item.step}] ${item.tool}(${item.input})${item.ok ? '' : ' FAILED'}${item.test ? `\nProposed test (expectation, not evidence): ${item.test}` : ''}\n${item.text}`
   );
   // Keep the most recent results whole and reduce older ones to their call line once over budget.
   let total = full.reduce((sum, text) => sum + text.length, 0);
@@ -592,9 +596,11 @@ export async function* runInvestigation(
     ? `Incident id: ${input.context.incidentId}\nQuestion: ${input.question}`
     : `Question: ${input.question}`;
   const observations: Observation[] = [];
+  const latestPacks = new Map<string, string>();
   const steps: SquireInvestigationStep[] = [];
   const seen = new Set<string>();
   let deferred: InvestigationPlan['calls'] = [];
+  let deferredTest: InvestigationPlan['test'];
   // The conclusion's prompt is the preamble, its rules, the question, the handles and the evidence context
   // (bounded by contextChars), plus its output allowance. Reserved from the start so a limit never leaves the
   // run without room to conclude.
@@ -633,7 +639,13 @@ export async function* runInvestigation(
     let plan: InvestigationPlan;
     const fixed = index === 1 ? (input.firstReads ?? []) : [];
     if (deferred.length > 0) {
-      plan = { thought: 'Completing deferred evidence reads', calls: deferred, done: false };
+      plan = {
+        thought: 'Completing deferred evidence reads',
+        calls: deferred,
+        done: false,
+        ...(deferredTest ? { test: deferredTest } : {}),
+      };
+      deferredTest = undefined;
       deferred = [];
     } else if (fixed.length > 0) {
       plan = {
@@ -653,7 +665,9 @@ export async function* runInvestigation(
           ].join('\n\n')
         ),
       ];
-      const estimate = estimateTokens(messages.map(item => item.content).join('\n')) + 600;
+      const estimate =
+        estimateTokens(messages.map(item => item.content).join('\n')) +
+        outputTokensFor('squire.plan');
       // This step's reads add handles; keep room for them in the conclusion too.
       const handlesAfter = input.ledger.entries().length + maxParallel * 4;
       if (tokens + estimate + conclusionCost(handlesAfter) > ceiling) {
@@ -694,6 +708,13 @@ export async function* runInvestigation(
         break;
       }
     }
+    if (plan.done && plan.calls.length > 0) {
+      pending = plan.calls
+        .filter(call => tools.has(call.tool))
+        .map(call => `${input.labels[call.tool] ?? call.tool} (${oneLine(call.input, 80)})`);
+      stop = 'planner_unusable';
+      break;
+    }
     const proposed = new Set<string>();
     const calls = plan.calls
       .map(call => ({ tool: call.tool, raw: call.input, input: parseCallInput(call.input) }))
@@ -718,6 +739,7 @@ export async function* runInvestigation(
       .slice(maxParallel)
       .map(call => `${input.labels[call.tool] ?? call.tool} (${oneLine(call.raw, 80)})`);
     deferred = calls.slice(maxParallel).map(call => ({ tool: call.tool, input: call.raw }));
+    deferredTest = deferred.length ? plan.test : undefined;
     const batch = calls.slice(0, maxParallel);
     if (plan.done || batch.length === 0) {
       stop = plan.done ? 'concluded' : 'no_useful_reads';
@@ -749,14 +771,53 @@ export async function* runInvestigation(
       const enveloped = input.envelope(result.value);
       const text = typeof enveloped === 'string' ? enveloped : JSON.stringify(enveloped);
       const max = observationCharsFor(result.call.tool);
+      const root = result.value && typeof result.value === 'object' ? result.value : {};
+      const nested = Reflect.get(root, 'data');
+      const data = nested && typeof nested === 'object' ? nested : root;
+      const incidentId = Reflect.get(result.call.input as object, 'id');
+      const generation = Reflect.get(data, 'generatedAt');
+      const pack =
+        result.call.tool === 'get_telemetry_evidence' &&
+        typeof incidentId === 'string' &&
+        typeof generation === 'string' &&
+        generation.length <= 40 &&
+        Number.isFinite(Date.parse(generation))
+          ? { incidentId, generation }
+          : undefined;
+      let superseded = false;
+      if (pack) {
+        const previous = latestPacks.get(pack.incidentId);
+        superseded = !!previous && Date.parse(pack.generation) < Date.parse(previous);
+        if (!superseded) {
+          latestPacks.set(pack.incidentId, pack.generation);
+          observations.forEach(item => {
+            if (
+              item.pack?.incidentId === pack.incidentId &&
+              item.pack.generation !== pack.generation
+            ) {
+              item.pinned = false;
+              item.superseded = true;
+            }
+          });
+        }
+      }
+      const pinned =
+        result.ok &&
+        !superseded &&
+        ONCE_PER_RUN.has(result.call.tool) &&
+        !Object.hasOwn(result.call.input as object, 'section');
+      // Refreshes supersede the old overview; pinning every version defeats the context ceiling.
+      if (pinned)
+        observations.forEach(item => {
+          item.pinned = false;
+        });
       observations.push({
         step: index,
         tool: result.call.tool,
         input: oneLine(result.call.raw, 160),
         ok: result.ok,
-        pinned:
-          ONCE_PER_RUN.has(result.call.tool) &&
-          !Object.hasOwn(result.call.input as object, 'section'),
+        pinned,
+        ...(pack ? { pack, superseded } : {}),
         ...(plan.test
           ? {
               test: oneLine(
@@ -779,7 +840,10 @@ export async function* runInvestigation(
 
   const ledger = input.ledger.entries();
   const meta = { steps: steps.length, reads };
-  if (stop === 'concluded' && (!observations.some(item => item.ok) || ledger.length === 0))
+  if (
+    stop === 'concluded' &&
+    (!observations.some(item => item.ok && !item.superseded) || ledger.length === 0)
+  )
     stop = 'no_evidence';
   // Reaching the step or token limit still concludes from what was read (room was kept for it); only a
   // cancel, a refusal or a planner failure ends without a conclusion. Nothing read means nothing to conclude.
@@ -799,7 +863,7 @@ export async function* runInvestigation(
     };
 
   // A reserved conclusion slot is not a license to diagnose failed reads or uncitable data.
-  if (!observations.some(item => item.ok) || ledger.length === 0)
+  if (!observations.some(item => item.ok && !item.superseded) || ledger.length === 0)
     return {
       answer: renderPartial('no_evidence', steps, ledger, pending),
       partial: true,

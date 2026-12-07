@@ -50,9 +50,13 @@ The evidence handoff preserves exact identities, scope, units, partial coverage 
 overview reserves space across signals. Its `sectionRefs` index lets the planner retrieve a particular
 omitted or excerpted section from the saved pack without another vendor request. Section reads must
 match the overview’s generation timestamp; if a reassessment changed the pack, Squire refreshes the
-overview before selecting a section. Deferred reads run in
+overview before selecting a section. Each retained section receives an exact citation bound to that
+generation; reading a connection does not establish that every section supports a claim. Old section
+citations and observations are retired when a newer generation arrives, including when an older read
+finishes late. Deferred reads run in
 later batches within the existing step, time and token limits. Recent-change reads initiated for an
-incident use that incident's service and onset rather than unrelated recent changes.
+incident use that incident's service and onset rather than unrelated recent changes. Connector follow-up
+queries also default to the reported alert onset, falling back to incident opening when it is unavailable.
 
 Stopping because of a deadline, unusable planner output, no eligible new reads or a budget limit remains
 visible in the answer. A run with no usable evidence returns a partial collection result rather than

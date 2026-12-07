@@ -26,7 +26,9 @@ export function investigationEvidence(
     detailNotice:
       'Summaries are excerpts; large structured results may be omitted. Use sectionRefs for a focused read or the approved connection tool for full details.',
   };
-  const fits = () => Buffer.byteLength(JSON.stringify(output), 'utf8') <= maxBytes;
+  // Reserve each server-minted section handle before selecting rows, so enrichment cannot cut the result.
+  const fits = () =>
+    Buffer.byteLength(JSON.stringify(output), 'utf8') + output.sections.length * 96 <= maxBytes;
   const groups = new Map<string, Array<{ section: EvidenceSection; index: number }>>();
   pack.sections.forEach((section, index) => {
     const refs = (Reflect.get(output.sectionRefs, section.signal) as string[] | undefined) ?? [];

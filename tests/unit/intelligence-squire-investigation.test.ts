@@ -343,6 +343,133 @@ describe('investigation loop', () => {
     );
   });
 
+  it('does not accept done alongside unexecuted reads as a successful plan', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      { thought: 'done but read more', calls: [call('list_alerts')], done: true },
+    ]);
+    const diagnoser = scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]);
+    const { outcome } = await drain(
+      runInvestigation(
+        inputFor(h, planner, diagnoser, {
+          firstReads: [{ tool: 'get_service', input: { id: 'x' } }],
+        })
+      )
+    );
+    expect(outcome.stop).toBe('planner_unusable');
+    expect(outcome.reads).toBe(1);
+    expect(outcome.answer).toContain('list_alerts');
+    expect(outcome.answer).toContain('planner returned unusable output');
+  });
+
+  it('carries the discriminating test onto reads deferred to another batch', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      {
+        thought: 'compare',
+        test: {
+          hypothesis: 'Pool exhausted',
+          alternative: 'Network timeout',
+          expectedResult: 'Distinctive pool wait pattern',
+        },
+        calls: [
+          'get_alert_payload',
+          'get_recent_changes',
+          'get_service',
+          'get_slo_status',
+          'list_alerts',
+        ].map(tool => call(tool)),
+        done: false,
+      },
+      { thought: 'done', calls: [], done: true },
+    ]);
+    await drain(
+      runInvestigation(
+        inputFor(h, planner, scriptedPort([{ summary: 's', hypotheses: [], nextChecks: [] }]))
+      )
+    );
+    const context = String(planner.requests.at(-1)!.messages[1].content);
+    const deferred = context.slice(context.indexOf('[step 2] list_alerts'));
+    expect(deferred).toContain('Distinctive pool wait pattern');
+    expect(deferred).toContain('expectation, not evidence');
+  });
+
+  it('pins only the newest overview so refreshes cannot defeat the context bound', async () => {
+    const h = harness();
+    let reads = 0;
+    const planner = scriptedPort([
+      ...Array.from({ length: 9 }, (_, i) => ({
+        thought: 'refresh',
+        calls: [call('get_telemetry_evidence', { id: 'i1', generatedAt: String(i) })],
+        done: false,
+      })),
+      { thought: 'done', calls: [], done: true },
+    ]);
+    await drain(
+      runInvestigation(
+        inputFor(h, planner, scriptedPort([]), {
+          tools: [
+            {
+              name: 'get_telemetry_evidence',
+              description: 'pack',
+              kind: 'READ',
+              inputSchema: { type: 'object' },
+              execute: async () => ({ data: 'x'.repeat(5400) + ` PACK-${reads++}` }),
+            },
+          ],
+        })
+      )
+    );
+    const context = String(planner.requests.at(-1)!.messages[1].content);
+    expect(context.length).toBeLessThan(INVESTIGATION_LIMITS.contextChars + 1000);
+    expect(context).toContain('PACK-8');
+    expect(context).not.toContain('PACK-0');
+  });
+
+  it('does not show obsolete pack contents when responses arrive out of generation order', async () => {
+    const h = harness();
+    const planner = scriptedPort([
+      {
+        thought: 'read versions',
+        calls: [
+          call('get_telemetry_evidence', { id: 'i1', generatedAt: '2026-12-06T10:01:00Z' }),
+          call('get_telemetry_evidence', { id: 'i1', generatedAt: '2026-12-06T10:00:00Z' }),
+        ],
+        done: false,
+      },
+      { thought: 'done', calls: [], done: true },
+    ]);
+    await drain(
+      runInvestigation(
+        inputFor(h, planner, scriptedPort([]), {
+          tools: [
+            {
+              name: 'get_telemetry_evidence',
+              description: 'pack',
+              kind: 'READ',
+              inputSchema: { type: 'object' },
+              execute: async input => {
+                const generation = (input as { generatedAt: string }).generatedAt;
+                return {
+                  data: {
+                    generatedAt: generation,
+                    summary: generation.endsWith('01:00Z')
+                      ? 'CURRENT-CONTENTS'
+                      : 'OBSOLETE-CONTENTS',
+                  },
+                };
+              },
+            },
+          ],
+        })
+      )
+    );
+    const context = String(planner.requests.at(-1)!.messages[1].content);
+    expect(context).toContain('CURRENT-CONTENTS');
+    expect(context).not.toContain('OBSOLETE-CONTENTS');
+    expect(context).toContain('obsolete evidence generation');
+  });
+
   it('uses the DIAGNOSE capability for the conclusion and passes evidence handles to it', async () => {
     const h = harness();
     const planner = scriptedPort([
