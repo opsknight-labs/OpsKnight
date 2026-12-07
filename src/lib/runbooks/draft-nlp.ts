@@ -6,7 +6,14 @@ export type RunbookDraftPreset = {
   id: string;
   label: string;
   description: string;
-  steps: Array<{ type: RunbookStepType; name: string; waitSeconds?: number }>;
+  steps: Array<{
+    type: RunbookStepType;
+    name: string;
+    waitSeconds?: number;
+    config?: Record<string, unknown>;
+    riskClass?: RunbookStepDefinition['riskClass'];
+    requiresApproval?: boolean;
+  }>;
 };
 
 export const RUNBOOK_DRAFT_PRESETS: readonly RunbookDraftPreset[] = [
@@ -27,7 +34,13 @@ export const RUNBOOK_DRAFT_PRESETS: readonly RunbookDraftPreset[] = [
     steps: [
       { type: 'LINUX_DIAGNOSTICS', name: 'Capture baseline host diagnostics' },
       { type: 'APPROVAL', name: 'Approve service restart' },
-      { type: 'SYSTEMD', name: 'Restart target service' },
+      {
+        type: 'SYSTEMD',
+        name: 'Restart target service',
+        riskClass: 'NON_IDEMPOTENT',
+        requiresApproval: true,
+        config: { action: 'restart', unit: 'api.service' },
+      },
       { type: 'WAIT', name: 'Wait for process warm-up', waitSeconds: 15 },
       { type: 'HTTP', name: 'Verify service health endpoint' },
     ],
@@ -74,6 +87,7 @@ function classifyClause(clause: string): {
   type: RunbookStepType;
   waitSeconds?: number;
   method?: string;
+  systemdAction?: 'status' | 'restart';
 } {
   const lower = clause.toLowerCase().replace(/\s+/g, ' ').trim();
   if (/\b(approve|approval|confirm|sign[\s-]?off|authorize)\b/.test(lower)) {
@@ -94,8 +108,11 @@ function classifyClause(clause: string): {
   if (/\b(docker|container|containers)\b/.test(lower)) {
     return { type: 'DOCKER' };
   }
-  if (/\b(systemd|systemctl|daemon|restart service|service status|nginx|postgres)\b/.test(lower)) {
-    return { type: 'SYSTEMD' };
+  if (/\b(systemd|systemctl|daemon|restart|service status|nginx|postgres)\b/.test(lower)) {
+    return {
+      type: 'SYSTEMD',
+      systemdAction: /\b(restart|reload)\b/.test(lower) ? 'restart' : 'status',
+    };
   }
   if (/\b(diagnostic|diagnostics|cpu|memory|disk|uptime|top|iostat)\b/.test(lower)) {
     return { type: 'LINUX_DIAGNOSTICS' };
@@ -119,13 +136,15 @@ export function buildPresetSteps(
   const used = new Set(existingKeys);
   return preset.steps.map(spec => {
     const step = newBuilderStep(spec.type, nextUniqueKey(used));
-    const config = { ...step.config };
+    const config = { ...step.config, ...spec.config };
     if (spec.type === 'WAIT' && spec.waitSeconds) {
       config.durationSeconds = spec.waitSeconds;
     }
     return {
       ...step,
       name: spec.name,
+      ...(spec.riskClass ? { riskClass: spec.riskClass } : {}),
+      ...(spec.requiresApproval !== undefined ? { requiresApproval: spec.requiresApproval } : {}),
       config,
     };
   });
@@ -158,9 +177,15 @@ export function draftRunbookStepsFromText(
     if (classified.type === 'HTTP' && classified.method) {
       config.method = classified.method;
     }
+    if (classified.type === 'SYSTEMD' && classified.systemdAction === 'restart') {
+      config.action = 'restart';
+    }
     return {
       ...step,
       name: capitalizeClause(clause),
+      ...(classified.systemdAction === 'restart'
+        ? { riskClass: 'NON_IDEMPOTENT' as const, requiresApproval: true }
+        : {}),
       config,
     };
   });

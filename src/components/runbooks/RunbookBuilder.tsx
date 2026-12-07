@@ -69,6 +69,26 @@ import { setRunbookBuilderDirty } from '@/lib/runbooks/builder-dirty';
 import { JsonCodeEditor } from './builder/JsonCodeEditor';
 import { localId } from '@/lib/local-id';
 
+function rebaseDraftSteps(
+  stepsToAdd: RunbookStepDefinition[],
+  existingKeys: Iterable<string>
+): RunbookStepDefinition[] {
+  const used = new Set(existingKeys);
+  return stepsToAdd.map(step => {
+    if (!used.has(step.key)) {
+      used.add(step.key);
+      return step;
+    }
+    let idx = used.size + 1;
+    while (used.has(`step_${idx}`)) {
+      idx++;
+    }
+    const nextKey = `step_${idx}`;
+    used.add(nextKey);
+    return { ...step, key: nextKey };
+  });
+}
+
 function firstSchemaIssue(result: {
   success: boolean;
   error?: { issues: { path: PropertyKey[]; message: string }[] };
@@ -430,12 +450,25 @@ export default function RunbookBuilder({
   function appendDraftSteps(stepsToAdd: RunbookStepDefinition[], note: string) {
     if (stepsToAdd.length === 0) return;
     const newIds = stepsToAdd.map(() => localId());
-    const nextDef = { ...definition, steps: [...definition.steps, ...stepsToAdd] };
-    setDefinition(nextDef);
+    setEditor(prev => {
+      const mergedSteps = rebaseDraftSteps(stepsToAdd, existingRunbookStepKeys(prev.definition));
+      return {
+        ...prev,
+        definition: { ...prev.definition, steps: [...prev.definition.steps, ...mergedSteps] },
+      };
+    });
     setStepIdentities(prev => [...prev, ...newIds]);
     setSelectedStepId(newIds[0] ?? null);
     if (!unappliedJson) {
-      setAdvancedDefinition(JSON.stringify(nextDef, null, 2));
+      setAdvancedDefinition(prevJson => {
+        try {
+          const parsed = JSON.parse(prevJson) as RunbookDefinition;
+          const merged = rebaseDraftSteps(stepsToAdd, existingRunbookStepKeys(parsed));
+          return JSON.stringify({ ...parsed, steps: [...parsed.steps, ...merged] }, null, 2);
+        } catch {
+          return prevJson;
+        }
+      });
     }
     setDirty(true);
     setDraftFeedback(note);
@@ -606,7 +639,7 @@ export default function RunbookBuilder({
               stepIdentities={stepIdentities}
               selectedIndex={selectedStepIndex}
               stepErrors={stepErrors}
-              readOnly={readOnly}
+              readOnly={readOnly || draftBusy}
               onSelectStep={handleSelectStep}
               onMoveStep={moveStep}
               onDuplicateStep={duplicateStep}
@@ -702,7 +735,7 @@ export default function RunbookBuilder({
                   })
                 }
                 errors={stepErrors.get(selectedStepIndex) ?? {}}
-                readOnly={readOnly}
+                readOnly={readOnly || draftBusy}
                 onChange={patch => updateStep(selectedStepIndex, patch)}
               />
             </div>

@@ -15,6 +15,13 @@ describe('runbook draft-nlp', () => {
     expect(steps.some(step => step.type === 'WAIT' && step.config.durationSeconds === 15)).toBe(
       true
     );
+    const restartStep = steps.find(step => step.type === 'SYSTEMD');
+    expect(restartStep).toMatchObject({
+      type: 'SYSTEMD',
+      riskClass: 'NON_IDEMPOTENT',
+      requiresApproval: true,
+      config: { action: 'restart', unit: 'api.service' },
+    });
   });
 
   it('parses comma/arrow clauses into typed runbook steps at 0 tokens', () => {
