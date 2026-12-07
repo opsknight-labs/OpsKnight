@@ -223,4 +223,35 @@ describe('IncidentsFilters', () => {
     fireEvent.click(screen.getByRole('button', { name: /Resolved · 24h/i }));
     expect(push).toHaveBeenCalledWith('/incidents?filter=resolved', { scroll: false });
   });
+
+  it('parses natural quick-jump queries at 0 tokens and validates empty input', () => {
+    render(
+      <IncidentsFilters
+        currentFilter="all"
+        currentPriority="all"
+        currentUrgency="all"
+        currentSort="newest"
+        currentSearch=""
+        services={[{ id: 'svc-chk', name: 'Checkout' }]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /quick jump/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/enter a filter phrase/i);
+    expect(push).not.toHaveBeenCalled();
+
+    const input = screen.getByLabelText(/quick filter phrase/i);
+    fireEvent.change(input, { target: { value: 'p1 unassigned Checkout' } });
+    expect(screen.getByLabelText(/matched filters preview/i)).toHaveTextContent('P1 Critical');
+    expect(screen.getByLabelText(/matched filters preview/i)).toHaveTextContent('Unassigned');
+    expect(screen.getByLabelText(/matched filters preview/i)).toHaveTextContent('Service: Checkout');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(push).toHaveBeenCalledWith(
+      '/incidents?serviceId=svc-chk&priority=P1&assignee=unassigned',
+      { scroll: false }
+    );
+  });
 });

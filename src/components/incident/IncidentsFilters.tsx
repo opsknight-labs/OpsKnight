@@ -20,8 +20,22 @@ import {
   CommandList,
 } from '@/components/ui/shadcn/command';
 import { Button } from '@/components/ui/shadcn/button';
+import { Input } from '@/components/ui/shadcn/input';
 import { FilterBar, FilterChip, FilterField } from '@/components/patterns';
-import { Server, Check, ChevronDown, Clock, Eye, Layers, Siren } from 'lucide-react';
+import {
+  buildIncidentSmartJumpHref,
+  parseIncidentSmartQuery,
+} from '@/lib/incidents/smart-query';
+import {
+  Server,
+  Check,
+  ChevronDown,
+  Clock,
+  Eye,
+  Layers,
+  Siren,
+  SlidersHorizontal,
+} from 'lucide-react';
 
 type IncidentsFiltersProps = {
   currentFilter: string;
@@ -69,6 +83,9 @@ export default function IncidentsFilters({
   const { buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [isPending, startTransition] = useTransition();
   const [serviceOpen, setServiceOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickText, setQuickText] = useState('');
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   const updateParams = useCallback(
     (updates: Record<string, string>, { replace = false }: { replace?: boolean } = {}) => {
@@ -458,11 +475,118 @@ export default function IncidentsFilters({
     </>
   );
 
-  const actions = isPending ? (
-    <span role="status" className="animate-pulse text-xs text-muted-foreground">
-      Loading…
-    </span>
-  ) : undefined;
+  const quickPreview = parseIncidentSmartQuery(quickText, { teams, services });
+
+  const handleQuickSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!quickText.trim()) {
+      setQuickError('Enter a filter phrase, e.g. p1 unassigned checkout.');
+      return;
+    }
+    const parsed = parseIncidentSmartQuery(quickText, { teams, services });
+    if (Object.keys(parsed.filters).length === 0) {
+      setQuickError('No matching filter or search keywords found.');
+      return;
+    }
+    resetPendingQuery();
+    setQuickOpen(false);
+    setQuickText('');
+    setQuickError(null);
+    startTransition(() => {
+      router.push(buildIncidentSmartJumpHref(parsed.filters), { scroll: false });
+    });
+  };
+
+  const actions = (
+    <div className="flex items-center gap-2">
+      {isPending && (
+        <span role="status" className="animate-pulse text-xs text-muted-foreground">
+          Loading…
+        </span>
+      )}
+      <Popover
+        open={quickOpen}
+        onOpenChange={nextOpen => {
+          setQuickOpen(nextOpen);
+          if (!nextOpen) setQuickError(null);
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 gap-1.5 bg-background px-2.5 text-xs font-medium hover:border-foreground/25 hover:bg-background"
+            data-testid="incidents-quick-jump-trigger"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>Quick jump</span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          className="w-[min(22rem,calc(100vw-2rem))] p-3 shadow-lg"
+          data-testid="incidents-quick-jump-popover"
+        >
+          <form onSubmit={handleQuickSubmit} className="space-y-2.5">
+            <div className="space-y-1">
+              <label
+                htmlFor="incident-quick-jump-input"
+                className="block text-xs font-medium text-foreground"
+              >
+                Quick filter phrase
+              </label>
+              <p className="text-[11px] leading-snug text-muted-foreground">
+                Combine priority, status, team, service, or unassigned at 0 tokens.
+              </p>
+            </div>
+            <Input
+              id="incident-quick-jump-input"
+              value={quickText}
+              onChange={event => {
+                setQuickText(event.target.value);
+                if (quickError) setQuickError(null);
+              }}
+              placeholder="e.g. p1 unassigned checkout"
+              className="h-9 text-xs"
+              autoFocus
+            />
+            {quickPreview.chips.length > 0 && (
+              <div className="flex flex-wrap gap-1" aria-label="Matched filters preview">
+                {quickPreview.chips.map(chip => (
+                  <span
+                    key={chip}
+                    className="inline-flex items-center rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            )}
+            {quickError && (
+              <p role="alert" className="text-[11px] font-medium text-destructive">
+                {quickError}
+              </p>
+            )}
+            <div className="flex items-center justify-end gap-1.5 pt-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2 text-xs"
+                onClick={() => setQuickOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" className="h-8 px-2.5 text-xs">
+                Apply
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
 
   return (
     <div>

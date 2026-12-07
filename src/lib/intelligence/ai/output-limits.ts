@@ -59,6 +59,10 @@ export const AI_OUTPUT_TOKENS = {
   // An announcement, maintenance notice, or starter runbook drafted from a short description.
   'status-pages.announcement-draft': 400,
   'runbooks.draft-steps': 450,
+  // Compact responder resolution note, action-item prioritization, and deploy risk summaries.
+  'incidents.resolution-draft': 180,
+  'action-items.prioritize': 220,
+  'changes.risk-explain': 220,
 } as const;
 
 export type AiFeature = keyof typeof AI_OUTPUT_TOKENS;

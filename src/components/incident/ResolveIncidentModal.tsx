@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Dialog,
@@ -13,8 +13,9 @@ import {
 import { Button } from '@/components/ui/shadcn/button';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Label } from '@/components/ui/shadcn/label';
-import { CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, AlertCircle } from 'lucide-react';
 import { resolveIncidentWithNote } from '@/app/(app)/incidents/actions';
+import { draftIncidentResolutionAction } from '@/app/(app)/incidents/resolution-draft-action';
 import { celebrateSquire } from '@/components/squire/squire-bus';
 import { useToast } from '@/hooks/use-product-notification';
 import { cn } from '@/lib/utils';
@@ -47,12 +48,19 @@ export default function ResolveIncidentModal({
   const [resolutionNote, setResolutionNote] = useState('');
   const postmortemByDefault = incident?.priority === 'P1' || incident?.priority === 'P2';
   const [startPostmortem, setStartPostmortem] = useState(postmortemByDefault);
+  const [draftFeedback, setDraftFeedback] = useState<string | null>(null);
+  const [isDrafting, setIsDrafting] = useState(false);
+  const draftSeqRef = useRef(0);
   // The modal stays mounted between openings: start every opening from the priority default, not the last choice.
   const openedFor = open ? (incident?.id ?? null) : null;
   const [lastOpenedFor, setLastOpenedFor] = useState(openedFor);
   if (openedFor !== lastOpenedFor) {
     setLastOpenedFor(openedFor);
-    if (openedFor) setStartPostmortem(postmortemByDefault);
+    if (openedFor) {
+      setStartPostmortem(postmortemByDefault);
+      setDraftFeedback(null);
+      setIsDrafting(false);
+    }
   }
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -61,10 +69,44 @@ export default function ResolveIncidentModal({
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
+      draftSeqRef.current += 1;
       setResolutionNote('');
+      setDraftFeedback(null);
+      setIsDrafting(false);
       setError(null);
     }
     onOpenChange(nextOpen);
+  };
+
+  const handleDraftResolution = async () => {
+    if (!incident || isDrafting || isPending) return;
+    const seq = ++draftSeqRef.current;
+    const targetId = incident.id;
+    setIsDrafting(true);
+    setDraftFeedback(null);
+    try {
+      const result = await draftIncidentResolutionAction(targetId);
+      if (draftSeqRef.current !== seq) return;
+      if (result.ok) {
+        setResolutionNote(result.text);
+        setError(null);
+        setDraftFeedback(
+          result.source === 'ai'
+            ? 'Drafted from timeline with AI — review and edit before resolving.'
+            : 'Drafted from timeline facts (0 tokens) — review and edit before resolving.'
+        );
+      } else {
+        setDraftFeedback(result.message);
+      }
+    } catch {
+      if (draftSeqRef.current === seq) {
+        setDraftFeedback('Unable to draft a resolution note right now.');
+      }
+    } finally {
+      if (draftSeqRef.current === seq) {
+        setIsDrafting(false);
+      }
+    }
   };
 
   const trimmed = resolutionNote.trim();
@@ -135,20 +177,37 @@ export default function ResolveIncidentModal({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="resolution-note" className="text-xs font-semibold text-foreground">
                 Resolution Note <span className="text-rose-500">*</span>
               </Label>
-              <span
-                className={cn(
-                  'text-[10px] tabular-nums',
-                  isTooShort ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
-                )}
-              >
-                {trimmed.length > 0 && isTooShort
-                  ? `${charsRemaining} more char${charsRemaining > 1 ? 's' : ''} needed`
-                  : `${trimmed.length}/${MAX_RESOLUTION_LENGTH}`}
-              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleDraftResolution()}
+                  disabled={isDrafting || isPending}
+                  className="h-7 gap-1 px-2 text-[11px] font-medium"
+                >
+                  {isDrafting ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FileText className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                  )}
+                  <span>{isDrafting ? 'Drafting…' : 'Draft from timeline'}</span>
+                </Button>
+                <span
+                  className={cn(
+                    'text-[10px] tabular-nums',
+                    isTooShort ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+                  )}
+                >
+                  {trimmed.length > 0 && isTooShort
+                    ? `${charsRemaining} more char${charsRemaining > 1 ? 's' : ''} needed`
+                    : `${trimmed.length}/${MAX_RESOLUTION_LENGTH}`}
+                </span>
+              </div>
             </div>
 
             <Textarea
@@ -162,6 +221,7 @@ export default function ResolveIncidentModal({
               onChange={e => {
                 setResolutionNote(e.target.value);
                 if (error) setError(null);
+                if (draftFeedback) setDraftFeedback(null);
               }}
               placeholder="Describe the root cause, remediation steps, or permanent fix applied..."
               className="resize-none bg-background border-border text-sm focus-visible:ring-emerald-500"
@@ -169,7 +229,8 @@ export default function ResolveIncidentModal({
             />
 
             <p className="text-[11px] text-muted-foreground">
-              Minimum 10 characters. Explain the solution applied so responders can reference it.
+              {draftFeedback ??
+                'Minimum 10 characters. Explain the solution applied so responders can reference it.'}
             </p>
           </div>
 

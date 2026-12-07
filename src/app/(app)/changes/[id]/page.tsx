@@ -9,7 +9,9 @@ import { requirePageAccess, redirectWithoutIncidentRead } from '@/lib/access/ser
 import { getChangeFollowers, FOLLOW_WINDOW_MINUTES } from '@/lib/intelligence/changes/followers';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import { RiskMeter } from '@/components/intelligence/overview/ChangePanel';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
+import { explainChangeDetailRiskAction } from '../helper-actions';
 import { ListChip, ListWhen } from '@/components/intelligence/lists/shared';
 import { EmptyState, PageHeader } from '@/components/patterns';
 
@@ -99,8 +101,14 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
               A ranking signal from history, blast radius, timing and size, never a verdict.
             </p>
           </header>
-          <div className="px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
             <RiskMeter score={followers.riskScore} />
+            <OnDemandExplain
+              variant="inline"
+              fullWidthExpand
+              label="Why this score?"
+              load={explainChangeDetailRiskAction.bind(null, change.id)}
+            />
           </div>
         </section>
       )}

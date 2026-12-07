@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import ResolveIncidentModal from '@/components/incident/ResolveIncidentModal';
 import { resolveIncidentWithNote } from '@/app/(app)/incidents/actions';
+import { draftIncidentResolutionAction } from '@/app/(app)/incidents/resolution-draft-action';
 import {
   SQUIRE_CELEBRATE_EVENT,
   type SquireCelebrationDetail,
@@ -19,6 +20,10 @@ vi.mock('@/lib/toast', () => ({
 
 vi.mock('@/app/(app)/incidents/actions', () => ({
   resolveIncidentWithNote: vi.fn(),
+}));
+
+vi.mock('@/app/(app)/incidents/resolution-draft-action', () => ({
+  draftIncidentResolutionAction: vi.fn(),
 }));
 
 describe('ResolveIncidentModal', () => {
@@ -182,5 +187,43 @@ describe('ResolveIncidentModal', () => {
   it('does not offer the postmortem without a link (viewer cannot write it)', () => {
     render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
     expect(screen.queryByRole('checkbox', { name: /start the postmortem next/i })).toBeNull();
+  });
+
+  it('drafts an editable resolution note from timeline without auto-submitting', async () => {
+    vi.mocked(draftIncidentResolutionAction).mockResolvedValue({
+      ok: true,
+      source: 'timeline',
+      text: 'Resolved "High CPU utilization on worker pool" on Worker Service after 18m.',
+    });
+
+    render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /draft from timeline/i }));
+
+    await waitFor(() => {
+      expect(draftIncidentResolutionAction).toHaveBeenCalledWith('inc-1234567890');
+      const textarea = screen.getByRole('textbox', {
+        name: /resolution note/i,
+      }) as HTMLTextAreaElement;
+      expect(textarea.value).toContain('Resolved "High CPU utilization on worker pool"');
+      expect(screen.getByText(/0 tokens/i)).toBeDefined();
+    });
+    expect(resolveIncidentWithNote).not.toHaveBeenCalled();
+  });
+
+  it('shows inline feedback when timeline drafting fails', async () => {
+    vi.mocked(draftIncidentResolutionAction).mockResolvedValue({
+      ok: false,
+      message: 'Incident not found or outside your visibility scope.',
+    });
+
+    render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /draft from timeline/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Incident not found or outside your visibility scope.')
+      ).toBeDefined();
+    });
   });
 });

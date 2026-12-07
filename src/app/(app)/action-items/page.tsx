@@ -1,11 +1,14 @@
 import { Prisma, type ActionItemStatus, type ActionItemPriority } from '@prisma/client';
 import { getServerSession } from 'next-auth';
 import { getAuthOptions } from '@/lib/auth';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
 import { dashboardUserReadWhere, postmortemReadWhere } from '@/lib/authorization-filters';
 import ActionItemsBoard, { type BoardActionItem } from '@/components/action-items/ActionItemsBoard';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import {
   CheckSquare,
@@ -15,10 +18,13 @@ import {
   AlertOctagon,
   AlertTriangle,
   Flame,
+  Settings2,
 } from 'lucide-react';
 import { getJiraCapabilitiesByServiceIds } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import { recurredActionItemIds } from '@/lib/intelligence/helpers/action-item-suggest-loader';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { formatActionItemDueDate } from '@/lib/action-items';
 import { actionItemOverdueBefore } from '@/lib/action-item-due-dates';
 import { parsePageParam, calculatePaginationBounds, parseEnumValue } from '@/lib/pagination-parser';
@@ -27,6 +33,9 @@ import {
   requirePageAccess,
   redirectWithoutIncidentRead,
 } from '@/lib/access/server';
+import { CAPABILITIES } from '@/lib/authorization';
+import { actorHasCapability } from '@/lib/authorization-policy';
+import { prioritizeActionItemsAction } from './helper-actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -265,13 +274,19 @@ export default async function ActionItemsPage({
     skip: pagination.skip,
     take: pagination.take,
   });
-  const recurred = await recurredActionItemIds(records.map(record => record.id));
+  const [recurred, helpersOn, aiStatus] = await Promise.all([
+    recurredActionItemIds(records.map(record => record.id)),
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
+  ]);
   const filteredItems = records.map(record => ({
     ...mapRecordToBoardItem(record),
     causeRecurred: recurred.has(record.id),
   }));
 
   const canManage = permissions.isResponderOrAbove;
+  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
+  const openFollowUpCount = stats.open + stats.inProgress + stats.blocked;
   const jiraCapabilitiesByServiceId = await getJiraCapabilitiesByServiceIds(
     filteredItems.map(item => item.serviceId),
     canManage
@@ -376,6 +391,57 @@ export default async function ActionItemsPage({
           },
         ]}
       />
+
+      {(helpersOn || aiStatus?.squireEnabled || stats.total > 0) && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-2xs"
+          data-testid="action-items-ai-bar"
+        >
+          <span className="min-w-[200px] flex-1 truncate text-muted-foreground tabular-nums">
+            {openFollowUpCount === 0
+              ? 'All follow-ups completed'
+              : `${openFollowUpCount} open · ${stats.overdue} overdue · ${stats.blocked} blocked${recurred.size > 0 ? ` · ${recurred.size} recurred` : ''}`}
+          </span>
+
+          {stats.overdue > 0 && !overdueOnly && (
+            <Link
+              href={buildStatUrl({ targetOverdue: true })}
+              className="inline-flex h-8 shrink-0 items-center px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Focus overdue
+            </Link>
+          )}
+
+          {!helpersOn && canManageAi && (
+            <Link
+              href="/settings/intelligence"
+              className="inline-flex h-8 shrink-0 items-center gap-1 px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <Settings2 className="h-3 w-3" aria-hidden="true" />
+              <span>Enable AI helpers</span>
+            </Link>
+          )}
+
+          {helpersOn && openFollowUpCount > 0 && (
+            <OnDemandExplain
+              variant="inline"
+              fullWidthExpand
+              label="Prioritize follow-ups"
+              load={prioritizeActionItemsAction}
+            />
+          )}
+
+          {aiStatus?.squireEnabled && (
+            <AskSquireQuestion
+              assistantName={aiStatus.squireName}
+              label={`Ask ${aiStatus.squireName}`}
+              question={`Which of our ${openFollowUpCount} open follow-up action items (${stats.overdue} overdue, ${stats.blocked} blocked${recurred.size > 0 ? `, ${recurred.size} recurred` : ''}) should we complete first?`}
+              subject="action items"
+              className="h-8 shrink-0 px-2.5 text-xs"
+            />
+          )}
+        </div>
+      )}
 
       <ActionItemsBoard
         key={`${status || 'all'}-${owner || 'all'}-${priority || 'all'}-${overdueOnly ? 'overdue' : 'any'}-${pagination.page}-${searchQuery}`}
