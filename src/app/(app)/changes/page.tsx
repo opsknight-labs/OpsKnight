@@ -30,6 +30,7 @@ import {
   DEFAULT_LIST_WINDOW,
   LIST_WINDOWS,
   changeRiskBand,
+  encodeListCursor,
   listQueryString,
   parseChangeListFilters,
   type ChangeRiskBand,
@@ -164,6 +165,7 @@ export default async function ChangesPage({
                 risk: filters.risk,
                 q: filters.q,
                 window: filters.window,
+                cursor: filters.cursor ? encodeListCursor(filters.cursor) : null,
               })}
             />
           )}

@@ -219,6 +219,8 @@ export default function ResolveIncidentModal({
               rows={4}
               value={resolutionNote}
               onChange={e => {
+                draftSeqRef.current += 1;
+                if (isDrafting) setIsDrafting(false);
                 setResolutionNote(e.target.value);
                 if (error) setError(null);
                 if (draftFeedback) setDraftFeedback(null);

@@ -7,6 +7,7 @@ import { changeReadWhere, listChangesForActor } from '../lists/changes';
 import {
   DEFAULT_LIST_WINDOW,
   changeRiskBand,
+  decodeListCursor,
   type ChangeListFilters,
   type ChangeRiskBand,
 } from '../lists/contract';
@@ -84,6 +85,7 @@ export async function explainChangesRisk(
     risk?: ChangeRiskBand | null;
     q?: string | null;
     window?: OverviewWindowKey;
+    cursor?: string | null;
   }
 ): Promise<OnDemandDetail | null> {
   if (
@@ -100,7 +102,7 @@ export async function explainChangesRisk(
     risk: rawFilters?.risk ?? null,
     q: rawFilters?.q ?? null,
     window: rawFilters?.window ?? DEFAULT_LIST_WINDOW,
-    cursor: null,
+    cursor: rawFilters?.cursor ? decodeListCursor(rawFilters.cursor) : null,
   };
 
   const result = await listChangesForActor(actor, filters);

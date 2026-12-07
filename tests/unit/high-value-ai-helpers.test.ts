@@ -4,6 +4,7 @@ import {
   buildIncidentSmartJumpHref,
   parseIncidentSmartQuery,
 } from '@/lib/incidents/smart-query';
+import { encodeListCursor } from '@/lib/intelligence/lists/contract';
 import {
   buildDeterministicResolutionDraft,
   draftIncidentResolutionNote,
@@ -146,6 +147,28 @@ describe('resolution draft helper', () => {
     expect(text).toContain('Resolved "Checkout 502 spike" on Checkout API after 14m.');
     expect(text).toContain('Executed runbook: Flush Edge Cache.');
     expect(text).toContain('Operator notes: Rolled back canary deployment to v2.4.1.');
+
+    const emptyTimeline = buildDeterministicResolutionDraft({
+      title: 'Redis spike',
+      serviceName: 'Cache',
+      durationMinutes: 9,
+      notes: [],
+      runbooks: [],
+      recentChanges: [],
+    });
+    expect(emptyTimeline).toContain('No responder notes, runbooks, or preceding changes were recorded');
+    expect(emptyTimeline).not.toContain('monitoring metrics stabilized');
+
+    const withChangeOnly = buildDeterministicResolutionDraft({
+      title: 'Redis spike',
+      serviceName: 'Cache',
+      durationMinutes: 9,
+      notes: [],
+      runbooks: [],
+      recentChanges: [{ summary: 'Bump ttl config', version: 'v1.2.0' }],
+    });
+    expect(withChangeOnly).toContain('Preceding change recorded: Bump ttl config (v1.2.0).');
+    expect(withChangeOnly).not.toContain('Investigated recent change');
   });
 
   it('returns 0-token timeline draft when AI helpers are off and AI draft when enabled', async () => {
@@ -274,7 +297,19 @@ describe('action-items prioritize & change-risk helpers', () => {
     });
     mocks.phraseOnDemand.mockResolvedValue('Deploy v3.9.0 on Payments has the highest risk (78%).');
 
-    const listDetail = await explainChangesRisk(activeAdmin, { window: '24h' });
+    const cursorAt = new Date('2026-12-07T01:00:00Z');
+    const encodedCursor = encodeListCursor({ at: cursorAt, id: 'chg-0' });
+    const listDetail = await explainChangesRisk(activeAdmin, {
+      window: '24h',
+      cursor: encodedCursor,
+    });
+    expect(mocks.listChangesForActor).toHaveBeenCalledWith(
+      activeAdmin,
+      expect.objectContaining({
+        window: '24h',
+        cursor: { at: cursorAt, id: 'chg-0' },
+      })
+    );
     expect(listDetail?.detail).toContain('1 high risk and 1 linked to follow-up incidents');
     expect(listDetail?.links).toEqual([
       { label: 'Inspect "Deploy v3.9.0 payments worker"', href: '/changes/chg-1' },

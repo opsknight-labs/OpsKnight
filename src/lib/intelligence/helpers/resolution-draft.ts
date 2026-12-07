@@ -8,7 +8,7 @@ export const RESOLUTION_DRAFT_PROMPT = { id: 'incidents.resolution-draft', versi
 const MAX_RESOLUTION_CHARS = 1000;
 
 const INSTRUCTION =
-  'Draft a clear, concise 1-2 sentence incident resolution note for the resolution form using only the facts provided: what broke, what restored service (note, runbook, or mitigation), and duration. Keep under 600 characters, plain text only, no markdown headings, no speculation.';
+  'Draft a concise 1-2 sentence incident resolution note for the resolution form using only the timeline facts provided (duration, runbook status, responder notes, preceding changes). Never claim recovery was confirmed or monitoring metrics stabilized unless explicitly stated in notes, and never claim a preceding change was investigated unless stated. Keep under 600 characters, plain text only, no markdown headings.';
 
 export type ResolutionFactsInput = {
   title: string;
@@ -31,13 +31,23 @@ const cleanSnippet = (value: string, max = 180) =>
  * executed runbooks, and preceding changes.
  */
 export function buildDeterministicResolutionDraft(input: ResolutionFactsInput): string {
-  const durationPart =
-    input.durationMinutes !== null ? ` after ${Math.max(1, Math.round(input.durationMinutes))}m` : '';
+  const durationLabel =
+    input.durationMinutes !== null ? `${Math.max(1, Math.round(input.durationMinutes))}m` : null;
+  const succeeded = input.runbooks.find(rb => rb.status === 'SUCCEEDED');
+
+  if (!succeeded && input.notes.length === 0 && input.recentChanges.length === 0) {
+    const durationText = durationLabel ? ` (open ${durationLabel})` : '';
+    return `No responder notes, runbooks, or preceding changes were recorded on the timeline for "${cleanSnippet(input.title, 100)}" on ${input.serviceName}${durationText} — describe the fix applied before resolving.`.slice(
+      0,
+      MAX_RESOLUTION_CHARS
+    );
+  }
+
+  const durationPart = durationLabel ? ` after ${durationLabel}` : '';
   const sentences: string[] = [
     `Resolved "${cleanSnippet(input.title, 100)}" on ${input.serviceName}${durationPart}.`,
   ];
 
-  const succeeded = input.runbooks.find(rb => rb.status === 'SUCCEEDED');
   if (succeeded) {
     sentences.push(`Executed runbook: ${cleanSnippet(succeeded.name, 80)}.`);
   }
@@ -47,10 +57,8 @@ export function buildDeterministicResolutionDraft(input: ResolutionFactsInput): 
   } else if (input.recentChanges.length > 0) {
     const chg = input.recentChanges[0];
     sentences.push(
-      `Investigated recent change: ${cleanSnippet(chg.summary, 100)}${chg.version ? ` (${chg.version})` : ''}.`
+      `Preceding change recorded: ${cleanSnippet(chg.summary, 100)}${chg.version ? ` (${chg.version})` : ''}. Add root cause or fix details before resolving.`
     );
-  } else {
-    sentences.push('Confirmed recovery and verified monitoring metrics stabilized.');
   }
 
   return sentences.join(' ').slice(0, MAX_RESOLUTION_CHARS);

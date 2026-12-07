@@ -226,4 +226,34 @@ describe('ResolveIncidentModal', () => {
       ).toBeDefined();
     });
   });
+
+  it('preserves manual edits if the operator types while drafting is in flight', async () => {
+    let resolveDraft!: (val: { ok: true; source: 'timeline'; text: string }) => void;
+    vi.mocked(draftIncidentResolutionAction).mockReturnValue(
+      new Promise(resolve => {
+        resolveDraft = resolve;
+      })
+    );
+
+    render(<ResolveIncidentModal incident={testIncident} open={true} onOpenChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /draft from timeline/i }));
+    const textarea = screen.getByRole('textbox', {
+      name: /resolution note/i,
+    }) as HTMLTextAreaElement;
+
+    fireEvent.change(textarea, { target: { value: 'Manual operator root cause note.' } });
+    expect(textarea.value).toBe('Manual operator root cause note.');
+
+    resolveDraft({
+      ok: true,
+      source: 'timeline',
+      text: 'Late timeline draft that must not overwrite manual edits.',
+    });
+
+    await waitFor(() => {
+      expect(textarea.value).toBe('Manual operator root cause note.');
+      expect(screen.queryByText(/Drafted from timeline/i)).toBeNull();
+    });
+  });
 });

@@ -14,6 +14,7 @@ const changesFilterSchema = z.object({
   risk: z.enum(['high', 'medium', 'low', 'unscored']).nullable().optional(),
   q: z.string().trim().min(1).max(100).nullable().optional(),
   window: z.enum(['24h', '7d', '30d']).optional(),
+  cursor: z.string().trim().min(1).max(96).nullable().optional(),
 });
 
 const changeIdSchema = z.string().trim().min(1).max(64);
