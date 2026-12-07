@@ -49,14 +49,16 @@ export const AI_OUTPUT_TOKENS = {
   'business-service.stakeholder-draft': 250,
   // "What drove this period" on the business impact report: one short paragraph.
   'business-service.period-review': 260,
-  // "Explain this …" helpers on schedules, policies, integrations, postmortems and alerts.
+  // "Explain this …" helpers on schedules, policies, integrations, postmortems, alerts and teams.
   'schedules.explain': 220,
   'policies.explain': 220,
+  'teams.explain': 220,
   'integrations.explain': 220,
   'postmortems.themes': 220,
   'alerts.noise-explain': 220,
-  // An announcement or maintenance notice drafted from a short description (title and message).
+  // An announcement, maintenance notice, or starter runbook drafted from a short description.
   'status-pages.announcement-draft': 400,
+  'runbooks.draft-steps': 450,
 } as const;
 
 export type AiFeature = keyof typeof AI_OUTPUT_TOKENS;

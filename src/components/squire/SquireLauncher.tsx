@@ -131,7 +131,51 @@ const PAGE_SUGGESTIONS: Partial<Record<SquirePageKind, { title: string; items: s
   },
   schedule: {
     title: 'For this schedule',
-    items: ['Who is on call?', 'Who is on call tomorrow?', 'Are there gaps in coverage this week?'],
+    items: [
+      'Who is on call?',
+      'Who is on call tomorrow?',
+      'Are there gaps in coverage this week?',
+    ],
+  },
+  team: {
+    title: 'For this team',
+    items: [
+      'Summarize open incidents for this team',
+      'Who is on call right now?',
+      'Which services drive the most incidents?',
+    ],
+  },
+  runbook: {
+    title: 'For this runbook',
+    items: [
+      'What does this runbook do?',
+      'Which services use this runbook?',
+      'Why did recent runbook steps fail?',
+    ],
+  },
+  alert: {
+    title: 'For this alert',
+    items: [
+      'Were there similar alerts recently?',
+      'Recent changes on this service',
+      'Who is on call for this service?',
+    ],
+  },
+  change: {
+    title: 'For this change',
+    items: [
+      'Did any incidents follow this change?',
+      'Open incidents for this service',
+      'Recent changes for this service',
+    ],
+  },
+  business_service: {
+    title: 'For this business service',
+    items: [
+      'Why does this business service have this status?',
+      'Open incidents affecting this service',
+      'Draft a stakeholder status update',
+    ],
   },
   escalation_policy: {
     title: 'For this policy',

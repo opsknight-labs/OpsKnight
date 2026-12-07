@@ -26,6 +26,8 @@ type LayerRestrictionsFieldsProps = {
   onEndHourChange: (hour: string) => void;
   disabled?: boolean;
   defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 const DAYS = [
@@ -64,8 +66,15 @@ export default function LayerRestrictionsFields({
   onEndHourChange,
   disabled = false,
   defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange,
 }: LayerRestrictionsFieldsProps) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = (next: boolean) => {
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
   const hasRestrictions = selectedDays.length > 0 || Boolean(startHour) || Boolean(endHour);
 
   const toggleDay = (day: number) => {

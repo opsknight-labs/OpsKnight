@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { LAYER_PRESETS, parseLayerDescription } from '@/lib/schedules/layer-nlp';
+
+describe('layer-nlp zero-token parser', () => {
+  it('ships valid presets with matching hour strings', () => {
+    expect(LAYER_PRESETS.length).toBeGreaterThanOrEqual(4);
+    const weekday = LAYER_PRESETS.find(preset => preset.id === 'weekday-business');
+    expect(weekday).toMatchObject({
+      days: [1, 2, 3, 4, 5],
+      startHour: '9',
+      endHour: '17',
+    });
+  });
+
+  it('parses weekdays with 12-hour times and daily rotation', () => {
+    expect(parseLayerDescription('weekdays 9am to 6pm rotate daily')).toMatchObject({
+      days: [1, 2, 3, 4, 5],
+      startHour: '9',
+      endHour: '18',
+      rotationDuration: '24',
+      suggestedName: 'Weekday Business Hours',
+    });
+  });
+
+  it('parses overnight 24-hour range and weekly handoff', () => {
+    expect(parseLayerDescription('overnight 22:00-07:00 weekly')).toMatchObject({
+      startHour: '22',
+      endHour: '7',
+      rotationDuration: '168',
+      suggestedName: 'Overnight Rotation',
+    });
+  });
+
+  it('parses 24/7 and explicit hour cadence without confusing times', () => {
+    expect(parseLayerDescription('24/7 rotate every 12h')).toMatchObject({
+      days: [],
+      startHour: '',
+      endHour: '',
+      rotationDuration: '12',
+    });
+  });
+
+  it('parses weekends and specific days', () => {
+    expect(parseLayerDescription('weekends bi-weekly')).toMatchObject({
+      days: [0, 6],
+      rotationDuration: '336',
+      suggestedName: 'Weekend Coverage',
+    });
+    expect(parseLayerDescription('mon and wed 10:00 to 16:00')).toMatchObject({
+      days: [1, 3],
+      startHour: '10',
+      endHour: '16',
+    });
+  });
+
+  it('returns null on unparseable free text', () => {
+    expect(parseLayerDescription('')).toBeNull();
+    expect(parseLayerDescription('checkout service')).toBeNull();
+  });
+});

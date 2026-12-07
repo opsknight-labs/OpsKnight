@@ -375,6 +375,8 @@ export class SquireEvidenceRegistry {
         break;
       case 'who_is_on_call':
         rows(result).forEach(data => add('schedule', data, 'scheduleId'));
+        rows(object.onCallNow).forEach(data => add('schedule', data, 'scheduleId'));
+        rows(object.schedules).forEach(data => add('schedule', data, 'scheduleId'));
         if (typeof row(input).incidentId === 'string')
           add('incident', { id: row(input).incidentId });
         break;

@@ -287,7 +287,10 @@ const ATTENTION_TONE: Record<'rose' | 'amber' | 'violet', string> = {
  * same authorized live snapshot, so it costs no extra queries. `aiops` is an optional server-rendered
  * row (the Intelligence pulse tile); the page omits it when there is nothing to show.
  */
-export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
+export function OpsPulsePanel({
+  aiops,
+  handoff,
+}: { aiops?: ReactNode; handoff?: ReactNode } = {}) {
   const { snapshot, now, currentUserId, query, setQuery, selectIncident } = useLiveDashboard();
   const [showAllAttention, setShowAllAttention] = useState(false);
   const shiftsUnavailable = isLiveSectionUnavailable(snapshot, 'onCall');
@@ -612,6 +615,7 @@ export function OpsPulsePanel({ aiops }: { aiops?: ReactNode } = {}) {
             </p>
           )}
         </section>
+        {handoff}
         {aiops}
       </div>
     </section>

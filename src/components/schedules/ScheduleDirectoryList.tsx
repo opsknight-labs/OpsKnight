@@ -264,6 +264,9 @@ export default function ScheduleDirectoryList({
   const totalCount = filterCounts?.total ?? pagination?.totalItems ?? schedules.length;
   const configuredCount = filterCounts?.configured ?? 0;
   const needsSetupCount = filterCounts?.needsSetup ?? 0;
+  const gappedNow = schedules.filter(
+    schedule => !schedule.onCallNow && schedule.layers.some(layer => layer.users.length > 0)
+  );
   const hasActiveFilter = Boolean(currentSearch || (currentStatus && currentStatus !== 'all'));
 
   if (totalCount === 0 && !hasActiveFilter) {
@@ -369,7 +372,7 @@ export default function ScheduleDirectoryList({
         }
       />
 
-      {needsSetupCount > 0 && currentStatus !== 'needs-setup' && (
+      {needsSetupCount > 0 && currentStatus !== 'needs-setup' ? (
         <div
           className={cn(
             'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm',
@@ -391,7 +394,24 @@ export default function ScheduleDirectoryList({
             Show schedules needing setup
           </Button>
         </div>
-      )}
+      ) : gappedNow.length > 0 && currentStatus !== 'needs-setup' ? (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm',
+            toneClasses('elevated').soft
+          )}
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            {gappedNow.length === 1
+              ? `Coverage gap right now on “${gappedNow[0].name}”.`
+              : `${gappedNow.length} schedules currently have no active on-call responder.`}
+          </span>
+          <Button asChild variant="outline" size="sm" className="h-7 bg-background text-xs">
+            <Link href={`/schedules/${gappedNow[0].id}?tab=overrides`}>Inspect coverage</Link>
+          </Button>
+        </div>
+      ) : null}
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <DirectoryHeader

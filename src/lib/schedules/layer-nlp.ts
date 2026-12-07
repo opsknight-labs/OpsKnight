@@ -1,0 +1,225 @@
+export type LayerPreset = {
+  id: string;
+  label: string;
+  name: string;
+  rotationDuration: string;
+  shiftDuration: string;
+  days: number[];
+  startHour: string;
+  endHour: string;
+};
+
+export type ParsedLayerRule = {
+  summary: string;
+  suggestedName?: string;
+  rotationDuration?: string;
+  days?: number[];
+  startHour?: string;
+  endHour?: string;
+};
+
+export const LAYER_PRESETS: readonly LayerPreset[] = [
+  {
+    id: 'weekly-24-7',
+    label: '24/7 Weekly',
+    name: 'Primary 24/7',
+    rotationDuration: '168',
+    shiftDuration: '',
+    days: [],
+    startHour: '',
+    endHour: '',
+  },
+  {
+    id: 'daily-24-7',
+    label: '24/7 Daily',
+    name: 'Daily Primary',
+    rotationDuration: '24',
+    shiftDuration: '',
+    days: [],
+    startHour: '',
+    endHour: '',
+  },
+  {
+    id: 'weekday-business',
+    label: 'Weekdays 09–17',
+    name: 'Business Hours',
+    rotationDuration: '24',
+    shiftDuration: '',
+    days: [1, 2, 3, 4, 5],
+    startHour: '9',
+    endHour: '17',
+  },
+  {
+    id: 'overnight',
+    label: 'Overnight 18–06',
+    name: 'Overnight',
+    rotationDuration: '24',
+    shiftDuration: '',
+    days: [],
+    startHour: '18',
+    endHour: '6',
+  },
+  {
+    id: 'weekends',
+    label: 'Weekends',
+    name: 'Weekend Coverage',
+    rotationDuration: '24',
+    shiftDuration: '',
+    days: [0, 6],
+    startHour: '',
+    endHour: '',
+  },
+];
+
+const DAY_PATTERNS: Array<{ day: number; regex: RegExp }> = [
+  { day: 0, regex: /\b(sun|sunday|sundays)\b/i },
+  { day: 1, regex: /\b(mon|monday|mondays)\b/i },
+  { day: 2, regex: /\b(tue|tues|tuesday|tuesdays)\b/i },
+  { day: 3, regex: /\b(wed|wednesday|wednesdays)\b/i },
+  { day: 4, regex: /\b(thu|thur|thurs|thursday|thursdays)\b/i },
+  { day: 5, regex: /\b(fri|friday|fridays)\b/i },
+  { day: 6, regex: /\b(sat|saturday|saturdays)\b/i },
+];
+
+function to24Hour(rawHour: number, meridiem?: string): number | null {
+  if (!Number.isInteger(rawHour) || rawHour < 0 || rawHour > 24) return null;
+  if (!meridiem) return rawHour === 24 ? 0 : rawHour;
+  if (rawHour < 1 || rawHour > 12) return null;
+  const lower = meridiem.toLowerCase();
+  if (lower === 'am') return rawHour === 12 ? 0 : rawHour;
+  return rawHour === 12 ? 12 : rawHour + 12;
+}
+
+function formatHourRange(startHour: string, endHour: string): string {
+  return `${startHour.padStart(2, '0')}:00–${endHour.padStart(2, '0')}:00`;
+}
+
+/**
+ * Deterministic, zero-token parser for common on-call rotation descriptions like
+ * "weekdays 9am to 6pm daily" or "overnight 22:00-07:00 weekly".
+ * Returns null if no structured rotation setting can be extracted safely.
+ */
+export function parseLayerDescription(input: string): ParsedLayerRule | null {
+  const text = input.trim();
+  if (!text) return null;
+
+  let days: number[] | undefined;
+  let startHour: string | undefined;
+  let endHour: string | undefined;
+  let rotationDuration: string | undefined;
+  const parts: string[] = [];
+
+  if (/\b24\s*\/\s*7\b|\ball hours\b/i.test(text)) {
+    days = [];
+    startHour = '';
+    endHour = '';
+    parts.push('24/7');
+  }
+
+  // Day extraction
+  if (/\b(weekdays?|mon\s*[-–to]+\s*fri|monday\s*(?:through|thru|to|-)\s*friday|business days?)\b/i.test(text)) {
+    days = [1, 2, 3, 4, 5];
+    parts.push('Weekdays');
+  } else if (/\b(weekends?|sat\s*(?:&|and|-|to)\s*sun|saturday\s*(?:&|and|-|to)\s*sunday)\b/i.test(text)) {
+    days = [0, 6];
+    parts.push('Weekends');
+  } else if (/\bevery day\b/i.test(text)) {
+    days = [];
+    parts.push('Every day');
+  } else {
+    const matchedDays = DAY_PATTERNS.filter(item => item.regex.test(text)).map(item => item.day);
+    if (matchedDays.length > 0) {
+      days = matchedDays;
+      parts.push(`${matchedDays.length} day${matchedDays.length === 1 ? '' : 's'}`);
+    }
+  }
+
+  // Explicit hour range extraction: "9am to 6pm", "09:00-17:00", "22 to 7", "18h to 6h"
+  const rangeMatch = text.match(
+    /\b(\d{1,2})(?::00)?\s*(am|pm)?\s*(?:-|–|to|until)\s*(\d{1,2})(?::00)?\s*(am|pm)?\b/i
+  );
+  if (rangeMatch) {
+    const startVal = to24Hour(Number(rangeMatch[1]), rangeMatch[2]);
+    const endVal = to24Hour(Number(rangeMatch[3]), rangeMatch[4]);
+    if (startVal !== null && endVal !== null && startVal !== endVal) {
+      startHour = String(startVal);
+      endHour = String(endVal);
+      parts.push(formatHourRange(startHour, endHour));
+    }
+  } else if (/\b(overnight|nights?|nighttime|after[\s-]?hours)\b/i.test(text)) {
+    startHour = '18';
+    endHour = '6';
+    parts.push('18:00–06:00');
+  } else if (/\bbusiness hours\b|\boffice hours\b/i.test(text)) {
+    startHour = '9';
+    endHour = '17';
+    if (!days) days = [1, 2, 3, 4, 5];
+    parts.push('09:00–17:00');
+  }
+
+  // Cadence extraction
+  if (/\b(bi-?weekly|every\s+2\s+weeks?|every\s+two\s+weeks?|fortnight)\b/i.test(text)) {
+    rotationDuration = '336';
+    parts.push('Bi-weekly handoff');
+  } else if (/\b(weekly|every\s+week)\b/i.test(text)) {
+    rotationDuration = '168';
+    parts.push('Weekly handoff');
+  } else if (/\b(daily|every\s+day)\b/i.test(text)) {
+    rotationDuration = '24';
+    parts.push('Daily handoff');
+  } else {
+    const normalizedText = text.replace(/\s+/g, ' ');
+    const cadenceMatch =
+      normalizedText.match(
+        /(?:rotate|rotation|handoff|hand-off|switch|swap|every) (?:every )?(\d{1,3}) ?(hours?|hrs?|hr|days?|weeks?|wks?|wk|[hdw])\b/i
+      ) || normalizedText.match(/\b(\d{1,3}) ?(hours?|hrs?|hr|h) (?:rotation|shift|handoff)\b/i);
+    if (cadenceMatch) {
+      const amount = Number(cadenceMatch[1]);
+      const unit = cadenceMatch[2].toLowerCase();
+      if (amount > 0) {
+        const hours = unit.startsWith('w')
+          ? amount * 168
+          : unit.startsWith('d')
+            ? amount * 24
+            : amount;
+        if (hours >= 1 && hours <= 720) {
+          rotationDuration = String(hours);
+          parts.push(hours === 24 ? 'Daily handoff' : hours === 168 ? 'Weekly handoff' : `${hours}h handoff`);
+        }
+      }
+    }
+  }
+
+  if (
+    days === undefined &&
+    startHour === undefined &&
+    endHour === undefined &&
+    rotationDuration === undefined
+  ) {
+    return null;
+  }
+
+  let suggestedName: string | undefined;
+  if (days?.length === 2 && days.includes(0) && days.includes(6)) {
+    suggestedName = 'Weekend Coverage';
+  } else if (startHour === '18' || (startHour !== undefined && Number(startHour) >= 18)) {
+    suggestedName = 'Overnight Rotation';
+  } else if (days?.length === 5 && !days.includes(0) && !days.includes(6)) {
+    suggestedName = 'Weekday Business Hours';
+  } else if (days?.length === 0 && startHour === '' && endHour === '') {
+    suggestedName = rotationDuration === '24' ? 'Daily Primary 24/7' : 'Primary 24/7';
+  } else if (rotationDuration === '168') {
+    suggestedName = 'Weekly Rotation';
+  } else if (rotationDuration) {
+    suggestedName = `${rotationDuration}h Rotation`;
+  }
+
+  return {
+    summary: parts.join(' · '),
+    ...(suggestedName ? { suggestedName } : {}),
+    ...(rotationDuration !== undefined ? { rotationDuration } : {}),
+    ...(days !== undefined ? { days } : {}),
+    ...(startHour !== undefined ? { startHour } : {}),
+    ...(endHour !== undefined ? { endHour } : {}),
+  };
+}

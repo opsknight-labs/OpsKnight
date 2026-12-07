@@ -37,6 +37,10 @@ import TeamAssignServicesModal from '@/components/teams/TeamAssignServicesModal'
 import TeamLinkedPolicies from '@/components/teams/TeamLinkedPolicies';
 import TeamDetailTabs from '@/components/teams/TeamDetailTabs';
 import TeamIntelligenceTilesSection from '@/components/teams/TeamIntelligenceTilesSection';
+import TeamHealthBanner from '@/components/teams/TeamHealthBanner';
+import { explainTeamAction } from '../helper-actions';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import {
   Card,
@@ -66,7 +70,7 @@ import {
   requirePageAccess,
   redirectWithoutIncidentRead,
 } from '@/lib/access/server';
-import { CAPABILITIES } from '@/lib/authorization';
+import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 
 type TeamDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -173,8 +177,14 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const canAssignOwnerAdmin = permissions.isAdmin || isTeamOwner;
 
   const activeTab = query?.tab || 'overview';
-  const [actor, viewer] = await Promise.all([getCurrentAuthorizationActor(), getCurrentUser()]);
+  const [actor, viewer, helpersOn, aiStatus] = await Promise.all([
+    getCurrentAuthorizationActor(),
+    getCurrentUser(),
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
+  ]);
   const userTimeZone = getUserTimeZone(viewer);
+  const canManageAi = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
 
   const [users, allServices, auditLogs, teamIncidents] = await Promise.all([
     canManageMembers
@@ -318,6 +328,24 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
           </CardContent>
         </Card>
       </div>
+
+      {/* Operational readiness check & on-demand AI summary */}
+      <TeamHealthBanner
+        teamId={team.id}
+        teamName={team.name}
+        hasTeamLead={Boolean(team.teamLeadId)}
+        memberCount={team.members.length}
+        services={team.services.map(service => ({
+          id: service.id,
+          name: service.name,
+          escalationPolicyId: service.policy?.id ?? null,
+        }))}
+        helpersOn={helpersOn}
+        squireEnabled={Boolean(aiStatus?.squireEnabled)}
+        assistantName={aiStatus?.squireName ?? 'Squire'}
+        canManageAi={canManageAi}
+        explainAction={explainTeamAction.bind(null, team.id)}
+      />
 
       {/* Intelligence: AI usage vs budget and noise load. Renders nothing when silent. */}
       <Suspense fallback={null}>

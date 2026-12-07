@@ -7,7 +7,9 @@ import { getUserTimeZone } from '@/lib/timezone';
 import { readChangeReference } from '@/lib/intelligence/squire/references';
 import { requirePageAccess, redirectWithoutIncidentRead } from '@/lib/access/server';
 import { getChangeFollowers, FOLLOW_WINDOW_MINUTES } from '@/lib/intelligence/changes/followers';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import { RiskMeter } from '@/components/intelligence/overview/ChangePanel';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { ListChip, ListWhen } from '@/components/intelligence/lists/shared';
 import { EmptyState, PageHeader } from '@/components/patterns';
 
@@ -32,7 +34,10 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
     throw error;
   }
   if (!change) notFound();
-  const followers = await getChangeFollowers(actor, change.id);
+  const [followers, aiStatus] = await Promise.all([
+    getChangeFollowers(actor, change.id),
+    getAiPublicStatus().catch(() => null),
+  ]);
   const followHours = FOLLOW_WINDOW_MINUTES / 60;
 
   return (
@@ -44,6 +49,17 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
         icon={GitCommitHorizontal}
         badges={<ListChip>{kindLabel(change.kind)}</ListChip>}
         description="Timing is evidence to investigate; it does not establish that a change caused an incident."
+        primaryAction={
+          aiStatus?.squireEnabled ? (
+            <AskSquireQuestion
+              surface="hero"
+              assistantName={aiStatus.squireName}
+              label={`Analyze impact with ${aiStatus.squireName}`}
+              question={`Did change "${change.summary}"${change.service ? ` on ${change.service.name}` : ''} coincide with any incidents or anomalies?`}
+              subject={change.summary}
+            />
+          ) : undefined
+        }
         stats={[
           { label: 'Occurred', value: <ListWhen value={change.occurredAt} timeZone={timeZone} /> },
           { label: 'Source', value: change.source },

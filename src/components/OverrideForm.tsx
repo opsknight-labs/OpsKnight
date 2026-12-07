@@ -295,6 +295,7 @@ export default function OverrideForm({
             replacesUserId={mode === 'replacement' && replacesUserId ? replacesUserId : null}
             selectedUserId={selectedUserId}
             onPick={setSelectedUserId}
+            candidates={users}
           />
 
           <div className="flex justify-end gap-3 border-t pt-4">
