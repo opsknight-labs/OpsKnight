@@ -156,6 +156,7 @@ export default async function ChangesPage({
 
           {helpersOn && rows.length > 0 && (
             <OnDemandExplain
+              key={`${filters.serviceId ?? ''}|${filters.source ?? ''}|${filters.risk ?? ''}|${filters.q ?? ''}|${filters.window}|${filters.cursor ? encodeListCursor(filters.cursor) : ''}`}
               variant="inline"
               fullWidthExpand
               label="Explain risky changes"

@@ -1,7 +1,9 @@
 import 'server-only';
 import prisma from '@/lib/prisma';
+import { CAPABILITIES } from '@/lib/authorization';
 import { incidentReadWhere } from '@/lib/authorization-filters';
-import type { AuthorizationActor } from '@/lib/authorization-policy';
+import { actorHasCapability, type AuthorizationActor } from '@/lib/authorization-policy';
+import { changeReadWhere } from '../lists/changes';
 import { opsHelpersOn, phraseOnDemand } from './on-demand';
 
 export const RESOLUTION_DRAFT_PROMPT = { id: 'incidents.resolution-draft', version: 1 } as const;
@@ -96,6 +98,9 @@ export async function draftIncidentResolutionNote(
   }
 
   const lookbackStart = new Date(incident.createdAt.getTime() - 24 * 3_600_000);
+  const changeAccess = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ)
+    ? changeReadWhere(actor)
+    : null;
   const [notes, runbookExecutions, recentChanges] = await Promise.all([
     prisma.incidentNote.findMany({
       where: { incidentId: incident.id, userId: { not: null } },
@@ -109,15 +114,22 @@ export async function draftIncidentResolutionNote(
       take: 2,
       select: { status: true, runbook: { select: { name: true } } },
     }),
-    prisma.changeEvent.findMany({
-      where: {
-        serviceId: incident.serviceId,
-        occurredAt: { gte: lookbackStart, lte: incident.createdAt },
-      },
-      orderBy: [{ occurredAt: 'desc' }],
-      take: 2,
-      select: { summary: true, version: true },
-    }),
+    changeAccess
+      ? prisma.changeEvent.findMany({
+          where: {
+            AND: [
+              {
+                serviceId: incident.serviceId,
+                occurredAt: { gte: lookbackStart, lte: incident.createdAt },
+              },
+              changeAccess,
+            ],
+          },
+          orderBy: [{ occurredAt: 'desc' }],
+          take: 2,
+          select: { summary: true, version: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const durationMinutes = Math.max(1, (now.getTime() - incident.createdAt.getTime()) / 60_000);

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   opsHelpersOn: vi.fn<() => Promise<boolean>>(),
   phraseOnDemand: vi.fn(),
   recurredActionItemIds: vi.fn(),
+  changeReadWhere: vi.fn(),
   listChangesForActor: vi.fn(),
   getChangeFollowers: vi.fn(),
   incidentFindFirst: vi.fn(),
@@ -40,7 +41,7 @@ vi.mock('@/lib/intelligence/helpers/action-item-suggest-loader', () => ({
 }));
 
 vi.mock('@/lib/intelligence/lists/changes', () => ({
-  changeReadWhere: vi.fn(() => ({})),
+  changeReadWhere: mocks.changeReadWhere,
   listChangesForActor: mocks.listChangesForActor,
 }));
 
@@ -133,6 +134,7 @@ describe('parseIncidentSmartQuery', () => {
 describe('resolution draft helper', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.changeReadWhere.mockReturnValue({});
   });
 
   it('builds a deterministic resolution draft from timeline facts', () => {
@@ -220,11 +222,60 @@ describe('resolution draft helper', () => {
     });
     expect(mocks.incidentFindFirst).not.toHaveBeenCalled();
   });
+
+  it('scopes change-event lookups using changeReadWhere and omits changes when access is null', async () => {
+    const now = new Date('2026-12-01T12:20:00Z');
+    mocks.incidentFindFirst.mockResolvedValue({
+      id: 'inc-1',
+      title: 'Edge latency',
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      serviceId: 'svc-other',
+      service: { name: 'Other Team Service' },
+    });
+    mocks.incidentNoteFindMany.mockResolvedValue([]);
+    mocks.runbookExecutionFindMany.mockResolvedValue([]);
+    mocks.opsHelpersOn.mockResolvedValue(false);
+
+    mocks.changeReadWhere.mockReturnValue({ service: { teamId: { in: ['team-1'] } } });
+    mocks.changeEventFindMany.mockResolvedValue([]);
+    await draftIncidentResolutionNote(activeAdmin, 'inc-1', now);
+    expect(mocks.changeEventFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            expect.objectContaining({ serviceId: 'svc-other' }),
+            { service: { teamId: { in: ['team-1'] } } },
+          ],
+        },
+      })
+    );
+
+    vi.clearAllMocks();
+    mocks.incidentFindFirst.mockResolvedValue({
+      id: 'inc-1',
+      title: 'Edge latency',
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      serviceId: 'svc-other',
+      service: { name: 'Other Team Service' },
+    });
+    mocks.incidentNoteFindMany.mockResolvedValue([]);
+    mocks.runbookExecutionFindMany.mockResolvedValue([]);
+    mocks.opsHelpersOn.mockResolvedValue(false);
+    mocks.changeReadWhere.mockReturnValue(null);
+
+    const restricted = await draftIncidentResolutionNote(activeAdmin, 'inc-1', now);
+    expect(mocks.changeEventFindMany).not.toHaveBeenCalled();
+    expect(restricted.ok).toBe(true);
+    if (restricted.ok) {
+      expect(restricted.text).toContain('No responder notes, runbooks, or preceding changes');
+    }
+  });
 });
 
 describe('action-items prioritize & change-risk helpers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.changeReadWhere.mockReturnValue({});
   });
 
   it('prioritizes overdue and recurring follow-ups with filter links', async () => {
