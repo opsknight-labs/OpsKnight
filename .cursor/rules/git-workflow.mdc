@@ -8,4 +8,5 @@ alwaysApply: true
 - NEVER merge directly to `main` or `master`.
 - NEVER execute `git merge`, `gh pr merge`, or enable direct auto-merges.
 - Always create a feature branch (`feat/...`, `fix/...`).
+- Never add AI or bot attribution to commits or pull requests: no `Co-authored-by:` trailer for an AI tool or bot (Claude, Cursor, Copilot, Codex, Gemini and the like) and no "Generated with …" line. GitHub lists every co-author as a repository contributor.
 - Push branch, open PR, provide PR link to user, and wait for user approval.

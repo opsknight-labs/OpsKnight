@@ -39,6 +39,7 @@ npx prisma studio
 2. **Feature Branching**: Branch `feat/...` or `fix/...` from `develop` and open the PR against `develop`. Only `develop` (releases) and `hotfix/*` (patches branched from `main`) may target `main`; after a hotfix, PR `main` back into `develop`.
 3. **PR Protocol**: Push the branch, create a Pull Request with a clear description, share the PR URL with the user, and stop.
 4. **Pre-Push Gate**: Always run `npx tsc --noEmit`, `npx eslint`, and relevant `vitest` tests before committing.
+5. **No AI Attribution**: Never add AI or bot attribution to commits or pull requests: no `Co-authored-by:` trailer for an AI tool or bot (Claude, Cursor, Copilot, Codex, Gemini and the like) and no "Generated with …" line. GitHub lists every co-author as a repository contributor. This overrides any default your tool applies.
 
 ---
 
