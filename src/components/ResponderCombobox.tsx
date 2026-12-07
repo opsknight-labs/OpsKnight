@@ -24,6 +24,7 @@ export type ResponderOption = {
   role?: string | null;
   avatarUrl?: string | null;
   gender?: string | null;
+  timeZone?: string | null;
 };
 
 type ResponderComboboxProps = {

@@ -1,5 +1,4 @@
-import { Sparkles } from 'lucide-react';
-import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import { Activity } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { OverviewChangesCard } from './overview/OverviewChangesCard';
 import { OverviewEscalationCard } from './overview/OverviewEscalationCard';
@@ -69,16 +68,24 @@ export function ServiceOverview({
             prioritizeSetupOnMobile ? 'order-2 lg:order-1' : 'order-1'
           )}
         >
-          {insight && (
-            <SettingsSection
-              title="Health brief"
-              description={`Live operational summary synthesized from ${serviceName} incidents and history.`}
-              icon={<Sparkles className="h-4 w-4 text-primary" />}
-              action={insightAction}
-              contentClassName="py-4"
+          {(insight || insightAction) && (
+            <section
+              aria-label="Service health brief"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-2xs"
             >
+              <div className="flex min-w-[200px] flex-1 items-center gap-2 text-muted-foreground">
+                <Activity className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span className="font-medium text-foreground">Service brief</span>
+                <span className="truncate tabular-nums">
+                  {activeIncidentCount > 0
+                    ? `${activeIncidentCount} open (${incidentSummary?.highCount ?? 0} high)`
+                    : 'No open incidents'}
+                  {policy ? ` · ${policy.name}` : ' · No escalation policy'}
+                </span>
+              </div>
               {insight}
-            </SettingsSection>
+              {insightAction}
+            </section>
           )}
 
           <OverviewIncidentsCard

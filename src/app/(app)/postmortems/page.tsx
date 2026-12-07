@@ -14,7 +14,9 @@ import {
 import prisma from '@/lib/prisma';
 import Link from 'next/link';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
-import { FileText, CheckCircle2, Clock, Archive, Plus } from 'lucide-react';
+import { FileText, CheckCircle2, Clock, Archive, Plus, Settings2 } from 'lucide-react';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { Button } from '@/components/ui/shadcn/button';
 import PostmortemsListTable from '@/components/postmortem/PostmortemsListTable';
 
@@ -69,7 +71,11 @@ export default async function PostmortemsPage({
     }),
   ]);
   const canCreate = permissions.isResponderOrAbove;
-  const helpersOn = await opsHelpersOn().catch(() => false);
+  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
+  const [helpersOn, aiStatus] = await Promise.all([
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
+  ]);
 
   // Badge count of resolved incidents still missing a postmortem (a count, so it is never capped).
   const incidentsWithoutPostmortem = canCreate
@@ -164,8 +170,48 @@ export default async function PostmortemsPage({
       />
 
       <div className="space-y-4 md:space-y-6">
-        {helpersOn && (
-          <OnDemandExplain label="Find recurring themes" load={postmortemThemesAction} />
+        {(helpersOn || aiStatus?.squireEnabled || totalCount > 0) && (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-2xs"
+            data-testid="postmortems-ai-bar"
+          >
+            <span className="min-w-[200px] flex-1 truncate text-muted-foreground tabular-nums">
+              {publishedCount} published
+              {canViewDrafts ? ` · ${draftCount} draft${draftCount === 1 ? '' : 's'}` : ''}
+              {incidentsWithoutPostmortem > 0
+                ? ` · ${incidentsWithoutPostmortem} resolved awaiting review`
+                : ''}
+            </span>
+
+            {!helpersOn && canManageAi && (
+              <Link
+                href="/settings/intelligence"
+                className="inline-flex h-8 shrink-0 items-center gap-1 px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <Settings2 className="h-3 w-3" aria-hidden="true" />
+                <span>Enable AI helpers</span>
+              </Link>
+            )}
+
+            {helpersOn && (
+              <OnDemandExplain
+                variant="inline"
+                fullWidthExpand
+                label="Find recurring themes"
+                load={postmortemThemesAction}
+              />
+            )}
+
+            {aiStatus?.squireEnabled && (
+              <AskSquireQuestion
+                assistantName={aiStatus.squireName}
+                label={`Ask ${aiStatus.squireName}`}
+                question="What recurring failure themes or open follow-up action items stand out across recent postmortems?"
+                subject="postmortems"
+                className="h-8 shrink-0 px-2.5 text-xs"
+              />
+            )}
+          </div>
         )}
 
         {/* Unified Search & Filters Toolbar */}

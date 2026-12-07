@@ -1,22 +1,36 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CircleDot, GitCommitHorizontal, Info, Minus, Workflow } from 'lucide-react';
+import {
+  AlertTriangle,
+  CircleDot,
+  GitCommitHorizontal,
+  Info,
+  Minus,
+  Settings2,
+  Workflow,
+} from 'lucide-react';
 import ChangeMappingSection from '@/components/intelligence/lists/ChangeMappingSection';
 import ChangesTable from '@/components/intelligence/lists/ChangesTable';
 import ListFilterBar from '@/components/intelligence/lists/ListFilterBar';
 import { ListPagination } from '@/components/intelligence/lists/shared';
+import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { NO_VALUE, SectionError } from '@/components/intelligence/overview/primitives';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { EmptyState, PageHeader } from '@/components/patterns';
 import type { FilterChipTone } from '@/components/patterns/FilterBar';
 import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
 import { Button } from '@/components/ui/shadcn/button';
 import { CAPABILITIES, hasCapability, type AppRole } from '@/lib/authorization';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { countChangesForActor, listChangesForActor } from '@/lib/intelligence/lists/changes';
+import { explainChangesRiskAction } from './helper-actions';
 import {
   CHANGE_RISK_OPTIONS,
   DEFAULT_LIST_WINDOW,
   LIST_WINDOWS,
   changeRiskBand,
+  encodeListCursor,
   listQueryString,
   parseChangeListFilters,
   type ChangeRiskBand,
@@ -55,9 +69,11 @@ export default async function ChangesPage({
   const canManage = hasCapability(user.role as AppRole, CAPABILITIES.INTELLIGENCE_MANAGE);
   const actor = await getCurrentAuthorizationActor();
   const filters = parseChangeListFilters((await searchParams) ?? {});
-  const [result, total] = await Promise.all([
+  const [result, total, helpersOn, aiStatus] = await Promise.all([
     loadSection('changes', () => listChangesForActor(actor, filters)),
     loadSection('change count', () => countChangesForActor(actor, filters)),
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
   ]);
 
   const query = {
@@ -107,6 +123,65 @@ export default async function ChangesPage({
           { label: 'Linked to incidents', value: formatCount(linked), subtext: 'On this page' },
         ]}
       />
+
+      {(helpersOn || aiStatus?.squireEnabled || rows.length > 0) && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-2xs"
+          data-testid="changes-ai-bar"
+        >
+          <span className="min-w-[200px] flex-1 truncate text-muted-foreground tabular-nums">
+            {rows.length === 0
+              ? 'No changes in this view'
+              : `${formatCount(rows.length)} shown · ${formatCount(highRisk)} high risk · ${formatCount(linked)} linked to incidents`}
+          </span>
+
+          {highRisk > 0 && filters.risk !== 'high' && (
+            <Link
+              href={`/changes${listQueryString({ ...query, risk: 'high' })}`}
+              className="inline-flex h-8 shrink-0 items-center px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Focus high risk
+            </Link>
+          )}
+
+          {!helpersOn && canManage && (
+            <Link
+              href="/settings/intelligence"
+              className="inline-flex h-8 shrink-0 items-center gap-1 px-1.5 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <Settings2 className="h-3 w-3" aria-hidden="true" />
+              <span>Enable AI helpers</span>
+            </Link>
+          )}
+
+          {helpersOn && rows.length > 0 && (
+            <OnDemandExplain
+              key={`${filters.serviceId ?? ''}|${filters.source ?? ''}|${filters.risk ?? ''}|${filters.q ?? ''}|${filters.window}|${filters.cursor ? encodeListCursor(filters.cursor) : ''}`}
+              variant="inline"
+              fullWidthExpand
+              label="Explain risky changes"
+              load={explainChangesRiskAction.bind(null, {
+                serviceId: filters.serviceId,
+                source: filters.source,
+                risk: filters.risk,
+                q: filters.q,
+                window: filters.window,
+                cursor: filters.cursor ? encodeListCursor(filters.cursor) : null,
+              })}
+            />
+          )}
+
+          {aiStatus?.squireEnabled && (
+            <AskSquireQuestion
+              assistantName={aiStatus.squireName}
+              label={`Ask ${aiStatus.squireName}`}
+              question={`Which of the ${formatCount(rows.length)} changes in this ${windowLabel.toLowerCase()} view (${formatCount(highRisk)} high risk, ${formatCount(linked)} linked to incidents) are riskiest or need investigation first?`}
+              subject="changes"
+              className="h-8 shrink-0 px-2.5 text-xs"
+            />
+          )}
+        </div>
+      )}
 
       <ListFilterBar
         basePath="/changes"

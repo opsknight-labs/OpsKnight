@@ -125,5 +125,21 @@ export async function explainPolicy(
     instruction: INSTRUCTION,
     facts: facts.join('\n'),
   });
-  return { detail: lines.join(' '), phrasing };
+  const links: { label: string; href: string }[] = [];
+  const hasTimedOut = policy.steps.some((_, idx) => (byStep.get(idx)?.timedOut ?? 0) > 0);
+  if (
+    !policy.steps.length ||
+    (policy.steps.length === 1 && policy.steps[0].targetType === 'USER') ||
+    (lastStats?.timedOut && policy.repeatCount === 0) ||
+    hasTimedOut
+  ) {
+    links.push({ label: 'Review escalation steps', href: `/policies/${policyId}?tab=steps` });
+  }
+  links.push({ label: 'Check connected services', href: `/policies/${policyId}?tab=services` });
+
+  return {
+    detail: lines.join(' '),
+    phrasing,
+    ...(links.length > 0 ? { links } : {}),
+  };
 }

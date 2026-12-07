@@ -50,6 +50,21 @@ describe('OnDemandExplain', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it('renders inline variant with footerAction when expanded', async () => {
+    const load = vi.fn(async () => ({ detail: 'No gaps.', phrasing: null }));
+    render(
+      <OnDemandExplain
+        variant="inline"
+        label="Summary"
+        load={load}
+        footerAction={<button type="button">Ask assistant</button>}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Summary' }));
+    expect(await screen.findByText('No gaps.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ask assistant' })).toBeInTheDocument();
+  });
+
   it('keeps the answer when closed and reopened', async () => {
     const load = vi.fn(async () => ({ detail: 'Fine.', phrasing: null }));
     render(<OnDemandExplain label="Explain" load={load} />);

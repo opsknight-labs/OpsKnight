@@ -14,6 +14,9 @@ import { getUserTimeZone } from '@/lib/timezone';
 import { readAlertReference } from '@/lib/intelligence/squire/references';
 import { getListedAlert, type AlertListDecision } from '@/lib/intelligence/lists/alerts';
 import { ALERT_DECISION_LABELS } from '@/lib/intelligence/lists/contract';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import { summarizeAlertPayload } from '@/lib/alerts/payload-summary';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { requirePageAccess } from '@/lib/access/server';
 import { cn } from '@/lib/utils';
 
@@ -114,6 +117,8 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
       : notFound();
   const payloadJson = alert?.payloadJson ?? null;
   const decision = listed?.decision ?? null;
+  const payloadFields = summarizeAlertPayload(payloadJson);
+  const aiStatus = await getAiPublicStatus().catch(() => null);
 
   return (
     <article className="w-full space-y-4 sm:space-y-6">
@@ -129,29 +134,40 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
           </>
         }
         primaryAction={
-          incidentId ? (
-            <Button asChild size="sm" className={cn('h-11 sm:h-9', pageHeaderActionClass)}>
-              <Link href={`/incidents/${incidentId}`}>Open incident</Link>
-            </Button>
-          ) : listed ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className={cn('h-11 sm:h-9', pageHeaderActionClass)}
-              >
-                <Link href={`/services/${listed.serviceId}`}>View service</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {aiStatus?.squireEnabled && (
+              <AskSquireQuestion
+                surface="hero"
+                assistantName={aiStatus.squireName}
+                label={`Investigate with ${aiStatus.squireName}`}
+                question={`What caused alert "${summary}"${listed ? ` on ${listed.serviceName}` : ''}, and are there related alerts or recent changes?`}
+                subject={summary}
+              />
+            )}
+            {incidentId ? (
+              <Button asChild size="sm" className={cn('h-11 sm:h-9', pageHeaderActionClass)}>
+                <Link href={`/incidents/${incidentId}`}>Open incident</Link>
               </Button>
-              {canCreateIncident && (
-                <Button asChild size="sm" className={cn('h-11 sm:h-9', heroPrimaryActionClass)}>
-                  <Link href={`/incidents/create?serviceId=${listed.serviceId}`}>
-                    Create incident
-                  </Link>
+            ) : listed ? (
+              <>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className={cn('h-11 sm:h-9', pageHeaderActionClass)}
+                >
+                  <Link href={`/services/${listed.serviceId}`}>View service</Link>
                 </Button>
-              )}
-            </div>
-          ) : undefined
+                {canCreateIncident && (
+                  <Button asChild size="sm" className={cn('h-11 sm:h-9', heroPrimaryActionClass)}>
+                    <Link href={`/incidents/create?serviceId=${listed.serviceId}`}>
+                      Create incident
+                    </Link>
+                  </Button>
+                )}
+              </>
+            ) : null}
+          </div>
         }
         stats={[
           { label: 'Received', value: <ListWhen value={receivedAt} timeZone={timeZone} /> },
@@ -216,6 +232,30 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
             )}
           </DetailSection>
         </div>
+      )}
+
+      {payloadFields.length > 0 && (
+        <DetailSection
+          id="alert-key-fields"
+          title="Key payload context"
+          description="Operational fields extracted locally from the redacted alert payload."
+        >
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {payloadFields.map(field => (
+              <div
+                key={field.key}
+                className="rounded-md border border-border bg-muted/20 px-3 py-2"
+              >
+                <dt className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {field.label}
+                </dt>
+                <dd className="mt-0.5 break-words font-mono text-xs text-foreground">
+                  {field.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DetailSection>
       )}
 
       {payloadJson && (

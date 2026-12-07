@@ -111,5 +111,36 @@ export async function explainSchedule(
     // Who appears in the load depends on the viewer.
     scope: `user:${actor.id}`,
   });
-  return { detail: lines.join(' '), phrasing };
+  const links: { label: string; href: string }[] = [];
+  if (!coverage) {
+    links.push({ label: 'Set up rotation layers', href: `/schedules/${scheduleId}?tab=rotation` });
+  } else {
+    if (gapDays.length > 0) {
+      links.push({
+        label: 'Add override to fill coverage gap',
+        href: `/schedules/${scheduleId}?tab=overrides`,
+      });
+    }
+    if (doubled > 0) {
+      links.push({
+        label: 'Review primary and backup layers',
+        href: `/schedules/${scheduleId}?tab=rotation`,
+      });
+    }
+  }
+  if (
+    (load?.rotation?.fairnessIndex != null && load.rotation.fairnessIndex < 0.75) ||
+    (coverage?.rotation?.above ?? 0) > 0
+  ) {
+    links.push({
+      label: 'Inspect load & fairness',
+      href: `/schedules/${scheduleId}?tab=load`,
+    });
+  }
+
+  return {
+    detail: lines.join(' '),
+    phrasing,
+    ...(links.length > 0 ? { links } : {}),
+  };
 }

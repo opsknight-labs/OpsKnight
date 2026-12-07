@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { getRequestActorContext } from '@/lib/request-actor-context';
@@ -18,6 +19,7 @@ import DashboardCockpit from '@/components/dashboard/live/DashboardCockpit';
 import LiveIncidentsPanel from '@/components/dashboard/live/LiveIncidentsPanel';
 import { OpsPulsePanel } from '@/components/dashboard/live/ResponderRail';
 import AiopsPulseTile from '@/components/dashboard/live/AiopsPulseTile';
+import ShiftHandoffSection from '@/components/dashboard/live/ShiftHandoffSection';
 import { getAiopsPulse } from '@/lib/intelligence/surfaces/dashboard-pulse';
 import DashboardHistorySection, {
   DashboardHistoryProvider,
@@ -149,6 +151,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             }
             rail={
               <OpsPulsePanel
+                handoff={
+                  <Suspense fallback={null}>
+                    <ShiftHandoffSection actor={actor} />
+                  </Suspense>
+                }
                 aiops={aiopsPulse ? <AiopsPulseTile pulse={aiopsPulse} /> : undefined}
               />
             }

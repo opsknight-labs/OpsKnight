@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
-import { Boxes, Download } from 'lucide-react';
+import { Boxes, CheckCircle2, Download, Settings2 } from 'lucide-react';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import ImpactBars, { hours } from '@/components/analytics/ImpactBars';
 import ReportsNav from '@/components/reports/ReportsNav';
 import BusinessImpactFilters from '@/components/analytics/BusinessImpactFilters';
@@ -53,7 +55,7 @@ export default async function BusinessImpactPage({
   await requirePageAccess('/reports/business-impact');
   const [actor, raw] = await Promise.all([getCurrentAuthorizationActor(), searchParams]);
   const params = parseImpactReportParams(raw);
-  const [report, teams, helpersOn] = await Promise.all([
+  const [report, teams, helpersOn, aiStatus] = await Promise.all([
     getBusinessImpactReport(actor, params),
     prisma.team.findMany({
       where: teamReadWhere(actor),
@@ -62,9 +64,11 @@ export default async function BusinessImpactPage({
       take: 500,
     }),
     opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
   ]);
   // The effective capabilities (custom role and grants included), as the export route checks.
   const canExport = actorHasCapability(actor, CAPABILITIES.REPORT_EXPORT);
+  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
   const search = impactReportSearch(params);
   const rows = report.rows;
   const impacted = rows.filter(row => row.stats.impactMinutes > 0);
@@ -154,12 +158,54 @@ export default async function BusinessImpactPage({
               />
             </div>
           </div>
-          {helpersOn && impacted.length > 0 && (
-            <OnDemandExplain
-              label="What drove this period"
-              load={periodReviewAction.bind(null, search)}
-            />
-          )}
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-2xs"
+            data-testid="business-impact-ai-bar"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2 text-muted-foreground">
+              {impacted.length === 0 && (
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-status-ok" aria-hidden="true" />
+              )}
+              <span className="truncate tabular-nums">
+                {impacted.length > 0 && worst
+                  ? `${impacted.length} of ${rows.length} impacted (${hours(totalImpact)}) · lowest: ${worst.name} (${uptime(worst.stats.uptimePercent)})`
+                  : `All ${rows.length} business ${rows.length === 1 ? 'service held' : 'services held'} 100% uptime over ${params.days}d`}
+              </span>
+            </div>
+
+            {helpersOn && impacted.length > 0 && (
+              <OnDemandExplain
+                variant="inline"
+                fullWidthExpand
+                label="What drove this period"
+                load={periodReviewAction.bind(null, search)}
+              />
+            )}
+
+            {!helpersOn && canManageAi && (
+              <Link
+                href="/settings/intelligence"
+                className="inline-flex h-8 shrink-0 items-center gap-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <Settings2 className="h-3 w-3" aria-hidden="true" />
+                <span>Enable AI</span>
+              </Link>
+            )}
+
+            {aiStatus?.squireEnabled && (
+              <AskSquireQuestion
+                assistantName={aiStatus.squireName}
+                label={`Ask ${aiStatus.squireName}`}
+                question={
+                  worst && impacted.length > 0
+                    ? `What drove business service impact over the last ${params.days} days (worst: ${worst.name} at ${uptime(worst.stats.uptimePercent)} uptime), and which member services need attention?`
+                    : `Review business service reliability over the last ${params.days} days.`
+                }
+                subject="business impact"
+                className="h-8 shrink-0 px-2.5 text-xs"
+              />
+            )}
+          </div>
           <SectionCard
             id="impact-bars"
             title="Impacted hours"

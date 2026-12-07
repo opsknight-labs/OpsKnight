@@ -36,6 +36,7 @@ import { getDefaultAnalyticsViewQuery, listAnalyticsViews } from '@/lib/analytic
 import { getAuthOptions } from '@/lib/auth';
 import { readableBusinessServices } from '@/lib/reports/filter-options';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { weeklyNarrativeAction } from './helper-actions';
 import { CAPABILITIES } from '@/lib/authorization';
@@ -80,7 +81,7 @@ export default async function ReportsOverviewPage({
   const params = parseAnalyticsParams(raw);
   const email = session?.user?.email ?? null;
 
-  const [user, accessContext, teams, services, users, views, helpersOn, businessServices] =
+  const [user, accessContext, teams, services, users, views, helpersOn, aiStatus, businessServices] =
     await Promise.all([
       email ? prisma.user.findUnique({ where: { email }, select: { timeZone: true } }) : null,
       resolveAccessContext(actor),
@@ -108,8 +109,8 @@ export default async function ReportsOverviewPage({
         take: OPTION_LIMIT,
       }),
       listAnalyticsViews(actor),
-      // The plain-words box sits behind the small-helpers switch (off by default).
       opsHelpersOn().catch(() => false),
+      getAiPublicStatus().catch(() => null),
       readableBusinessServices(actor),
     ]);
 
@@ -118,6 +119,19 @@ export default async function ReportsOverviewPage({
   const exportQuery = toAnalyticsSearchParams(params).toString();
   // The effective capabilities (custom role and grants included), as the export route checks.
   const canExport = actorHasCapability(actor, CAPABILITIES.REPORT_EXPORT);
+  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
+  const canReadIntelligence = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_READ);
+  const activeFilterSummary = [
+    ...teams.filter(t => params.teams.includes(t.id)).map(t => `team ${t.name}`),
+    ...services.filter(s => params.services.includes(s.id)).map(s => `service ${s.name}`),
+    params.urgency ? `${params.urgency.toLowerCase()} urgency` : '',
+    params.status ? `status ${params.status.toLowerCase()}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const analyticsQuestion = activeFilterSummary
+    ? `Analyze incident volume, MTTA/MTTR, and SLA posture for ${activeFilterSummary} over ${params.range}. What should we prioritize first?`
+    : `Analyze reliability trends, MTTA/MTTR, and top incident-driving services over ${params.range}. What changed most?`;
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -146,14 +160,23 @@ export default async function ReportsOverviewPage({
         <ReportsNav />
       </Suspense>
 
-      {helpersOn && (
-        <div className="space-y-3">
-          <AnalyticsAsk />
-          {actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_READ) && (
-            <OnDemandExplain label="Summarise this week" load={weeklyNarrativeAction} />
-          )}
-        </div>
-      )}
+      <AnalyticsAsk
+        helpersOn={helpersOn}
+        squireEnabled={Boolean(aiStatus?.squireEnabled)}
+        assistantName={aiStatus?.squireName ?? 'Squire'}
+        canManageAi={canManageAi}
+        contextPrompt={analyticsQuestion}
+        rightActions={
+          helpersOn && canReadIntelligence ? (
+            <OnDemandExplain
+              variant="inline"
+              fullWidthExpand
+              label="Weekly brief"
+              load={weeklyNarrativeAction}
+            />
+          ) : undefined
+        }
+      />
 
       <AnalyticsFilters
         teams={teams}

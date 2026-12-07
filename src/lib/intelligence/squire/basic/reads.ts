@@ -14,6 +14,7 @@ import {
   serviceReadWhere,
 } from '@/lib/authorization-filters';
 import { getActiveOnCallShifts } from '@/lib/oncall-shifts';
+import { loadScheduleInsightInput, loadScheduleLoad } from '@/lib/oncall-load/store';
 import { isValidTimeZone } from '@/lib/timezone';
 import { redactSecrets } from '../../ai/redact';
 import type { EvidenceSnapshot } from '../evidence';
@@ -116,8 +117,12 @@ const serviceSelect = {
   team: { select: { name: true } },
 } satisfies Prisma.ServiceSelect;
 type ServiceRow = Prisma.ServiceGetPayload<{ select: typeof serviceSelect }>;
-async function services(ctx: Context, useIncident = false): Promise<ServiceRow[]> {
-  const terms = ctx.query.terms;
+async function services(
+  ctx: Context,
+  useIncident = false,
+  termsOverride?: string[]
+): Promise<ServiceRow[]> {
+  const terms = termsOverride ?? ctx.query.terms;
   return prisma.service.findMany({
     where: {
       AND: [
@@ -926,16 +931,26 @@ async function responders(ctx: Context): Promise<string> {
 }
 
 async function oncall(ctx: Context): Promise<string> {
+  const wantsGapOrLoad = /\b(gaps?|uncovered|unfilled|fairness|load|busiest|overloaded|double)\b/i.test(
+    ctx.message
+  );
   if (
-    /\bnext (week|month|shift|on.?call)\b/i.test(ctx.message) ||
-    /\bnext \d{1,3} (hours?|days?|weeks?)\b/i.test(ctx.message)
+    !wantsGapOrLoad &&
+    (/\bnext (week|month|shift|on.?call)\b/i.test(ctx.message) ||
+      /\bnext \d{1,3} (hours?|days?|weeks?)\b/i.test(ctx.message))
   )
     return 'For future coverage, ask “Who is on call tomorrow?” or “Who is on call in 2 hours?”. Open Schedules to review a full future rotation.';
+  const remainingTerms = wantsGapOrLoad
+    ? ctx.query.terms.filter(
+        term => !/^(?:gaps?|uncovered|unfilled|fairness|load|busiest|heaviest|overloaded|double)$/i.test(term)
+      )
+    : ctx.query.terms;
   const named =
-    ctx.query.terms.length > 0 || Boolean(ctx.incident) || Boolean(ctx.options.contextService);
+    !ctx.options.scheduleId &&
+    (remainingTerms.length > 0 || Boolean(ctx.incident) || Boolean(ctx.options.contextService));
   let service: ServiceRow | undefined;
   if (named) {
-    const rows = await services(ctx, true);
+    const rows = await services(ctx, true, remainingTerms);
     service = namedService(rows, ctx);
     if (!service) return serviceChoices(rows, ctx);
     ctx.collect?.({ kind: 'service', id: service.id, label: service.name, data: service });
@@ -965,6 +980,59 @@ async function oncall(ctx: Context): Promise<string> {
     orderBy: [{ name: 'asc' }, { id: 'asc' }],
     select: { id: true, name: true, updatedAt: true },
   });
+
+  if (wantsGapOrLoad) {
+    const targetSchedules = schedules.slice(0, LIMIT);
+    targetSchedules.forEach(row =>
+      ctx.collect?.({ kind: 'schedule', id: row.id, label: row.name, data: row })
+    );
+    if (!targetSchedules.length) {
+      return `No readable schedules matched that request.\n${stamp(ctx)}`;
+    }
+    const wantsLoad = /\b(fairness|load|busiest|overloaded)\b/i.test(ctx.message);
+    const lines = await Promise.all(
+      targetSchedules.map(async row => {
+        const [coverage, load] = await Promise.all([
+          loadScheduleInsightInput(row.id, ctx.now, prisma).catch(() => null),
+          wantsLoad ? loadScheduleLoad(ctx.actor, row.id, ctx.now).catch(() => null) : null,
+        ]);
+        const gapDays = coverage?.gapDays ?? [];
+        const doubled = (coverage?.samePersonHours ?? []).reduce((sum, item) => sum + item.hours, 0);
+        const parts: string[] = [];
+        if (!coverage) {
+          parts.push('Coverage could not be verified (schedule may have no active layers yet)');
+        } else if (gapDays.length > 0) {
+          parts.push(
+            `Gaps on ${gapDays.length} of the next 14 days (first: ${gapDays[0]})`
+          );
+        } else {
+          parts.push('No coverage gaps in the next 14 days');
+        }
+        if (doubled > 0) {
+          parts.push(`1 person is both primary & backup for ${doubled}h`);
+        }
+        if (load && load.people.length >= load.rotationSize && load.people.length > 0) {
+          const sorted = [...load.people].sort((a, b) => b.pages - a.pages);
+          const top = sorted[0];
+          parts.push(
+            `28d busiest: ${safe(top.name)} (${top.pages} pages)${load.rotation?.fairnessIndex != null ? `, fairness ${load.rotation.fairnessIndex.toFixed(2)}` : ''}`
+          );
+        }
+        const suffix = gapDays.length > 0 ? '?tab=overrides' : '';
+        return `- **${safe(row.name)}**: ${parts.join(' · ')}. /schedules/${row.id}${suffix}`;
+      })
+    );
+    return [
+      `## Schedule coverage check${service ? ` for ${safe(service.name)}` : ''}`,
+      ...lines,
+      schedules.length > LIMIT
+        ? 'Only the first five visible schedules were checked. Open Schedules to view all.'
+        : '',
+      stamp(ctx),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
   const offset = ctx.message.match(/\bin (\d{1,5}) hours?\b/i);
   if (offset && (Number(offset[1]) < 1 || Number(offset[1]) > 168))
     return 'Choose a future coverage point between 1 and 168 hours from now. Open Schedules for longer-range planning.';

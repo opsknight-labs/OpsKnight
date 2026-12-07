@@ -75,6 +75,10 @@ import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
 import { requirePageAccess } from '@/lib/access/server';
+import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import { draftRunbookStepsAction } from '../helper-actions';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 
 export const revalidate = 0;
 export default async function RunbookDetailPage({
@@ -186,7 +190,7 @@ export default async function RunbookDetailPage({
   const canManage = hasManageCapability && !isArchived;
   const canPublish = permissions.capabilities.includes(CAPABILITIES.RUNBOOK_PUBLISH) && !isArchived;
   type NamedEntity = { id: string; name: string };
-  const [deleteEligibility, topServiceNames, teams] = await Promise.all([
+  const [deleteEligibility, topServiceNames, teams, helpersOn, aiStatus] = await Promise.all([
     hasManageCapability ? checkRunbookDeleteEligibility(id) : null,
     topServiceGroups.length
       ? prisma.service.findMany({
@@ -195,6 +199,8 @@ export default async function RunbookDetailPage({
         })
       : Promise.resolve<NamedEntity[]>([]),
     canManage ? listRunbookTeamOptions() : Promise.resolve<NamedEntity[]>([]),
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
   ]);
   if (runbook.ownerTeam && !teams.some(team => team.id === runbook.ownerTeam!.id)) {
     teams.unshift(runbook.ownerTeam);
@@ -314,6 +320,11 @@ export default async function RunbookDetailPage({
             })
           )}
           action={saveDraftAction.bind(null, source.id, runbook.id)}
+          draftAction={
+            helpersOn && canManage && source.state === 'DRAFT'
+              ? draftRunbookStepsAction.bind(null, runbook.id)
+              : undefined
+          }
           initialDraftRevision={source.draftRevision}
           readOnly={!canManage || source.state !== 'DRAFT'}
         />
@@ -789,6 +800,19 @@ export default async function RunbookDetailPage({
             icon: <LayoutDashboard className="h-4 w-4" />,
             content: (
               <div className="space-y-6">
+                {aiStatus?.squireEnabled && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 shadow-2xs">
+                    <span className="text-xs text-muted-foreground">
+                      Ask {aiStatus.squireName} to review step risk, approval gates, or recent
+                      failures.
+                    </span>
+                    <AskSquireQuestion
+                      assistantName={aiStatus.squireName}
+                      question={`Review runbook "${runbook.name}" for step failure risks, missing approvals, and improvement suggestions.`}
+                      subject={runbook.name}
+                    />
+                  </div>
+                )}
                 {overview}
                 <Suspense fallback={null}>
                   <RunbookHealthSection

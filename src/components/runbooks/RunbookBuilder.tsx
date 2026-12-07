@@ -52,6 +52,13 @@ import {
 import { rewriteInputReferences } from '@/lib/runbooks/input-references';
 import { cloneStepRecursively, newBuilderStep } from '@/lib/runbooks/builder';
 import { flattenSteps, referencedStepInputKeys } from '@/lib/runbooks/shared-definition';
+import {
+  RUNBOOK_DRAFT_PRESETS,
+  buildPresetSteps,
+  draftRunbookStepsFromText,
+  existingRunbookStepKeys,
+  type RunbookDraftPreset,
+} from '@/lib/runbooks/draft-nlp';
 import { ActionForm, FormSelect, SubmitButton, type RunbookFormAction } from './RunbookControls';
 
 import StepNavigator, { getStepSummary } from './builder/StepNavigator';
@@ -61,6 +68,26 @@ import { validateRunbook } from './builder/validation';
 import { setRunbookBuilderDirty } from '@/lib/runbooks/builder-dirty';
 import { JsonCodeEditor } from './builder/JsonCodeEditor';
 import { localId } from '@/lib/local-id';
+
+function rebaseDraftSteps(
+  stepsToAdd: RunbookStepDefinition[],
+  existingKeys: Iterable<string>
+): RunbookStepDefinition[] {
+  const used = new Set(existingKeys);
+  return stepsToAdd.map(step => {
+    if (!used.has(step.key)) {
+      used.add(step.key);
+      return step;
+    }
+    let idx = used.size + 1;
+    while (used.has(`step_${idx}`)) {
+      idx++;
+    }
+    const nextKey = `step_${idx}`;
+    used.add(nextKey);
+    return { ...step, key: nextKey };
+  });
+}
 
 function firstSchemaIssue(result: {
   success: boolean;
@@ -134,6 +161,7 @@ export default function RunbookBuilder({
   initialStepIdentities,
   initialInputIdentities,
   action,
+  draftAction,
   readOnly = false,
 }: {
   initialDefinition: RunbookDefinition;
@@ -143,6 +171,10 @@ export default function RunbookBuilder({
   initialStepIdentities?: string[];
   initialInputIdentities?: string[];
   action: RunbookFormAction;
+  draftAction?: (input: {
+    description: string;
+    existingKeys: string[];
+  }) => Promise<{ steps: RunbookStepDefinition[]; source: 'ai' | 'rules' } | null>;
   readOnly?: boolean;
 }) {
   const editorSeed = useId();
@@ -175,6 +207,9 @@ export default function RunbookBuilder({
   });
   const [dirty, setDirty] = useState(false);
   const [validationMessage, setValidationMessage] = useState('');
+  const [draftPrompt, setDraftPrompt] = useState('');
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftFeedback, setDraftFeedback] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState(
     ['builder', 'inputs', 'advanced'].includes(initialEditorTab) ? initialEditorTab : 'builder'
   );
@@ -412,6 +447,81 @@ export default function RunbookBuilder({
     setDirty(true);
   }
 
+  function appendDraftSteps(stepsToAdd: RunbookStepDefinition[], note: string) {
+    if (stepsToAdd.length === 0) return;
+    const newIds = stepsToAdd.map(() => localId());
+    setEditor(prev => {
+      const mergedSteps = rebaseDraftSteps(stepsToAdd, existingRunbookStepKeys(prev.definition));
+      return {
+        ...prev,
+        definition: { ...prev.definition, steps: [...prev.definition.steps, ...mergedSteps] },
+      };
+    });
+    setStepIdentities(prev => [...prev, ...newIds]);
+    setSelectedStepId(newIds[0] ?? null);
+    if (!unappliedJson) {
+      setAdvancedDefinition(prevJson => {
+        try {
+          const parsed = JSON.parse(prevJson) as RunbookDefinition;
+          const merged = rebaseDraftSteps(stepsToAdd, existingRunbookStepKeys(parsed));
+          return JSON.stringify({ ...parsed, steps: [...parsed.steps, ...merged] }, null, 2);
+        } catch {
+          return prevJson;
+        }
+      });
+    }
+    setDirty(true);
+    setDraftFeedback(note);
+  }
+
+  function handleApplyPreset(preset: RunbookDraftPreset) {
+    const existingKeys = existingRunbookStepKeys(definition);
+    const stepsToAdd = buildPresetSteps(preset, existingKeys);
+    appendDraftSteps(
+      stepsToAdd,
+      `Inserted ${stepsToAdd.length} “${preset.label}” steps (review before saving).`
+    );
+  }
+
+  async function handleQuickDraft() {
+    const text = draftPrompt.trim();
+    if (!text || draftBusy) return;
+    const existingKeys = existingRunbookStepKeys(definition);
+    if (!draftAction) {
+      const stepsToAdd = draftRunbookStepsFromText(text, existingKeys);
+      if (stepsToAdd.length === 0) {
+        setDraftFeedback('Describe actions separated by commas or "then" (e.g. "check diagnostics, wait 15s, verify health").');
+        return;
+      }
+      setDraftPrompt('');
+      appendDraftSteps(stepsToAdd, `Drafted ${stepsToAdd.length} steps from rules (review before saving).`);
+      return;
+    }
+    setDraftBusy(true);
+    setDraftFeedback(null);
+    try {
+      const result = await draftAction({ description: text, existingKeys });
+      const stepsToAdd = result?.steps?.length
+        ? result.steps
+        : draftRunbookStepsFromText(text, existingKeys);
+      if (stepsToAdd.length === 0) {
+        setDraftFeedback('Could not draft steps from that description. Try separating steps clearly.');
+        return;
+      }
+      setDraftPrompt('');
+      const modeLabel = result?.source === 'ai' ? 'AI draft' : 'rules';
+      appendDraftSteps(stepsToAdd, `Inserted ${stepsToAdd.length} steps via ${modeLabel} (review before saving).`);
+    } catch {
+      const stepsToAdd = draftRunbookStepsFromText(text, existingKeys);
+      if (stepsToAdd.length > 0) {
+        setDraftPrompt('');
+        appendDraftSteps(stepsToAdd, `Drafted ${stepsToAdd.length} steps locally (review before saving).`);
+      }
+    } finally {
+      setDraftBusy(false);
+    }
+  }
+
   function addStep(type: RunbookStepType) {
     const allKeys = new Set(flattenSteps(definition).map(step => step.key));
     let sequence = definition.steps.length + 1;
@@ -440,6 +550,72 @@ export default function RunbookBuilder({
 
   const builderView = (
     <div className="space-y-4 pb-32">
+      {!readOnly && (
+        <details className="group rounded-lg border border-border bg-card shadow-2xs">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-2.5 text-xs font-medium text-foreground select-none hover:bg-muted/30">
+            <span className="flex items-center gap-2">
+              <ChevronRight
+                className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open:rotate-90"
+                aria-hidden="true"
+              />
+              <span>Quick draft &amp; templates</span>
+            </span>
+            <span className="text-2xs font-normal text-muted-foreground">
+              {draftAction ? 'Templates + AI step draft' : 'Instant starter templates'}
+            </span>
+          </summary>
+          <div className="space-y-3 border-t border-border px-3.5 py-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {RUNBOOK_DRAFT_PRESETS.map(preset => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={draftBusy}
+                  onClick={() => handleApplyPreset(preset)}
+                  title={preset.description}
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                >
+                  <Plus className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                  <span>{preset.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                type="text"
+                value={draftPrompt}
+                onChange={event => setDraftPrompt(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    void handleQuickDraft();
+                  }
+                }}
+                placeholder='Describe workflow steps (e.g. "linux diagnostics, approval, restart systemd, wait 15s, verify http")'
+                aria-label="Describe workflow steps to draft"
+                disabled={draftBusy}
+                className="h-9 bg-background text-xs"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleQuickDraft()}
+                disabled={draftBusy || !draftPrompt.trim()}
+                className="h-9 shrink-0 px-3 text-xs"
+              >
+                {draftBusy ? 'Drafting…' : 'Draft steps'}
+              </Button>
+            </div>
+            {draftFeedback && (
+              <p role="status" className="text-2xs text-muted-foreground">
+                {draftFeedback}
+              </p>
+            )}
+          </div>
+        </details>
+      )}
+
       <ReadinessBar
         definition={definition}
         errorCount={errorCount}
@@ -463,7 +639,7 @@ export default function RunbookBuilder({
               stepIdentities={stepIdentities}
               selectedIndex={selectedStepIndex}
               stepErrors={stepErrors}
-              readOnly={readOnly}
+              readOnly={readOnly || draftBusy}
               onSelectStep={handleSelectStep}
               onMoveStep={moveStep}
               onDuplicateStep={duplicateStep}
@@ -559,7 +735,7 @@ export default function RunbookBuilder({
                   })
                 }
                 errors={stepErrors.get(selectedStepIndex) ?? {}}
-                readOnly={readOnly}
+                readOnly={readOnly || draftBusy}
                 onChange={patch => updateStep(selectedStepIndex, patch)}
               />
             </div>

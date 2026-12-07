@@ -20,6 +20,12 @@ import { CheckCircle2, Layers, Loader2, Plus, UserRound, Users, X } from 'lucide
 import ResponderCombobox, { type ResponderOption } from './ResponderCombobox';
 import LayerTimingFields from '@/components/schedules/LayerTimingFields';
 import LayerRestrictionsFields from '@/components/schedules/LayerRestrictionsFields';
+import {
+  LAYER_PRESETS,
+  parseLayerDescription,
+  type LayerPreset,
+} from '@/lib/schedules/layer-nlp';
+import { cn } from '@/lib/utils';
 
 type LayerCreateFormProps = {
   scheduleId: string;
@@ -43,6 +49,13 @@ export default function LayerCreateForm({
   const [open, setOpen] = useState(false);
 
   // Form state
+  const [name, setName] = useState('');
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const [ruleText, setRuleText] = useState('');
+  const [ruleFeedback, setRuleFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(
+    null
+  );
+  const [restrictionsOpen, setRestrictionsOpen] = useState(false);
   const [rotationDuration, setRotationDuration] = useState<string>('168');
   const [shiftDuration, setShiftDuration] = useState<string>('');
   const [selectedDays, setSelectedDays] = useState<number[]>([]);
@@ -50,6 +63,44 @@ export default function LayerCreateForm({
   const [endHour, setEndHour] = useState<string>('');
   const [selectedResponderIds, setSelectedResponderIds] = useState<string[]>([]);
   const [configureRespondersLater, setConfigureRespondersLater] = useState(false);
+
+  const applyPreset = (preset: LayerPreset) => {
+    setActivePresetId(preset.id);
+    if (!name.trim() || LAYER_PRESETS.some(item => item.name === name.trim())) {
+      setName(preset.name);
+    }
+    setRotationDuration(preset.rotationDuration);
+    setShiftDuration(preset.shiftDuration);
+    setSelectedDays(preset.days);
+    setStartHour(preset.startHour);
+    setEndHour(preset.endHour);
+    setRestrictionsOpen(preset.days.length > 0 || Boolean(preset.startHour || preset.endHour));
+    setRuleFeedback(null);
+  };
+
+  const applyPlainTextRule = () => {
+    const parsed = parseLayerDescription(ruleText);
+    if (!parsed) {
+      setRuleFeedback({
+        kind: 'error',
+        text: 'Try e.g. "weekdays 9am to 6pm daily", "overnight 22:00-07:00 weekly", or "24/7 12h".',
+      });
+      return;
+    }
+    setActivePresetId(null);
+    if (parsed.rotationDuration !== undefined) setRotationDuration(parsed.rotationDuration);
+    if (parsed.days !== undefined) setSelectedDays(parsed.days);
+    if (parsed.startHour !== undefined) setStartHour(parsed.startHour);
+    if (parsed.endHour !== undefined) setEndHour(parsed.endHour);
+    if (parsed.suggestedName && (!name.trim() || LAYER_PRESETS.some(item => item.name === name.trim()))) {
+      setName(parsed.suggestedName);
+    }
+    const nextDays = parsed.days ?? selectedDays;
+    const nextStart = parsed.startHour ?? startHour;
+    const nextEnd = parsed.endHour ?? endHour;
+    setRestrictionsOpen(nextDays.length > 0 || Boolean(nextStart || nextEnd));
+    setRuleFeedback({ kind: 'ok', text: `Applied: ${parsed.summary}` });
+  };
 
   // Computed preview info
   const rotationInfo = useMemo(() => {
@@ -83,6 +134,11 @@ export default function LayerCreateForm({
           notify.success('Layer created successfully');
           setOpen(false);
           // Reset form state
+          setName('');
+          setActivePresetId(null);
+          setRuleText('');
+          setRuleFeedback(null);
+          setRestrictionsOpen(false);
           setSelectedDays([]);
           setStartHour('');
           setEndHour('');
@@ -129,6 +185,76 @@ export default function LayerCreateForm({
         </SheetHeader>
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <section
+              aria-label="Quick layer setup"
+              className="space-y-2.5 rounded-lg border border-border bg-muted/25 p-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-foreground">Quick setup</span>
+                <span className="text-2xs text-muted-foreground">Instant rules · no AI call</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {LAYER_PRESETS.map(preset => {
+                  const selected = activePresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={selected}
+                      disabled={isPending}
+                      onClick={() => applyPreset(preset)}
+                      className={cn(
+                        'rounded-md border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+                        selected
+                          ? 'border-primary bg-accent text-foreground'
+                          : 'border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  type="text"
+                  value={ruleText}
+                  onChange={event => setRuleText(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      applyPlainTextRule();
+                    }
+                  }}
+                  placeholder='Describe schedule (e.g. "weekdays 9am to 6pm daily")'
+                  aria-label="Describe schedule rule in plain text"
+                  disabled={isPending}
+                  className="h-9 bg-background text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={applyPlainTextRule}
+                  disabled={isPending || !ruleText.trim()}
+                  className="h-9 shrink-0 px-3 text-xs"
+                >
+                  Apply
+                </Button>
+              </div>
+              {ruleFeedback && (
+                <p
+                  role={ruleFeedback.kind === 'error' ? 'alert' : 'status'}
+                  className={cn(
+                    'text-2xs',
+                    ruleFeedback.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'
+                  )}
+                >
+                  {ruleFeedback.text}
+                </p>
+              )}
+            </section>
+
             <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-muted-foreground">
@@ -146,6 +272,8 @@ export default function LayerCreateForm({
                 <Input
                   id="name"
                   name="name"
+                  value={name}
+                  onChange={event => setName(event.target.value)}
                   placeholder="Primary on-call"
                   required
                   autoFocus
@@ -199,6 +327,11 @@ export default function LayerCreateForm({
                           aria-hidden
                         />
                         <span className="truncate">{responder.name}</span>
+                        {responder.timeZone && (
+                          <span className="shrink-0 text-2xs font-normal text-muted-foreground">
+                            {responder.timeZone}
+                          </span>
+                        )}
                       </span>
                       <Button
                         type="button"
@@ -253,6 +386,8 @@ export default function LayerCreateForm({
               onStartHourChange={setStartHour}
               endHour={endHour}
               onEndHourChange={setEndHour}
+              open={restrictionsOpen}
+              onOpenChange={setRestrictionsOpen}
               disabled={isPending}
             />
 

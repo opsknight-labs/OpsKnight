@@ -34,6 +34,8 @@ import {
   normalizeNoiseFilter,
 } from '@/lib/intelligence/incident-ux/list-badges';
 import { requirePageAccess } from '@/lib/access/server';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
+import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 
 export const revalidate = 0;
 
@@ -204,7 +206,7 @@ export default async function IncidentsPage({
     page: requestedPage,
     pageSize: ITEMS_PER_PAGE,
   });
-  const [totalCount, requestedIncidents, users] = await Promise.all([
+  const [totalCount, requestedIncidents, users, aiStatus] = await Promise.all([
     prisma.incident.count({ where: effectiveWhere }),
     listQuery(requested.skip, requested.take),
     canCreateIncident
@@ -216,6 +218,7 @@ export default async function IncidentsPage({
           orderBy: { name: 'asc' },
         })
       : Promise.resolve([]),
+    getAiPublicStatus().catch(() => null),
   ]);
   const pagination = calculatePaginationBounds({
     totalItems: totalCount,
@@ -319,6 +322,17 @@ export default async function IncidentsPage({
     currentNoise ? `Noise: ${currentNoise}` : null,
   ].filter((value): value is string => Boolean(value));
 
+  const highUnassignedCount = incidents.filter(
+    incident =>
+      incident.urgency === 'HIGH' &&
+      !incident.assignee &&
+      (incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED')
+  ).length;
+  const queueSquireQuestion =
+    activeCount > 0
+      ? `Summarize our active incident queue (${activeCount} active, ${mineCount} assigned to me${highUnassignedCount > 0 ? `, ${highUnassignedCount} high-urgency unassigned on this page` : ''}${filterScope.length ? `; ${filterScope.join(', ')}` : ''}) and what needs attention first.`
+      : 'Review recent resolved or suppressed incidents and flag any recurring noisy services.';
+
   return (
     <div className="w-full space-y-4">
       {/* Centralized Hero Header with 5-Stat Drilldown Pills */}
@@ -326,12 +340,24 @@ export default async function IncidentsPage({
         tag="Real-Time Response Center"
         title="Incidents"
         actions={
-          canCreateIncident ? (
-            <CreateIncidentButton
-              size="sm"
-              className="border border-zinc-700/80 bg-zinc-800/90 text-zinc-100 shadow-2xs hover:bg-zinc-700 hover:text-white active:bg-zinc-600 focus-visible:ring-zinc-400 focus-visible:ring-offset-zinc-950"
-            />
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            {aiStatus?.squireEnabled && (
+              <AskSquireQuestion
+                surface="hero"
+                assistantName={aiStatus.squireName}
+                label={activeCount > 0 ? `Triage with ${aiStatus.squireName}` : `Ask ${aiStatus.squireName}`}
+                question={queueSquireQuestion}
+                subject="incident queue"
+                className="h-9"
+              />
+            )}
+            {canCreateIncident && (
+              <CreateIncidentButton
+                size="sm"
+                className="border border-zinc-700/80 bg-zinc-800/90 text-zinc-100 shadow-2xs hover:bg-zinc-700 hover:text-white active:bg-zinc-600 focus-visible:ring-zinc-400 focus-visible:ring-offset-zinc-950"
+              />
+            )}
+          </div>
         }
         icon={
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">

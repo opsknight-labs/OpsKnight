@@ -2,8 +2,9 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
-import { PAGEABLE_USER_WHERE } from '@/lib/authorization';
+import { CAPABILITIES, hasCapability, PAGEABLE_USER_WHERE } from '@/lib/authorization';
 import { assertCanViewSchedule, getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import { enabledOpsInsightAreas } from '@/lib/intelligence/ops-insights/contract';
 import { getIntelligenceSettings } from '@/lib/intelligence/settings/service';
 import { buildScheduleBlocks, getFinalScheduleBlocks } from '@/lib/oncall';
@@ -53,7 +54,7 @@ import ScheduleDetailTabs from '@/components/schedules/ScheduleDetailTabs';
 import ScheduleCoverageExplorer from '@/components/schedules/ScheduleCoverageExplorer';
 import ScheduleCoveragePreview from '@/components/schedules/ScheduleCoveragePreview';
 import ScheduleActivityFeed from '@/components/schedules/ScheduleActivityFeed';
-import ScheduleHealthCheck from '@/components/ScheduleHealthCheck';
+import ScheduleReviewPanel from '@/components/schedules/ScheduleReviewPanel';
 import ScheduleLoadPanel from '@/components/schedules/ScheduleLoadPanel';
 import { SectionSkeleton } from '@/components/intelligence/overview/primitives';
 import ScheduleLinkedPolicies, {
@@ -61,7 +62,6 @@ import ScheduleLinkedPolicies, {
 } from '@/components/schedules/ScheduleLinkedPolicies';
 import DeleteScheduleCard from '@/components/schedules/DeleteScheduleCard';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
-import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { explainScheduleAction } from '../helper-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/shadcn/alert';
@@ -124,13 +124,14 @@ export default async function ScheduleDetailPage({
   const historyPageSize = 8;
   const requestedHistoryPage = parsePageParam(query?.history);
 
-  const [authResult, schedule, onCallInsightsOn, helpersOn] = await Promise.all([
+  const [authResult, schedule, onCallInsightsOn, helpersOn, aiStatus] = await Promise.all([
     assertCanViewSchedule(id).catch(() => null),
     getScheduleDetails(id),
     getIntelligenceSettings()
       .then(settings => enabledOpsInsightAreas(settings).includes('onCall'))
       .catch(() => false),
     opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
   ]);
 
   if (!authResult && schedule) await denyResourceAccess({ resource: 'schedule', id });
@@ -177,6 +178,7 @@ export default async function ScheduleDetailPage({
             role: true,
             avatarUrl: true,
             gender: true,
+            timeZone: true,
           },
           orderBy: [{ name: 'asc' }, { email: 'asc' }],
         })
@@ -401,29 +403,6 @@ export default async function ScheduleDetailPage({
           canCreateOverride={capabilities.canCreateOverride}
           coverageGap={viewModel.coverageGap}
           activeOverridesCount={activeOverrides.length}
-          healthContent={
-            <ScheduleHealthCheck
-              layers={schedule.layers.map(layer => ({
-                id: layer.id,
-                name: layer.name,
-                end: layer.end ? new Date(layer.end) : null,
-                restrictions: layer.restrictions as {
-                  daysOfWeek?: number[];
-                  startHour?: number;
-                  endHour?: number;
-                } | null,
-                users: layer.users.map(user => ({ userId: user.userId })),
-              }))}
-              shifts={effectiveBlocks.map(block => ({
-                start: block.start.toISOString(),
-                end: block.end.toISOString(),
-              }))}
-              timeZone={schedule.timeZone}
-              rotationHref={`/schedules/${schedule.id}?tab=rotation`}
-              overridesHref={`/schedules/${schedule.id}?tab=overrides`}
-              activeOverrideCount={activeOverrides.length}
-            />
-          }
         />
 
         <ScheduleCoveragePreview
@@ -444,6 +423,34 @@ export default async function ScheduleDetailPage({
           maxDateKey={addDaysToDateKey(todayKey, 94)}
         />
       </div>
+
+      <ScheduleReviewPanel
+        scheduleId={schedule.id}
+        scheduleName={schedule.name}
+        timeZone={schedule.timeZone}
+        layers={schedule.layers.map(layer => ({
+          id: layer.id,
+          name: layer.name,
+          end: layer.end ? new Date(layer.end).toISOString() : null,
+          restrictions: layer.restrictions as {
+            daysOfWeek?: number[];
+            startHour?: number;
+            endHour?: number;
+          } | null,
+          users: layer.users.map(user => ({ userId: user.userId })),
+        }))}
+        shifts={effectiveBlocks.map(block => ({
+          start: block.start.toISOString(),
+          end: block.end.toISOString(),
+        }))}
+        activeOverrideCount={activeOverrides.length}
+        onCallInsightsOn={onCallInsightsOn}
+        helpersOn={helpersOn}
+        squireEnabled={Boolean(aiStatus?.squireEnabled)}
+        assistantName={aiStatus?.squireName ?? 'Squire'}
+        canManageAi={hasCapability(currentUser.role, CAPABILITIES.INTELLIGENCE_MANAGE)}
+        explainAction={explainScheduleAction.bind(null, schedule.id)}
+      />
 
       <Card className="overflow-hidden border-border/70 shadow-xs">
         <CardHeader className="border-b bg-muted/20 py-4">
@@ -836,13 +843,6 @@ export default async function ScheduleDetailPage({
           },
         ]}
       />
-
-      {helpersOn && (
-        <OnDemandExplain
-          label="Explain this rotation"
-          load={explainScheduleAction.bind(null, schedule.id)}
-        />
-      )}
 
       <ScheduleDetailTabs
         defaultTab={query?.tab}

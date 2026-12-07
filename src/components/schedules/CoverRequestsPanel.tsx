@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Label } from '@/components/ui/shadcn/label';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import ResponderCombobox, { type ResponderOption } from '@/components/ResponderCombobox';
+import OverrideCoverSuggestions from '@/components/OverrideCoverSuggestions';
 import { formatDateForInput, formatDateTime, parseDateTimeInTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 import { ArrowLeftRight, Loader2, UserRound, Users } from 'lucide-react';
@@ -109,6 +110,7 @@ export default function CoverRequestsPanel({
           <RequestCoverSheet
             scheduleId={scheduleId}
             timeZone={timeZone}
+            viewerId={viewerId}
             teammates={teammates.filter(user => user.id !== viewerId)}
             requestCover={requestCover}
           />
@@ -203,11 +205,13 @@ export default function CoverRequestsPanel({
 function RequestCoverSheet({
   scheduleId,
   timeZone,
+  viewerId,
   teammates,
   requestCover,
 }: {
   scheduleId: string;
   timeZone: string;
+  viewerId: string;
   teammates: ResponderOption[];
   requestCover: Props['requestCover'];
 }) {
@@ -412,6 +416,18 @@ function RequestCoverSheet({
                   ? `${formatDateTime(startInstant, timeZone, { format: 'short' })} → ${formatDateTime(endInstant, timeZone, { format: 'short' })}`
                   : 'Pick the period you need covered.'}
           </p>
+
+          {audience === 'person' && (
+            <OverrideCoverSuggestions
+              scheduleId={scheduleId}
+              start={startInstant}
+              end={endInstant}
+              replacesUserId={viewerId}
+              selectedUserId={targetUserId}
+              onPick={setTargetUserId}
+              candidates={teammates}
+            />
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="cover-note">Note (optional)</Label>

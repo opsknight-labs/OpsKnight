@@ -25,8 +25,9 @@ import {
   reorderPolicySteps,
   countPolicyIncidentsMidEscalation,
 } from '../actions';
+import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
-import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
+import PolicyHealthBanner from '@/components/policies/PolicyHealthBanner';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { explainPolicyAction } from '../helper-actions';
 import { ViewOnlyNotice } from '@/components/settings/form-kit';
@@ -164,21 +165,18 @@ export default async function PolicyDetailPage({
   if (!policy) notFound();
 
   const canManagePolicies = permissions.isAdmin;
-  const helpersOn = await opsHelpersOn().catch(() => false);
-  // Quiet by default: nothing here while escalation insights are off, and a failed read only hides them.
-  const intelligence = await loadPolicyIntelligence(
-    await getCurrentAuthorizationActor(),
-    policy
-  ).catch((error: unknown) => {
-    logger.warn('[Intelligence] Policy insights not shown', {
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  });
-  const squire =
-    intelligence && intelligence.insights.length > 0
-      ? await getAiPublicStatus().catch(() => null)
-      : null;
+  const currentActor = await getCurrentAuthorizationActor();
+  const [helpersOn, intelligence, squire] = await Promise.all([
+    opsHelpersOn().catch(() => false),
+    loadPolicyIntelligence(currentActor, policy).catch((error: unknown) => {
+      logger.warn('[Intelligence] Policy insights not shown', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }),
+    getAiPublicStatus().catch(() => null),
+  ]);
+  const canManageAi = hasCapability(currentActor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
   // "Apply suggestion" links here with a step and a wait; the editor opens pre-filled and saves nothing.
   const suggestedDelay = parseEscalationDelayMinutes(resolvedSearchParams?.suggestDelay);
   const suggestion =
@@ -191,25 +189,51 @@ export default async function PolicyDetailPage({
 
   // Tab 1: Escalation Steps Content
   const stepsContent = (
-    <StepsList
-      initialSteps={policy.steps.map(step => ({
-        ...step,
-        conditions: step.conditions as EditableEscalationCondition[],
-      }))}
-      policyId={policy.id}
-      canManage={canManagePolicies}
-      updateStep={updatePolicyStep}
-      deleteStep={deletePolicyStep}
-      moveStep={movePolicyStep}
-      reorderSteps={reorderPolicySteps}
-      addStep={addPolicyStep}
-      countMidEscalation={countPolicyIncidentsMidEscalation}
-      users={users}
-      teams={teams}
-      schedules={schedules}
-      stepStats={intelligence?.stepStats}
-      suggestion={suggestion}
-    />
+    <div className="space-y-4">
+      <PolicyHealthBanner
+        policyId={policy.id}
+        policyName={policy.name}
+        repeatCount={policy.repeatCount}
+        steps={policy.steps.map(step => ({
+          id: step.id,
+          delayMinutes: step.delayMinutes,
+          targetType: step.targetType,
+          targetUserId: step.targetUserId,
+          targetTeamId: step.targetTeamId,
+          targetScheduleId: step.targetScheduleId,
+        }))}
+        services={policy.services.map(svc => ({
+          id: svc.id,
+          name: svc.name,
+          targetAckMinutes: svc.targetAckMinutes,
+        }))}
+        totalDurationMinutes={totalDuration}
+        helpersOn={helpersOn}
+        squireEnabled={Boolean(squire?.squireEnabled)}
+        assistantName={squire?.squireName ?? 'Squire'}
+        canManageAi={canManageAi}
+        explainAction={explainPolicyAction.bind(null, id)}
+      />
+      <StepsList
+        initialSteps={policy.steps.map(step => ({
+          ...step,
+          conditions: step.conditions as EditableEscalationCondition[],
+        }))}
+        policyId={policy.id}
+        canManage={canManagePolicies}
+        updateStep={updatePolicyStep}
+        deleteStep={deletePolicyStep}
+        moveStep={movePolicyStep}
+        reorderSteps={reorderPolicySteps}
+        addStep={addPolicyStep}
+        countMidEscalation={countPolicyIncidentsMidEscalation}
+        users={users}
+        teams={teams}
+        schedules={schedules}
+        stepStats={intelligence?.stepStats}
+        suggestion={suggestion}
+      />
+    </div>
   );
 
   // Escalation insights: same card as the Activity tab, the list itself from the shared InsightsPanel.
@@ -454,10 +478,6 @@ export default async function PolicyDetailPage({
           ) : undefined
         }
       />
-
-      {helpersOn && (
-        <OnDemandExplain label="Review this policy" load={explainPolicyAction.bind(null, id)} />
-      )}
 
       {/* Clean Tabbed Workspace Layout */}
       <PolicyDetailTabs

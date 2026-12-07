@@ -1197,6 +1197,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       >
         {integrationHelpersOn && (
           <OnDemandExplain
+            variant="inline"
             label="Why no alerts?"
             load={explainIntegrationsAction.bind(null, service.id)}
           />
@@ -1538,6 +1539,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     showsSection('response', 'lifecycle') &&
     (await opsHelpersOn().catch(() => false)) ? (
       <OnDemandExplain
+        variant="inline"
         label="Suggest targets from history"
         load={serviceTuningAction.bind(null, id)}
       />
@@ -2179,7 +2181,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         insight={
           aiHelpersOn ? (
             <OnDemandExplain
-              label="Explain this service's health"
+              variant="inline"
+              fullWidthExpand
+              label="Explain service health"
               load={serviceHealthBriefAction.bind(null, id)}
             />
           ) : undefined
@@ -2187,14 +2191,16 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         setupSuggest={
           aiHelpersOn && canManageService ? (
             <OnDemandExplain
-              label="Suggest a setup from similar services"
+              variant="inline"
+              label="Suggest setup"
               load={serviceSetupSuggestionsAction.bind(null, id)}
             />
           ) : undefined
         }
         insightAction={
-          aiHelpersOn && aiStatus?.squireEnabled ? (
+          aiStatus?.squireEnabled ? (
             <AskSquireAbout
+              variant="outline"
               assistantName={aiStatus.squireName}
               subject={service.name}
               question={`How is ${service.name} doing, and what should we fix first?`}

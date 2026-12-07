@@ -154,6 +154,17 @@ describe('Explain this rotation', () => {
     expect(factsOf()).not.toContain('Busiest person');
   });
 
+  it('includes actionable next-step links matching gaps and load fairness', async () => {
+    db.onCallSchedule.findFirst.mockResolvedValue({ id: 'sc1', name: 'Primary' });
+    const result = await explainSchedule(actor, 'sc1');
+    expect(result?.links).toEqual(
+      expect.arrayContaining([
+        { label: 'Add override to fill coverage gap', href: '/schedules/sc1?tab=overrides' },
+        { label: 'Inspect load & fairness', href: '/schedules/sc1?tab=load' },
+      ])
+    );
+  });
+
   it('says nothing for an unreadable schedule or while helpers are off', async () => {
     db.onCallSchedule.findFirst.mockResolvedValue(null);
     expect(await explainSchedule(actor, 'sc1')).toBeNull();

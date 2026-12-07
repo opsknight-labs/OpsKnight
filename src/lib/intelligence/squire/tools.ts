@@ -20,6 +20,7 @@ import {
   type AuthorizationActor,
 } from '@/lib/authorization-policy';
 import { getActiveOnCallShifts } from '@/lib/oncall-shifts';
+import { loadScheduleInsightInput } from '@/lib/oncall-load/store';
 import {
   resolveEmbeddingModel,
   highestDataClass,
@@ -929,18 +930,32 @@ export function buildSquireTools(
       ),
       readTool(
         'who_is_on_call',
-        'Who is on call right now. With an incident id, only the schedules its service escalates to; otherwise every schedule you can see (at most 10).',
-        { type: 'object', properties: { incidentId: idSchema }, additionalProperties: false },
+        'Who is on call right now, plus optional 14-day schedule gap and layer summary when scheduleId or includeGaps is given. With an incident id, only the schedules its service escalates to; otherwise every readable schedule (at most 10).',
+        {
+          type: 'object',
+          properties: {
+            incidentId: idSchema,
+            scheduleId: idSchema,
+            includeGaps: { type: 'boolean' },
+          },
+          additionalProperties: false,
+        },
         async input => {
           const parsed = z
-            .object({ incidentId: z.string().trim().min(1).max(64).optional() })
+            .object({
+              incidentId: z.string().trim().min(1).max(64).optional(),
+              scheduleId: z.string().trim().min(1).max(64).optional(),
+              includeGaps: z.boolean().optional(),
+            })
             .strict()
             .safeParse(input ?? {});
           if (!parsed.success) return { error: 'Invalid input' };
           const readable = scoped(() => scheduleReadWhere(actor));
           if (!readable) return NOT_FOUND;
-          let scheduleIds: string[] | null = null;
-          if (parsed.data.incidentId) {
+          let scheduleIds: string[] | null = parsed.data.scheduleId
+            ? [parsed.data.scheduleId]
+            : null;
+          if (parsed.data.incidentId && !scheduleIds) {
             if (!(await readIncidentForActor(actor, parsed.data.incidentId))) return NOT_FOUND;
             const incident = await prisma.incident.findUnique({
               where: { id: parsed.data.incidentId },
@@ -959,6 +974,53 @@ export function buildSquireTools(
           const shifts = await getActiveOnCallShifts(new Date(), {
             where: scheduleIds ? { AND: [{ id: { in: scheduleIds } }, readable] } : readable,
           });
+          if (parsed.data.scheduleId || parsed.data.includeGaps) {
+            const targetRows = await prisma.onCallSchedule.findMany({
+              where: scheduleIds ? { AND: [{ id: { in: scheduleIds } }, readable] } : readable,
+              take: 5,
+              orderBy: { name: 'asc' },
+              select: {
+                id: true,
+                name: true,
+                timeZone: true,
+                _count: { select: { layers: true } },
+              },
+            });
+            if (!targetRows.length) return NOT_FOUND;
+            const coverageBySchedule = await Promise.all(
+              targetRows.map(async row => {
+                const insight = await loadScheduleInsightInput(row.id, new Date(), prisma).catch(
+                  () => null
+                );
+                return {
+                  scheduleId: row.id,
+                  schedule: row.name,
+                  timeZone: row.timeZone,
+                  layerCount: row._count.layers,
+                  coverageVerified: Boolean(insight),
+                  gapDaysNext14: insight ? insight.gapDays : null,
+                  samePersonOverlapHours: insight
+                    ? insight.samePersonHours.reduce((sum, item) => sum + item.hours, 0)
+                    : null,
+                  ...(insight
+                    ? {}
+                    : {
+                        note: 'Coverage could not be verified (schedule may have no layers yet or coverage lookup failed).',
+                      }),
+                };
+              })
+            );
+            return {
+              onCallNow: shifts.slice(0, MAX_ROWS).map(shift => ({
+                scheduleId: shift.schedule.id,
+                schedule: shift.schedule.name,
+                personId: shift.user.id,
+                name: shift.user.name ?? shift.user.email ?? 'Unknown',
+                until: shift.end.toISOString(),
+              })),
+              schedules: coverageBySchedule,
+            };
+          }
           return shifts.slice(0, MAX_ROWS).map(shift => ({
             scheduleId: shift.schedule.id,
             schedule: shift.schedule.name,

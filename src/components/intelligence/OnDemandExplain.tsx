@@ -1,8 +1,8 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ChevronDown, ListChecks, RotateCw, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, FileText, ListChecks, RotateCw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import type { OnDemandDetail } from '@/lib/intelligence/helpers/on-demand';
 import { cn } from '@/lib/utils';
@@ -25,10 +25,25 @@ export function splitFacts(detail: string): string[] {
 export default function OnDemandExplain({
   label,
   load,
+  variant = 'standalone',
+  footerAction,
+  fullWidthExpand = false,
+  triggerClassName,
 }: {
   label: string;
   /** A server action, already bound to its subject. */
   load: () => Promise<OnDemandDetail | null>;
+  /**
+   * 'standalone' renders the standard outline disclosure button; 'inline' uses a calm, Sparkles-free
+   * trigger suited for embedding inside an existing SaaS review card.
+   */
+  variant?: 'standalone' | 'inline';
+  /** Optional footer slot shown beneath the expanded panel (e.g. contextual Squire link). */
+  footerAction?: ReactNode;
+  /** When true, the trigger sits directly inside a flex-wrap toolbar and its panel expands full-width below. */
+  fullWidthExpand?: boolean;
+  /** Optional class override on the disclosure button for compact strips. */
+  triggerClassName?: string;
 }) {
   const panelId = useId();
   const [state, setState] = useState<State>('idle');
@@ -68,19 +83,34 @@ export default function OnDemandExplain({
     </ul>
   );
 
+  const inline = variant === 'inline';
+
   return (
-    <div className="space-y-2 text-xs" data-testid="on-demand-explain">
+    <div
+      className={fullWidthExpand ? 'contents' : 'space-y-2 text-xs'}
+      data-testid="on-demand-explain"
+    >
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 gap-1.5 sm:min-h-9"
+        className={cn(
+          'gap-1.5',
+          inline
+            ? 'h-8 border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted/60'
+            : 'min-h-11 sm:min-h-9',
+          triggerClassName
+        )}
         aria-controls={panelId}
         aria-expanded={open}
         disabled={state === 'loading'}
         onClick={toggle}
       >
-        <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        {inline ? (
+          <FileText className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+        )}
         {label}
         <ChevronDown
           className={cn(
@@ -96,7 +126,11 @@ export default function OnDemandExplain({
           aria-live="polite"
           aria-busy={state === 'loading'}
           aria-label={label}
-          className="overflow-hidden rounded-lg border bg-card text-muted-foreground shadow-sm"
+          className={cn(
+            'overflow-hidden rounded-lg border border-border bg-card text-xs text-muted-foreground',
+            fullWidthExpand && 'order-last w-full basis-full',
+            !inline && 'shadow-sm'
+          )}
         >
           {state === 'loading' && (
             <div className="space-y-2 p-3" role="status">
@@ -131,11 +165,18 @@ export default function OnDemandExplain({
 
           {state === 'done' && answer && (
             <>
-              <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-1.5">
+              <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-1.5">
                 <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                   {answer.phrasing ? (
                     <>
-                      <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      {inline ? (
+                        <FileText
+                          className="h-3.5 w-3.5 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      )}
                       AI summary
                     </>
                   ) : (
@@ -175,7 +216,7 @@ export default function OnDemandExplain({
                   factList
                 )}
                 {answer.links?.length ? (
-                  <div className="space-y-1 border-t pt-2">
+                  <div className="space-y-1 border-t border-border pt-2">
                     <p className="font-medium text-foreground">Next steps</p>
                     <ul className="-mx-1">
                       {answer.links.map(link => (
@@ -194,6 +235,9 @@ export default function OnDemandExplain({
                       ))}
                     </ul>
                   </div>
+                ) : null}
+                {footerAction ? (
+                  <div className="border-t border-border pt-2">{footerAction}</div>
                 ) : null}
               </div>
             </>
