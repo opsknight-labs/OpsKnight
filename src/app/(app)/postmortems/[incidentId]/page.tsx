@@ -1,6 +1,4 @@
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { getPostmortem } from '../actions';
 import PostmortemForm from '@/components/PostmortemForm';
 import PostmortemDetailView from '@/components/postmortem/PostmortemDetailView';
@@ -17,7 +15,7 @@ import { AlertTriangle, FileWarning } from 'lucide-react';
 import { getJiraCapabilities } from '@/lib/jira-capabilities';
 import { serializeJiraIssueReference } from '@/lib/jira-references';
 import { getAiSettings } from '@/lib/intelligence/ai/settings';
-import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
+import { requirePageAccess } from '@/lib/access/server';
 import { decodeHtmlEntities } from '@/lib/html-sanitize';
 
 export default async function PostmortemPage({
@@ -28,24 +26,55 @@ export default async function PostmortemPage({
   searchParams?: Promise<{ edit?: string }>;
 }) {
   await requirePageAccess('/postmortems/[incidentId]');
-  // AI drafting is offered only while an administrator has enabled AI.
-  const aiDraftAvailable = await getAiSettings()
-    .then(settings => settings.enabled)
-    .catch(() => false);
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) {
-    redirect(await currentLoginRedirectUrl());
-  }
 
-  const { incidentId } = await params;
-  const searchParamsData = await searchParams;
-  const editMode = searchParamsData?.edit === 'true';
-
-  const postmortem = await getPostmortem(incidentId);
-  const [permissions, actor] = await Promise.all([
+  const [{ incidentId }, searchParamsData, permissions, actor] = await Promise.all([
+    params,
+    searchParams,
     getUserPermissions(),
     getCurrentAuthorizationActor(),
   ]);
+  const editMode = searchParamsData?.edit === 'true';
+
+  const [aiDraftAvailable, postmortem, incidentContext, users] = await Promise.all([
+    // AI drafting is offered only while an administrator has enabled AI.
+    getAiSettings()
+      .then(settings => settings.enabled)
+      .catch(() => false),
+    getPostmortem(incidentId),
+    // Resolve the incident once through the authorization boundary. Jira links
+    // owned by the incident are inherited as read-only context by the postmortem
+    // and its action items; they are not duplicated into ActionItem link rows.
+    prisma.incident.findFirst({
+      where: { AND: [incidentReadWhere(actor), { id: incidentId }] },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        serviceId: true,
+        externalIssueLinks: {
+          where: { provider: 'JIRA' },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            provider: true,
+            externalKey: true,
+            externalUrl: true,
+            externalStatus: true,
+            externalAssignee: true,
+            syncState: true,
+          },
+        },
+      },
+    }),
+    prisma.user.findMany({
+      where: { AND: [{ status: 'ACTIVE' }, dashboardUserReadWhere(actor)] },
+      select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+
+  if (!incidentContext) notFound();
+
   // Saving is limited to administrators, the author, the assignee and the service team, so the
   // Edit button follows the same rule instead of every responder.
   const canEdit =
@@ -56,44 +85,10 @@ export default async function PostmortemPage({
       })) > 0);
   const canView = postmortem ? postmortem.status === 'PUBLISHED' || canEdit : canEdit;
 
-  // Resolve the incident once through the authorization boundary. Jira links
-  // owned by the incident are inherited as read-only context by the postmortem
-  // and its action items; they are not duplicated into ActionItem link rows.
-  const incidentContext = await prisma.incident.findFirst({
-    where: { AND: [incidentReadWhere(actor), { id: incidentId }] },
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      serviceId: true,
-      externalIssueLinks: {
-        where: { provider: 'JIRA' },
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          provider: true,
-          externalKey: true,
-          externalUrl: true,
-          externalStatus: true,
-          externalAssignee: true,
-          syncState: true,
-        },
-      },
-    },
-  });
-
-  if (!incidentContext) notFound();
-
   const incidentJiraIssues = incidentContext.externalIssueLinks.map(serializeJiraIssueReference);
   const jiraCapability = await getJiraCapabilities({
     serviceId: incidentContext.serviceId,
     canManage: canEdit,
-  });
-
-  const users = await prisma.user.findMany({
-    where: { AND: [{ status: 'ACTIVE' }, dashboardUserReadWhere(actor)] },
-    select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
-    orderBy: { name: 'asc' },
   });
 
   if (!postmortem) {

@@ -61,9 +61,14 @@ export default async function RunbooksPage({
 }) {
   await requirePageAccess('/runbooks');
   await assertCapability(CAPABILITIES.RUNBOOK_READ_ALL);
-  const user = await getCurrentUser();
+  const [user, resolvedSearchParams, permissions, actor] = await Promise.all([
+    getCurrentUser(),
+    searchParams,
+    getUserPermissions(),
+    getCurrentAuthorizationActor(),
+  ]);
   const userTimeZone = getUserTimeZone(user);
-  const { query: rawQuery, page: requestedPage } = runbookPageQuery(await searchParams);
+  const { query: rawQuery, page: requestedPage } = runbookPageQuery(resolvedSearchParams);
   const query = { ...rawQuery };
   if (query.team && !cuidSchema.safeParse(query.team).success) delete query.team;
   if (query.tag) {
@@ -95,67 +100,68 @@ export default async function RunbooksPage({
     filter.serviceId
   );
   const where = buildRunbookLibraryWhere(filter);
-  const total = await prisma.runbook.count({ where });
-  const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / RUNBOOK_PAGE_SIZE)));
-  const [totalLibraryCount, publishedCount, draftCount, archivedCount, teams, popularTags] =
-    await Promise.all([
-      prisma.runbook.count({ where: { archivedAt: null } }),
-      prisma.runbook.count({
-        where: { archivedAt: null, publishedVersionId: { not: null } },
-      }),
-      prisma.runbook.count({
-        where: { archivedAt: null, draftVersionId: { not: null } },
-      }),
-      prisma.runbook.count({
-        where: { archivedAt: { not: null } },
-      }),
-      listRunbookTeamOptions(),
-      getPopularRunbookTags(),
-    ]);
-  const [permissions, runbooks, navigation] = await Promise.all([
-    getUserPermissions(),
-    prisma.runbook.findMany({
-      where,
-      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-      skip: (page - 1) * RUNBOOK_PAGE_SIZE,
-      take: RUNBOOK_PAGE_SIZE,
-      include: {
-        publishedVersion: { select: { version: true } },
-        draftVersion: { select: { version: true } },
-        ownerTeam: { select: { id: true, name: true } },
-        bindings: {
-          select: {
-            id: true,
-            service: { select: { name: true } },
-          },
-          take: 3,
-        },
-        executions: {
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            status: true,
-            createdAt: true,
-            startedAt: true,
-            completedAt: true,
-          },
-        },
-        _count: { select: { bindings: true, executions: true } },
-      },
+  const [
+    total,
+    totalLibraryCount,
+    publishedCount,
+    draftCount,
+    archivedCount,
+    teams,
+    popularTags,
+    navigation,
+  ] = await Promise.all([
+    prisma.runbook.count({ where }),
+    prisma.runbook.count({ where: { archivedAt: null } }),
+    prisma.runbook.count({
+      where: { archivedAt: null, publishedVersionId: { not: null } },
     }),
+    prisma.runbook.count({
+      where: { archivedAt: null, draftVersionId: { not: null } },
+    }),
+    prisma.runbook.count({
+      where: { archivedAt: { not: null } },
+    }),
+    listRunbookTeamOptions(),
+    getPopularRunbookTags(),
     getRunbookNavigationSummary(),
   ]);
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(total / RUNBOOK_PAGE_SIZE)));
+  const runbooks = await prisma.runbook.findMany({
+    where,
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+    skip: (page - 1) * RUNBOOK_PAGE_SIZE,
+    take: RUNBOOK_PAGE_SIZE,
+    include: {
+      publishedVersion: { select: { version: true } },
+      draftVersion: { select: { version: true } },
+      ownerTeam: { select: { id: true, name: true } },
+      bindings: {
+        select: {
+          id: true,
+          service: { select: { name: true } },
+        },
+        take: 3,
+      },
+      executions: {
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: {
+          id: true,
+          status: true,
+          createdAt: true,
+          startedAt: true,
+          completedAt: true,
+        },
+      },
+      _count: { select: { bindings: true, executions: true } },
+    },
+  });
   // Stored counts only (one grouped query); empty while runbook insights are off. Never blocks the list.
-  const insightCounts = await getCurrentAuthorizationActor()
-    .then(actor =>
-      countOpenInsightsForScopes(
-        actor,
-        'RUNBOOK',
-        runbooks.map(item => item.id)
-      )
-    )
-    .catch(() => new Map());
+  const insightCounts = await countOpenInsightsForScopes(
+    actor,
+    'RUNBOOK',
+    runbooks.map(item => item.id)
+  ).catch(() => new Map());
   const canManage = permissions.capabilities.includes(CAPABILITIES.RUNBOOK_MANAGE);
   const onlineAgents = navigation.onlineAgents ?? 'Unknown';
   const executionCount = navigation.activeExecutions ?? 'Unknown';

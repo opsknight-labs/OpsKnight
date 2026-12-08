@@ -1154,13 +1154,22 @@ ${R} .status-v3-incidents-inline__list { display: grid; gap: 0.65rem; }
 ${R} .status-v3-incidents-inline__empty { margin: 0; padding: 0.75rem 0; color: var(--status-text-muted); font-size: 0.84rem; display: grid; gap: 0.5rem; justify-items: start; }
 ${R} .status-v3-incidents-inline__empty-title { margin: 0; color: var(--status-text-muted); font-size: 0.84rem; }
 ${R} .status-v3-filter { min-inline-size: 0; max-inline-size: 100%; display: inline-flex; }
-${R} .status-v3-filter select {
-  max-inline-size: 100%; padding: .4rem 1.9rem .4rem .7rem; border: 1px solid var(--status-panel-border); border-radius: 4px;
+${R} .status-v3-filter select,
+${R} .status-v3-filter .status-v3-filter__select {
+  max-inline-size: 100%; min-height: 2rem; padding: .4rem 1.9rem .4rem .7rem; border: 1px solid var(--status-panel-border); border-radius: 6px;
   background-color: var(--status-panel-bg); color: var(--status-text); font-size: .76rem; font-weight: 600; cursor: pointer; appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position: right 1.0rem center, right .7rem center; background-size: .32rem .32rem, .32rem .32rem; background-repeat: no-repeat;
+  transition: border-color .15s ease, box-shadow .15s ease;
 }
-${R} .status-v3-filter select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+${R} .status-v3-filter select:hover,
+${R} .status-v3-filter .status-v3-filter__select:hover { border-color: color-mix(in srgb, var(--primary) 38%, var(--status-panel-border)); }
+${R} .status-v3-filter select:focus-visible,
+${R} .status-v3-filter .status-v3-filter__select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+@media (hover: none) and (pointer: coarse) {
+  ${R} .status-v3-filter select,
+  ${R} .status-v3-filter .status-v3-filter__select { min-height: 44px; padding-block: 0.5rem; font-size: 0.875rem; }
+}
 
 /* Pill card — same 4px / 1px / 3px system; a touch larger than maintenance */
 ${R} details.status-v3-incident-pill {

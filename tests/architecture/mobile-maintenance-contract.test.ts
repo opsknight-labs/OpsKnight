@@ -24,7 +24,7 @@ describe('mobile maintenance parity with desktop', () => {
 
   it('gates mobile maintenance management on the desktop modify check', () => {
     const detail = source.mobileServiceDetail;
-    expect(detail).toContain('await assertCanModifyService(service.id)');
+    expect(detail).toMatch(/assertCanModifyService\((service\.)?id\)/);
     expect(detail).toContain('canManage={canManageService}');
   });
 });

@@ -1,7 +1,4 @@
-import { notFound, redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { assertAdmin } from '@/lib/rbac';
+import { notFound } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { IntegrationStatusBadge } from '@/components/settings/integrations/IntegrationStatus';
@@ -11,7 +8,7 @@ import { Globe, Layers, Users, Megaphone, Key, ExternalLink } from 'lucide-react
 import StatusPageWorkspace from '@/components/status-page/StatusPageWorkspace';
 import { getStatusPageSnapshot, buildStatusPageSnapshot } from '@/lib/status-pages/snapshot';
 import type { StatusAnnouncementType } from '@/lib/validation';
-import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
+import { requirePageAccess } from '@/lib/access/server';
 import { getBaseUrl } from '@/lib/env-validation';
 import { getStatusPagePublicBaseUrl } from '@/lib/status-page-url';
 import {
@@ -40,63 +37,55 @@ export default async function StatusPageWorkspacePage({
   searchParams: Promise<{ announce?: string | string[] }>;
 }) {
   await requirePageAccess('/settings/status-pages/[pageId]');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) redirect(await currentLoginRedirectUrl());
-  try {
-    await assertAdmin();
-  } catch {
-    redirect('/');
-  }
 
-  const { pageId } = await params;
+  const [{ pageId }, { announce }] = await Promise.all([params, searchParams]);
   // From an incident's "Post status update"; the draft loader re-checks the incident.
-  const { announce } = await searchParams;
   const draftIncidentId =
     typeof announce === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(announce) ? announce : undefined;
-  const [statusPage, allServices, liveSnapshotResult, publication] = await Promise.all([
-    prisma.statusPage.findUnique({
-      where: { id: pageId },
-      include: {
-        services: { include: { service: true } },
-        businessServices: {
-          select: {
-            businessServiceId: true,
-            order: true,
-            displayName: true,
-            showOnPage: true,
-            showMembers: true,
-            statusOverride: true,
-            statusOverrideUntil: true,
+  const [statusPage, allServices, liveSnapshotResult, publication, rawBusinessServices] =
+    await Promise.all([
+      prisma.statusPage.findUnique({
+        where: { id: pageId },
+        include: {
+          services: { include: { service: true } },
+          businessServices: {
+            select: {
+              businessServiceId: true,
+              order: true,
+              displayName: true,
+              showOnPage: true,
+              showMembers: true,
+              statusOverride: true,
+              statusOverrideUntil: true,
+            },
+          },
+          announcements: { orderBy: { startDate: 'desc' }, take: 20 },
+          // The token hash never leaves the server: this payload is sent to a client component.
+          apiTokens: { omit: { tokenHash: true }, orderBy: { createdAt: 'desc' }, take: 50 },
+          _count: {
+            select: {
+              subscriptions: { where: { verified: true, unsubscribedAt: null } },
+              announcements: true,
+              apiTokens: { where: { revokedAt: null } },
+            },
           },
         },
-        announcements: { orderBy: { startDate: 'desc' }, take: 20 },
-        // The token hash never leaves the server: this payload is sent to a client component.
-        apiTokens: { omit: { tokenHash: true }, orderBy: { createdAt: 'desc' }, take: 50 },
-        _count: {
-          select: {
-            subscriptions: { where: { verified: true, unsubscribedAt: null } },
-            announcements: true,
-            apiTokens: { where: { revokedAt: null } },
-          },
+      }),
+      prisma.service.findMany({ orderBy: { name: 'asc' } }),
+      getStatusPageSnapshot(pageId).catch(() => null),
+      readStatusPagePublicationState(pageId).catch(() => null),
+      prisma.businessService.findMany({
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          members: { select: { serviceId: true } },
+          // Edges where this service is the child: the business services it supports.
+          supports: { select: { parentId: true } },
         },
-      },
-    }),
-    prisma.service.findMany({ orderBy: { name: 'asc' } }),
-    getStatusPageSnapshot(pageId).catch(() => null),
-    readStatusPagePublicationState(pageId).catch(() => null),
-  ]);
-  const allBusinessServices = (
-    await prisma.businessService.findMany({
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        members: { select: { serviceId: true } },
-        // Edges where this service is the child: the business services it supports.
-        supports: { select: { parentId: true } },
-      },
-    })
-  ).map(item => ({
+      }),
+    ]);
+  const allBusinessServices = rawBusinessServices.map(item => ({
     id: item.id,
     name: item.name,
     memberServiceIds: item.members.map(member => member.serviceId),

@@ -160,12 +160,14 @@ export default function IncidentHeader({
   const cellClass = panel
     ? 'grid min-h-10 min-w-0 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 px-3.5 py-1.5 [&>*:nth-child(n+3)]:col-start-2'
     : embedded
-      ? 'flex min-w-0 shrink-0 flex-col items-start justify-start px-3 py-2'
+      ? 'flex min-w-0 shrink-0 flex-col items-start justify-start px-2.5 py-1.5 sm:px-3 sm:py-2'
       : 'flex min-h-[52px] min-w-0 flex-col items-start justify-start px-3 py-2.5';
   const shrinkCell = embedded ? 'shrink' : '';
   const labelClass = panel
     ? 'flex min-w-0 items-center gap-1.5 whitespace-nowrap [&>svg]:h-3.5 [&>svg]:w-3.5'
-    : 'mb-1 flex items-center gap-1 whitespace-nowrap';
+    : embedded
+      ? 'mb-0.5 flex items-center gap-1 whitespace-nowrap sm:mb-1'
+      : 'mb-1 flex items-center gap-1 whitespace-nowrap';
   const labelText = panel
     ? 'text-xs text-muted-foreground'
     : 'text-2xs font-bold uppercase tracking-wider text-muted-foreground';

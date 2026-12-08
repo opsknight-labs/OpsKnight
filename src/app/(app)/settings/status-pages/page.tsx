@@ -3,10 +3,6 @@ import {
   publicationBadge,
   readStatusPagePublicationState,
 } from '@/lib/status-pages/publish-configuration';
-import { redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { assertAdmin } from '@/lib/rbac';
 import prisma from '@/lib/prisma';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { IntegrationStatusBadge } from '@/components/settings/integrations/IntegrationStatus';
@@ -18,17 +14,10 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Globe, ShieldCheck, Layers, Users, ExternalLink, ArrowRight, Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MAX_STATUS_PAGES } from '@/lib/status-pages/limits';
-import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
+import { requirePageAccess } from '@/lib/access/server';
 
 export default async function StatusPagesControlCenter() {
   await requirePageAccess('/settings/status-pages');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) redirect(await currentLoginRedirectUrl());
-  try {
-    await assertAdmin();
-  } catch {
-    redirect('/');
-  }
 
   const pages = await prisma.statusPage.findMany({
     select: {

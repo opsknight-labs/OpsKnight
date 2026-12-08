@@ -25,36 +25,39 @@ export default async function MobileScheduleDetailPage({ params }: PageProps) {
     notFound();
   }
 
-  const schedule = await prisma.onCallSchedule.findUnique({
-    where: { id },
-    include: {
-      layers: {
-        include: {
-          users: {
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                  avatarUrl: true,
-                  gender: true,
+  const [schedule, activeShifts] = await Promise.all([
+    prisma.onCallSchedule.findUnique({
+      where: { id },
+      include: {
+        layers: {
+          include: {
+            users: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    avatarUrl: true,
+                    gender: true,
+                  },
                 },
               },
+              orderBy: { position: 'asc' },
             },
-            orderBy: { position: 'asc' },
           },
+          orderBy: { name: 'asc' },
         },
-        orderBy: { name: 'asc' },
       },
-    },
-  });
+    }),
+    getActiveOnCallShifts(new Date(), id),
+  ]);
 
   if (!schedule) {
     notFound();
   }
 
-  const currentOnCall = (await getActiveOnCallShifts(new Date(), schedule.id)).map(shift => ({
+  const currentOnCall = activeShifts.map(shift => ({
     id: shift.user.id,
     name: shift.user.name,
     email: '',

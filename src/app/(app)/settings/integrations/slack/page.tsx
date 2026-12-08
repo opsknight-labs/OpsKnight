@@ -21,11 +21,10 @@ export default async function GlobalSlackIntegrationPage(props: {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   await requirePageAccess('/settings/integrations/slack');
-  const search = (await props.searchParams) || {};
+  const [rawSearch, permissions] = await Promise.all([props.searchParams, getUserPermissions()]);
+  const search = rawSearch || {};
   const oauthError = typeof search.error === 'string' ? search.error : null;
   const oauthMessage = typeof search.message === 'string' ? search.message : null;
-
-  const permissions = await getUserPermissions();
 
   if (!permissions) {
     redirect(await currentLoginRedirectUrl());
@@ -35,37 +34,39 @@ export default async function GlobalSlackIntegrationPage(props: {
     forbidden();
   }
 
-  // Get global Slack integration (not tied to any service)
-  const globalIntegration = await prisma.slackIntegration.findFirst({
-    where: {
-      services: { none: {} }, // Global integration
-      restoreServiceIds: { isEmpty: true }, // not a disconnected service-level workspace
-    },
-    orderBy: { updatedAt: 'desc' }, // same row the disconnect route removes
-    select: {
-      id: true,
-      workspaceId: true,
-      workspaceName: true,
-      enabled: true,
-      disconnectedAt: true,
-      createdAt: true,
-      updatedAt: true,
-      scopes: true,
-      installer: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
+  // Load global Slack integration, OAuth configuration, and app URL in parallel.
+  const [globalIntegration, oauthConfig, appUrl] = await Promise.all([
+    prisma.slackIntegration.findFirst({
+      where: {
+        services: { none: {} }, // Global integration
+        restoreServiceIds: { isEmpty: true }, // not a disconnected service-level workspace
+      },
+      orderBy: { updatedAt: 'desc' }, // same row the disconnect route removes
+      select: {
+        id: true,
+        workspaceId: true,
+        workspaceName: true,
+        enabled: true,
+        disconnectedAt: true,
+        createdAt: true,
+        updatedAt: true,
+        scopes: true,
+        installer: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
         },
       },
-    },
-  });
-
-  // Check if OAuth is configured (database only - no env vars for UI-driven setup)
-  const oauthConfig = await prisma.slackOAuthConfig.findFirst({
-    where: { enabled: true },
-    orderBy: { updatedAt: 'desc' },
-  });
+    }),
+    // Check if OAuth is configured (database only - no env vars for UI-driven setup)
+    prisma.slackOAuthConfig.findFirst({
+      where: { enabled: true },
+      orderBy: { updatedAt: 'desc' },
+    }),
+    getAppUrl(),
+  ]);
 
   const isClientIdValid =
     Boolean(oauthConfig?.clientId) &&
@@ -80,8 +81,6 @@ export default async function GlobalSlackIntegrationPage(props: {
   const isConnected = Boolean(globalIntegration?.enabled);
   const scopeHealth = computeSlackScopeHealth(globalIntegration?.scopes);
   const missingScopeCount = scopeHealth.missingRequired.length + scopeHealth.missingOptional.length;
-
-  const appUrl = await getAppUrl();
 
   return (
     <div className="space-y-6">

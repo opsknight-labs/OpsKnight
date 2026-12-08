@@ -40,7 +40,7 @@ import {
   type EvidenceDependencies,
   type EvidencePack,
 } from './evidence';
-import { readVerdict, renderSummary, synthesizeSummary } from './synthesize';
+import { readVerdict, readVerdictReason, renderSummary, synthesizeSummary } from './synthesize';
 import {
   DELIVERY_RETRY_MAX_ATTEMPTS,
   deliverAutoInvestigation,
@@ -303,6 +303,8 @@ async function reconcilePendingDelivery(input: {
         reconciledReceipt.revision ??
         (noteMatchesDecision && existingNote?.success ? existingNote.data.revision : undefined) ??
         1,
+      ...(snapshot?.verdictReason ? { verdictReason: snapshot.verdictReason } : {}),
+      ...(snapshot?.fellBackToBrief ? { fellBackToBrief: true } : {}),
       onlyTargets: retryTargets,
       priorDestinations: reconciledReceipt.destinations,
       attempt: reconciledReceipt.attempts + 1,
@@ -316,6 +318,45 @@ async function reconcilePendingDelivery(input: {
 /** A workspace-wide run's findings stay on the incident page (checked per viewer); chat gets the link only. */
 const chatSafeAnswer = (content: InvestigationContent | null | undefined) =>
   content && content.readScope !== 'WORKSPACE' ? content.answer : null;
+
+function outcomeVerdictFields(
+  content: InvestigationContent | null,
+  pack: EvidencePack | null,
+  fallback: string | null,
+  initialDelivery: DeliveryReceipt | null
+) {
+  const fellBackToBrief = Boolean(fallback && content);
+  const verdictMeta = content ? readVerdict(content.answer) : null;
+  const verdictReason =
+    content && verdictMeta?.inconclusive ? readVerdictReason(content.answer) : null;
+  return {
+    verdictReason,
+    fellBackToBrief,
+    facts: {
+      ...(pack ? { evidenceQuality: evidenceCoverage(pack) } : {}),
+      ...(content && verdictMeta
+        ? {
+            verdict: {
+              ...verdictMeta,
+              ...(verdictReason ? { reason: verdictReason } : {}),
+              ...(fellBackToBrief ? { fallback, fellBackToBrief: true } : {}),
+            },
+          }
+        : {}),
+      ...(initialDelivery
+        ? {
+            delivery: initialDelivery,
+            deliverySnapshot: {
+              answer: chatSafeAnswer(content),
+              pack: pack ?? null,
+              ...(verdictReason ? { verdictReason } : {}),
+              ...(fellBackToBrief ? { fellBackToBrief: true } : {}),
+            },
+          }
+        : {}),
+    },
+  };
+}
 
 async function deliverAndRecordReceipt(
   decisionId: string,
@@ -1011,19 +1052,14 @@ export async function runAutoInvestigation(
   const initialDelivery = shouldDeliver
     ? initialDeliveryReceipt(incidentId, decision.id, revision, action.delivery, completedAt)
     : null;
+  const {
+    verdictReason,
+    fellBackToBrief,
+    facts: outcomeFacts,
+  } = outcomeVerdictFields(content, pack, fallback, initialDelivery);
   const completionFacts: Record<string, unknown> = {
     ...baseFacts,
-    ...(pack ? { evidenceQuality: evidenceCoverage(pack) } : {}),
-    ...(content ? { verdict: readVerdict(content.answer) } : {}),
-    ...(initialDelivery
-      ? {
-          delivery: initialDelivery,
-          deliverySnapshot: {
-            answer: chatSafeAnswer(content),
-            pack: pack ?? null,
-          },
-        }
-      : {}),
+    ...outcomeFacts,
   };
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
@@ -1061,6 +1097,8 @@ export async function runAutoInvestigation(
       answer: chatSafeAnswer(content),
       pack,
       revision,
+      ...(verdictReason ? { verdictReason } : {}),
+      ...(fellBackToBrief ? { fellBackToBrief: true } : {}),
       now: completedAt,
     });
   }
@@ -1347,19 +1385,14 @@ async function reassess(input: {
   const initialDelivery = shouldDeliver
     ? initialDeliveryReceipt(incidentId, decision.id, revision, action.delivery, completedAt)
     : null;
+  const {
+    verdictReason,
+    fellBackToBrief,
+    facts: reassessOutcomeFacts,
+  } = outcomeVerdictFields(written, pack, fallback, initialDelivery);
   const finalReassessFacts: Record<string, unknown> = {
     ...reassessFacts,
-    ...(pack ? { evidenceQuality: evidenceCoverage(pack) } : {}),
-    verdict: readVerdict(written.answer),
-    ...(initialDelivery
-      ? {
-          delivery: initialDelivery,
-          deliverySnapshot: {
-            answer: chatSafeAnswer(written),
-            pack: pack ?? null,
-          },
-        }
-      : {}),
+    ...reassessOutcomeFacts,
   };
   await prisma.autoInvestigationDecision.update({
     where: { id: decision.id },
@@ -1390,6 +1423,8 @@ async function reassess(input: {
       answer: chatSafeAnswer(written),
       pack,
       revision,
+      ...(verdictReason ? { verdictReason } : {}),
+      ...(fellBackToBrief ? { fellBackToBrief: true } : {}),
       now: completedAt,
     });
   }

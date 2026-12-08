@@ -1,8 +1,7 @@
+import { Suspense } from 'react';
 import prisma from '@/lib/prisma';
 import { getSlackBotScopes } from '@/lib/slack';
 import { slackDmEligibility } from '@/lib/slack/health';
-import { getAuthOptions } from '@/lib/auth';
-import { getServerSession } from 'next-auth';
 import ProfileForm from '@/components/settings/ProfileForm';
 import { userIdentityStatus } from '@/lib/users/identity-status';
 import PreferencesForm from '@/components/settings/PreferencesForm';
@@ -18,9 +17,10 @@ import ProfileDetailTabs from '@/components/settings/ProfileDetailTabs';
 import ProfileHeroBanner from '@/components/settings/ProfileHeroBanner';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import AppearanceControl from '@/components/theme/AppearanceControl';
+import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import { getUserTimeZone, formatDateTime } from '@/lib/timezone';
 import { calculateActorSLAMetrics } from '@/lib/actor-metrics';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getRequestActorContext } from '@/lib/request-actor-context';
 import { Users, Calendar, Flame, ShieldCheck } from 'lucide-react';
 import ConnectedChatOpsAccounts from '@/components/settings/ConnectedChatOpsAccounts';
 import { requirePageAccess } from '@/lib/access/server';
@@ -59,108 +59,156 @@ function formatLocalTimeInTz(timeZone: string): string {
 
 export default async function ProfileSettingsPage({ searchParams }: ProfileSettingsPageProps) {
   await requirePageAccess('/settings/profile');
-  const resolvedSearchParams = await searchParams;
+  const [
+    resolvedSearchParams,
+    context,
+    alertsContactNumbers,
+    appUrl,
+    slackBotScopes,
+    weeklyDigestWorkspaceEnabled,
+    emailReady,
+  ] = await Promise.all([
+    searchParams,
+    getRequestActorContext(),
+    getAlertsContactNumbers(),
+    getAppUrl(),
+    getSlackBotScopes().catch(() => []),
+    isWeeklyDigestEnabled(),
+    hasConfiguredEmailProvider(),
+  ]);
   const defaultTab = resolvedSearchParams?.tab || 'profile';
+  const email = context?.user.email ?? null;
+  const userId = context?.user.id ?? null;
+  const actor = context?.actor ?? null;
+  const contextTimeZone = getUserTimeZone(context?.user ?? undefined);
 
-  const session = await getServerSession(await getAuthOptions());
-  const email = session?.user?.email ?? null;
-
-  // Fetch full user profile along with team memberships, schedules, and policies
-  const user = email
-    ? await prisma.user.findUnique({
-        where: { email },
-        select: {
-          id: true,
-          name: true,
-          role: true,
-          status: true,
-          createdAt: true,
-          timeZone: true,
-          department: true,
-          jobTitle: true,
-          avatarUrl: true,
-          gender: true,
-          lastOidcSync: true,
-          emailNotificationsEnabled: true,
-          smsNotificationsEnabled: true,
-          voiceNotificationsEnabled: true,
-          pushNotificationsEnabled: true,
-          whatsappNotificationsEnabled: true,
-          slackNotificationsEnabled: true,
-          alertsContact: { select: { numbersHash: true } },
-          analyticsDigest: { select: { optedOut: true } },
-          squireSettings: { select: { headsUpEnabled: true, headsUpLeadMinutes: true } },
-          phoneNumber: true,
-          quietHoursEnabled: true,
-          quietHoursStartMinutes: true,
-          quietHoursEndMinutes: true,
-          quietHoursWeekendAllDay: true,
-          teamMemberships: {
-            include: {
-              team: {
-                select: { id: true, name: true, description: true },
+  const [
+    user,
+    blockedEndpoints,
+    chatIdentityLinks,
+    identity,
+    alertsContactToken,
+    notificationRules,
+    incidentSubscriptions,
+    followableServices,
+    slaMetrics,
+  ] = await Promise.all([
+    email
+      ? prisma.user.findUnique({
+          where: { email },
+          select: {
+            id: true,
+            name: true,
+            role: true,
+            status: true,
+            createdAt: true,
+            timeZone: true,
+            department: true,
+            jobTitle: true,
+            avatarUrl: true,
+            gender: true,
+            lastOidcSync: true,
+            emailNotificationsEnabled: true,
+            smsNotificationsEnabled: true,
+            voiceNotificationsEnabled: true,
+            pushNotificationsEnabled: true,
+            whatsappNotificationsEnabled: true,
+            slackNotificationsEnabled: true,
+            alertsContact: { select: { numbersHash: true } },
+            analyticsDigest: { select: { optedOut: true } },
+            squireSettings: { select: { headsUpEnabled: true, headsUpLeadMinutes: true } },
+            phoneNumber: true,
+            quietHoursEnabled: true,
+            quietHoursStartMinutes: true,
+            quietHoursEndMinutes: true,
+            quietHoursWeekendAllDay: true,
+            teamMemberships: {
+              include: {
+                team: {
+                  select: { id: true, name: true, description: true },
+                },
               },
+              orderBy: { team: { name: 'asc' } },
             },
-            orderBy: { team: { name: 'asc' } },
-          },
-          teamsLed: {
-            select: { id: true, name: true },
-          },
-          layerAssignments: {
-            include: {
-              layer: {
-                include: {
-                  schedule: {
-                    select: { id: true, name: true, timeZone: true },
+            teamsLed: {
+              select: { id: true, name: true },
+            },
+            layerAssignments: {
+              include: {
+                layer: {
+                  include: {
+                    schedule: {
+                      select: { id: true, name: true, timeZone: true },
+                    },
                   },
                 },
               },
             },
-          },
-          escalationRules: {
-            include: {
-              policy: {
-                select: { id: true, name: true, description: true },
+            escalationRules: {
+              include: {
+                policy: {
+                  select: { id: true, name: true, description: true },
+                },
+              },
+              orderBy: { stepOrder: 'asc' },
+            },
+            _count: {
+              select: {
+                assignedIncidents: true,
               },
             },
-            orderBy: { stepOrder: 'asc' },
           },
-          _count: {
-            select: {
-              assignedIncidents: true,
-            },
+        })
+      : Promise.resolve(null),
+    userId
+      ? prisma.userNotificationEndpoint.findMany({
+          where: {
+            userId,
+            status: { in: ['INVALID', 'BOUNCED'] },
+            channel: { in: ['EMAIL', 'SMS', 'VOICE', 'WHATSAPP', 'PUSH'] },
           },
-        },
-      })
-    : null;
-  const blockedEndpoints = user
-    ? await prisma.userNotificationEndpoint.findMany({
-        where: {
-          userId: user.id,
-          status: { in: ['INVALID', 'BOUNCED'] },
-          channel: { in: ['EMAIL', 'SMS', 'VOICE', 'WHATSAPP', 'PUSH'] },
-        },
-        select: { channel: true, status: true },
-        orderBy: { channel: 'asc' },
-      })
-    : [];
-  const chatIdentityLinks = user
-    ? await prisma.chatIdentityLink.findMany({
-        where: { userId: user.id, revokedAt: null },
-        select: { id: true, provider: true, providerTenantId: true, displayName: true },
-        orderBy: { verifiedAt: 'desc' },
-      })
-    : [];
+          select: { channel: true, status: true },
+          orderBy: { channel: 'asc' },
+        })
+      : Promise.resolve([]),
+    userId
+      ? prisma.chatIdentityLink.findMany({
+          where: { userId, revokedAt: null },
+          select: { id: true, provider: true, providerTenantId: true, displayName: true },
+          orderBy: { verifiedAt: 'desc' },
+        })
+      : Promise.resolve([]),
+    userId ? userIdentityStatus(userId) : Promise.resolve({ ssoLinked: false, managedFields: {} }),
+    userId && alertsContactNumbers.length > 0
+      ? createAlertsContactToken(userId)
+      : Promise.resolve(null),
+    userId ? readNotificationRules(userId) : Promise.resolve(null),
+    userId ? readIncidentSubscriptions(userId) : Promise.resolve(null),
+    actor
+      ? prisma.service
+          .findMany({
+            where: serviceReadWhere(actor),
+            orderBy: { name: 'asc' },
+            select: { id: true, name: true },
+            take: 500,
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+    userId && actor
+      ? calculateActorSLAMetrics(actor, {
+          assigneeId: userId,
+          userTimeZone: contextTimeZone,
+          windowDays: 30,
+        })
+      : Promise.resolve(null),
+  ]);
 
-  const name = user?.name || session?.user?.name || 'User';
-  const role = user?.role || (session?.user as any)?.role || 'USER'; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const name = user?.name || context?.user.name || 'User';
+  const role = user?.role || context?.user.role || 'USER';
   const timeZone = getUserTimeZone(user ?? undefined);
   const memberSince = user?.createdAt
     ? formatDateTime(user.createdAt, timeZone, { format: 'date' })
     : 'Recently';
-  const identity = user?.id
-    ? await userIdentityStatus(user.id)
-    : { ssoLinked: false, managedFields: {} };
   const lastOidcSync = user?.lastOidcSync
     ? formatDateTime(user.lastOidcSync, timeZone, { format: 'datetime' })
     : null;
@@ -168,46 +216,17 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
   const localTimeStr = formatLocalTimeInTz(timeZone);
 
   // "OpsKnight Alerts" contact card: hidden when no provider has a sender number.
-  const alertsContactNumbers = user?.id ? await getAlertsContactNumbers() : [];
   const alertsContact =
-    user?.id && alertsContactNumbers.length > 0
+    user?.id && alertsContactToken && alertsContactNumbers.length > 0
       ? {
           numbers: alertsContactNumbers,
-          phoneUrl: `${await getAppUrl()}/api/alerts-contact?t=${encodeURIComponent(
-            await createAlertsContactToken(user.id)
-          )}`,
+          phoneUrl: `${appUrl}/api/alerts-contact?t=${encodeURIComponent(alertsContactToken)}`,
           outdated:
             Boolean(user.alertsContact) &&
             user.alertsContact?.numbersHash !== alertsContactHash(alertsContactNumbers),
         }
       : null;
 
-  const notificationRules = user?.id ? await readNotificationRules(user.id) : null;
-
-  // Centralized SLA Metrics Calculation for Current User (Last 30 Days)
-  const actor = user?.id ? await getCurrentAuthorizationActor() : null;
-  const incidentSubscriptions = user?.id ? await readIncidentSubscriptions(user.id) : null;
-  let followableServices: Array<{ id: string; name: string }> = [];
-  try {
-    followableServices = actor
-      ? await prisma.service.findMany({
-          where: serviceReadWhere(actor),
-          orderBy: { name: 'asc' },
-          select: { id: true, name: true },
-          take: 500,
-        })
-      : [];
-  } catch {
-    // No service read access: the editor still shows existing subscriptions.
-  }
-  const slaMetrics =
-    user?.id && actor
-      ? await calculateActorSLAMetrics(actor, {
-          assigneeId: user.id,
-          userTimeZone: timeZone,
-          windowDays: 30,
-        })
-      : null;
   // The metrics object carries an internal accumulator under a Symbol key. Client components accept only
   // plain objects, and passing it made every refresh (e.g. after picking an avatar) log a React error.
   const slaMetricsForClient = slaMetrics ? Object.fromEntries(Object.entries(slaMetrics)) : null;
@@ -224,7 +243,7 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
     user?.pushNotificationsEnabled ?? false,
     user?.slackNotificationsEnabled ?? false,
   ].filter(Boolean).length;
-  const slackDmCheck = slackDmEligibility(await getSlackBotScopes().catch(() => []));
+  const slackDmCheck = slackDmEligibility(slackBotScopes);
   const slackDm = { available: slackDmCheck.eligible, reason: slackDmCheck.reason };
 
   return (
@@ -328,14 +347,22 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
             {alertsContact && (
               <AlertsContactCard {...alertsContact} downloadUrl="/api/alerts-contact" />
             )}
-            {user?.id && <NoiseSettings viewer={{ id: user.id }} />}
+            {user?.id && (
+              <Suspense fallback={<Skeleton className="h-24 w-full rounded-xl" />}>
+                <NoiseSettings viewer={{ id: user.id }} />
+              </Suspense>
+            )}
             <WeeklyDigestToggle
               scope="me"
               enabled={!user?.analyticsDigest?.optedOut}
-              workspaceEnabled={await isWeeklyDigestEnabled()}
-              emailReady={await hasConfiguredEmailProvider()}
+              workspaceEnabled={weeklyDigestWorkspaceEnabled}
+              emailReady={emailReady}
             />
-            {user?.id && <MyServiceReview userId={user.id} />}
+            {user?.id && (
+              <Suspense fallback={null}>
+                <MyServiceReview userId={user.id} />
+              </Suspense>
+            )}
             <SquireHeadsUpSettings
               enabled={user?.squireSettings?.headsUpEnabled ?? true}
               leadMinutes={user?.squireSettings?.headsUpLeadMinutes ?? 60}

@@ -23,9 +23,13 @@ const kindLabel = (kind: string) => kind.toLowerCase().replace(/_/g, ' ');
 export default async function ChangeReferencePage({ params }: { params: Promise<{ id: string }> }) {
   await requirePageAccess('/changes/[id]');
   await redirectWithoutIncidentRead();
-  const timeZone = getUserTimeZone(await getCurrentUser());
-  const { id } = await params;
-  const actor = await getCurrentAuthorizationActor();
+  const [user, { id }, actor, aiStatus] = await Promise.all([
+    getCurrentUser(),
+    params,
+    getCurrentAuthorizationActor(),
+    getAiPublicStatus().catch(() => null),
+  ]);
+  const timeZone = getUserTimeZone(user);
   let change;
   try {
     change = await readChangeReference(actor, id);
@@ -36,10 +40,7 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
     throw error;
   }
   if (!change) notFound();
-  const [followers, aiStatus] = await Promise.all([
-    getChangeFollowers(actor, change.id),
-    getAiPublicStatus().catch(() => null),
-  ]);
+  const followers = await getChangeFollowers(actor, change.id);
   const followHours = FOLLOW_WINDOW_MINUTES / 60;
 
   return (

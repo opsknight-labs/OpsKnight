@@ -1,13 +1,14 @@
 import { redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
 import MobileNotificationsClient from '@/components/mobile/MobileNotificationsClient';
 import { requirePageAccess } from '@/lib/access/server';
+import { getRequestActorContext } from '@/lib/request-actor-context';
 
 export default async function MobileNotificationsPage() {
-  await requirePageAccess('/m/notifications');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session?.user) {
+  const [, context] = await Promise.all([
+    requirePageAccess('/m/notifications'),
+    getRequestActorContext(),
+  ]);
+  if (!context) {
     redirect('/m/login');
   }
 

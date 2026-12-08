@@ -71,26 +71,12 @@ export default async function BusinessServicesPage({
   searchParams?: Promise<CatalogSearchParams>;
 }) {
   await requirePageAccess('/services/business');
-  const actor = await getCurrentAuthorizationActor();
+  const [actor, rawSearchParams] = await Promise.all([
+    getCurrentAuthorizationActor(),
+    searchParams,
+  ]);
   const canManage = actorHasCapability(actor, CAPABILITIES.OPERATIONS_MANAGE);
-  const { query, filter, cursors: requested } = parseCatalogParams(await searchParams);
-
-  const visible = await prisma.businessService.findMany({
-    where: businessServiceReadWhere(actor),
-    orderBy: { name: 'asc' },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      criticality: true,
-      ownerTeamId: true,
-      ownerUserId: true,
-      customAttributes: true,
-      _count: { select: { members: true } },
-      ownerTeam: { select: { id: true, name: true } },
-    },
-  });
-  const countable = visible.map(row => ({ ...row, memberCount: row._count.members }));
+  const { query, filter, cursors: requested } = parseCatalogParams(rawSearchParams);
 
   const list = (cursor: string | null) =>
     listBusinessServices({ filter, ...toListSort(query.sort), cursor, limit: PAGE_SIZE }, actor);
@@ -103,61 +89,79 @@ export default async function BusinessServicesPage({
       return { page: await list(null), cursors: [] as string[] };
     }
   };
-  const engine = await orUnavailable(
-    Promise.all([
-      loadPage(),
+
+  const [visible, pageEngine, bulkTeams] = await Promise.all([
+    prisma.businessService.findMany({
+      where: businessServiceReadWhere(actor),
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        criticality: true,
+        ownerTeamId: true,
+        ownerUserId: true,
+        customAttributes: true,
+        _count: { select: { members: true } },
+        ownerTeam: { select: { id: true, name: true } },
+      },
+    }),
+    orUnavailable(loadPage(), 'business_services.catalog.unavailable'),
+    canManage
+      ? prisma.team.findMany({
+          where: teamReadWhere(actor),
+          orderBy: { name: 'asc' },
+          take: 200,
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const countable = visible.map(row => ({ ...row, memberCount: row._count.members }));
+
+  const pageIds = pageEngine?.page.items.map(item => item.id) ?? [];
+  const [health, followers, following, hygieneRows, budgets] = await Promise.all([
+    orUnavailable(
       getBusinessServiceHealth(
         visible.map(row => row.id),
         actor
       ),
-    ]).then(([{ page, cursors }, health]) => ({ page, cursors, health })),
-    'business_services.catalog.unavailable'
-  );
-
-  // Follower counts only for the rows on this page, not for every visible business service.
-  const pageIds = engine?.page.items.map(item => item.id) ?? [];
-  const followers = pageIds.length
-    ? await prisma.businessServiceFollower.groupBy({
-        by: ['businessServiceId'],
-        where: { businessServiceId: { in: pageIds } },
-        _count: { _all: true },
-      })
-    : [];
-  const following = pageIds.length
-    ? await prisma.businessServiceFollower.findMany({
-        where: { businessServiceId: { in: pageIds }, userId: actor.id },
-        select: { businessServiceId: true },
-      })
-    : [];
-  const hygieneRows = pageIds.length
-    ? await prisma.businessService.findMany({
-        where: { id: { in: pageIds } },
-        select: {
-          id: true,
-          createdAt: true,
-          lastReviewedAt: true,
-          reviewIntervalDays: true,
-          ownerUserId: true,
-          ownerUser: { select: { status: true } },
-        },
-      })
-    : [];
+      'business_services.catalog.unavailable'
+    ),
+    pageIds.length
+      ? prisma.businessServiceFollower.groupBy({
+          by: ['businessServiceId'],
+          where: { businessServiceId: { in: pageIds } },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    pageIds.length
+      ? prisma.businessServiceFollower.findMany({
+          where: { businessServiceId: { in: pageIds }, userId: actor.id },
+          select: { businessServiceId: true },
+        })
+      : Promise.resolve([]),
+    pageIds.length
+      ? prisma.businessService.findMany({
+          where: { id: { in: pageIds } },
+          select: {
+            id: true,
+            createdAt: true,
+            lastReviewedAt: true,
+            reviewIntervalDays: true,
+            ownerUserId: true,
+            ownerUser: { select: { status: true } },
+          },
+        })
+      : Promise.resolve([]),
+    pageIds.length ? getErrorBudgets(pageIds).catch(() => null) : Promise.resolve(null),
+  ]);
+  const engine = pageEngine && health ? { ...pageEngine, health } : null;
   const hygieneById = new Map(
     hygieneRows.map(row => [
       row.id,
       hygieneBadges({ ...row, ownerUserStatus: row.ownerUser?.status ?? null }),
     ])
   );
-  // Budgets for this page only; the budget sort computes its own over the whole matching set.
-  const budgets = pageIds.length ? await getErrorBudgets(pageIds).catch(() => null) : null;
-  const bulkTeams = canManage
-    ? await prisma.team.findMany({
-        where: teamReadWhere(actor),
-        orderBy: { name: 'asc' },
-        take: 200,
-        select: { id: true, name: true },
-      })
-    : [];
   const followerCounts = new Map(followers.map(row => [row.businessServiceId, row._count._all]));
   const followingIds = new Set(following.map(row => row.businessServiceId));
 

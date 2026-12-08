@@ -265,7 +265,7 @@ test.describe.serial('intelligence on the service, service list and team pages',
     await page.setViewportSize({ width: 1440, height: 900 });
     // The core tabs keep their order and default; Intelligence is one more tab, opened on demand.
     await page.goto(`/services/${ids.checkout}`);
-    await expect(page.getByRole('tab', { name: /Incidents/ })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: /Overview/ })).toHaveAttribute(
       'aria-selected',
       'true'
     );
@@ -376,7 +376,7 @@ test.describe.serial('intelligence on the service, service list and team pages',
     const globalPolicy = await prisma.intelligencePolicy.count({ where: { scopeKey: 'global' } });
     test.skip(globalPolicy > 0, 'a global intelligence policy is published in this database');
     await page.goto(`/services/${ids.quiet}?tab=intelligence`);
-    await expect(page.getByRole('tab', { name: /Incidents/ })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: /Overview/ })).toHaveAttribute(
       'aria-selected',
       'true'
     );

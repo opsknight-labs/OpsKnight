@@ -137,7 +137,7 @@ export default function IncidentSLABadges({
                         : `${full}: not required`
                     }
                     className={cn(
-                      'relative inline-flex min-h-7 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 py-1 text-xs shadow-2xs tabular-nums whitespace-nowrap',
+                      'relative inline-flex min-h-7 items-center gap-1 overflow-hidden rounded-md border px-2 py-0.5 text-xs shadow-2xs tabular-nums whitespace-nowrap sm:gap-1.5 sm:px-2.5 sm:py-1',
                       tone.soft
                     )}
                   >

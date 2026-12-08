@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- arbitrary JSON documents / erased generic route plumbing */
 /* eslint-disable security/detect-object-injection -- lookup key is a fixed literal, a typed enum value or a gated internal name, never a raw request-controlled name */
 import prisma from '@/lib/prisma';
-import { getAuthOptions } from '@/lib/auth';
-import { getServerSession } from 'next-auth';
+import { getRequestActorContext } from '@/lib/request-actor-context';
 import ApiKeysPanel, { type ApiKey } from '@/components/settings/ApiKeysPanel';
 import ServiceAccountsPanel, {
   type ServiceAccountItem,
@@ -180,25 +179,21 @@ export default async function ApiKeysSettingsPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requirePageAccess('/settings/api-keys');
-  const query = (await searchParams) ?? {};
-  const rawTab = Array.isArray(query.tab) ? query.tab[0] : query.tab;
-  const activeTab = normalizeWorkspaceTab(rawTab) ?? 'api-keys';
-  const [session, appUrl] = await Promise.all([
-    getServerSession(await getAuthOptions()),
+  const [rawQuery, context, appUrl] = await Promise.all([
+    searchParams,
+    getRequestActorContext(),
     getAppUrl(),
   ]);
+  const query = rawQuery ?? {};
+  const rawTab = Array.isArray(query.tab) ? query.tab[0] : query.tab;
+  const activeTab = normalizeWorkspaceTab(rawTab) ?? 'api-keys';
 
-  const email = session?.user?.email ?? null;
-  const user = email
-    ? await prisma.user.findUnique({
-        where: { email },
-        select: { id: true, timeZone: true, role: true },
-      })
-    : null;
+  const user = context?.user ?? null;
+  const actorRole = context?.actor.role ?? null;
   const timeZone = getUserTimeZone(user ?? undefined);
   // Date filters are calendar days in the viewer's zone, like the times the table shows.
   const activityFilters = parseApiActivityFilters(query, timeZone);
-  const isAdmin = user ? hasCapability(user.role, CAPABILITIES.ADMIN_MANAGE) : false;
+  const isAdmin = actorRole ? hasCapability(actorRole, CAPABILITIES.ADMIN_MANAGE) : false;
 
   const now = new Date();
   const thirtyDaysFromNow = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
@@ -518,10 +513,10 @@ export default async function ApiKeysSettingsPage({
               total: matchingKeys,
             }}
             canCreateWriteKeys={
-              user ? hasCapability(user.role, CAPABILITIES.OPERATIONS_MANAGE) : false
+              actorRole ? hasCapability(actorRole, CAPABILITIES.OPERATIONS_MANAGE) : false
             }
             isAdmin={isAdmin}
-            role={user?.role}
+            role={actorRole ?? undefined}
             appUrl={appUrl}
           />
         }

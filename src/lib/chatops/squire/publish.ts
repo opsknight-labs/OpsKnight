@@ -83,6 +83,10 @@ export const squireBriefCardSchema = z.object({
   inconclusive: z.boolean(),
   /** An AI conclusion was written (evidence alone has nothing to rate). */
   concluded: z.boolean().optional(),
+  /** Fixed policy reason when an AI verdict is inconclusive (never raw log/model prose). */
+  verdictReason: z.string().max(240).optional(),
+  /** True when a Full investigation could not complete and delivered the evidence brief instead. */
+  fellBackToBrief: z.boolean().optional(),
   /** Ranked likely causes with the model's confidence (0..1). */
   causes: z.array(z.object({ title: z.string().max(200), confidence: z.number() })).max(4),
   /** Metric changes, e.g. "Request errors (Datadog): 20 (+300% vs last week)". */
@@ -781,15 +785,27 @@ function slackBriefBlocks(
   baseUrl: string
 ): Record<string, unknown>[] {
   const card = update.card!;
+  const badge =
+    card.concluded === false
+      ? ':clipboard: *Evidence collected*'
+      : card.inconclusive
+        ? ':grey_question: *Inconclusive*'
+        : ':mag: *Likely cause*';
+  const metaLines = [
+    ...(card.concluded !== false && card.inconclusive && card.verdictReason
+      ? [`_Reason: ${escapeSlack(card.verdictReason)}_`]
+      : []),
+    ...(card.fellBackToBrief
+      ? ['_Full investigation could not complete; showing the evidence brief instead._']
+      : []),
+  ];
   const blocks: Record<string, unknown>[] = [
     { type: 'header', text: { type: 'plain_text', text: title.slice(0, 150), emoji: true } },
     {
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: fitSlack(
-          `${card.inconclusive ? ':grey_question: *Inconclusive*' : ':mag: *Likely cause*'}\n${escapeSlack(card.headline)}`
-        ),
+        text: fitSlack([badge, escapeSlack(card.headline), ...metaLines].join('\n')),
       },
     },
   ];
@@ -898,13 +914,34 @@ function slackBriefBlocks(
 /** The brief card for Teams: the same parts as Slack's. */
 function teamsBriefBody(update: SquireChannelUpdate, baseUrl: string): Record<string, unknown>[] {
   const card = update.card!;
+  const label =
+    card.concluded === false
+      ? 'Evidence collected'
+      : card.inconclusive
+        ? 'Inconclusive'
+        : 'Likely cause';
+  const metaNotes = [
+    ...(card.concluded !== false && card.inconclusive && card.verdictReason
+      ? [`Reason: ${card.verdictReason}`]
+      : []),
+    ...(card.fellBackToBrief
+      ? ['Full investigation could not complete; showing the evidence brief instead.']
+      : []),
+  ];
   return [
     {
       type: 'TextBlock',
       wrap: true,
       weight: 'Bolder',
-      text: `${card.inconclusive ? 'Inconclusive' : 'Likely cause'}: ${card.headline}`,
+      text: `${label}: ${card.headline}`,
     },
+    ...metaNotes.map(note => ({
+      type: 'TextBlock',
+      wrap: true,
+      isSubtle: true,
+      size: 'Small',
+      text: note,
+    })),
     ...(card.causes.length
       ? [
           {

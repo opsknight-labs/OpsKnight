@@ -467,8 +467,11 @@ export default function UserCreateForm({
         >
           {/* Name Field */}
           <div className="space-y-1.5 w-full max-w-full min-w-0">
-            <Label htmlFor="name" className="text-xs font-medium text-foreground">
-              Full Name <span className="text-destructive">*</span>
+            <Label
+              htmlFor="name"
+              className="text-xs font-medium text-foreground after:ml-0.5 after:text-destructive after:content-['*']"
+            >
+              Full Name
             </Label>
             <Input
               id="name"
@@ -483,8 +486,11 @@ export default function UserCreateForm({
           {/* Email Field */}
           <div className="space-y-1.5 w-full max-w-full min-w-0">
             <div className="flex justify-between items-center">
-              <Label htmlFor="email" className="text-xs font-medium text-foreground">
-                Email Address <span className="text-destructive">*</span>
+              <Label
+                htmlFor="email"
+                className="text-xs font-medium text-foreground after:ml-0.5 after:text-destructive after:content-['*']"
+              >
+                Email Address
               </Label>
               {email && !emailError && (
                 <span className="text-2xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">

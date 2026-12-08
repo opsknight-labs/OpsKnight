@@ -20,24 +20,26 @@ export default async function MobilePolicyDetailPage({ params, searchParams }: P
   await requirePageAccess('/m/policies/[id]');
   const { id } = await params;
   await assertCanViewPolicy(id);
-  const permissions = await getUserPermissions();
-
-  const policy = await prisma.escalationPolicy.findUnique({
-    where: { id },
-    include: {
-      steps: {
-        orderBy: { stepOrder: 'asc' },
-        include: {
-          targetUser: {
-            select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
+  const [permissions, query, policy] = await Promise.all([
+    getUserPermissions(),
+    searchParams,
+    prisma.escalationPolicy.findUnique({
+      where: { id },
+      include: {
+        steps: {
+          orderBy: { stepOrder: 'asc' },
+          include: {
+            targetUser: {
+              select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
+            },
+            targetTeam: { select: { id: true, name: true } },
+            targetSchedule: { select: { id: true, name: true } },
           },
-          targetTeam: { select: { id: true, name: true } },
-          targetSchedule: { select: { id: true, name: true } },
         },
+        services: { select: { id: true, name: true } },
       },
-      services: { select: { id: true, name: true } },
-    },
-  });
+    }),
+  ]);
 
   if (!policy) {
     notFound();
@@ -74,7 +76,7 @@ export default async function MobilePolicyDetailPage({ params, searchParams }: P
       </div>
 
       <PolicyDependencies
-        page={Number((await searchParams)?.depPage ?? 1)}
+        page={Number(query?.depPage ?? 1)}
         policyId={id}
         archived={!!policy.archivedAt}
         canManage={permissions.isAdmin}

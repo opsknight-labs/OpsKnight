@@ -326,7 +326,7 @@ test.describe.serial('Intelligence overview', () => {
       ['Noise controls', 'View alerts', '/alerts'],
       ['Alert quality', 'View services', '/services'],
       ['Changes', 'View changes', '/changes'],
-      ['Response trend', 'Open analytics', '/insights'],
+      ['Response trend', 'Open analytics', '/reports'],
       ['Lane health', 'Open Intelligence settings', '/settings/intelligence'],
     ] as const)
       await expect(
@@ -370,9 +370,11 @@ test.describe.serial('Intelligence overview', () => {
     await expect(page).not.toHaveURL(/cursor=/);
 
     const filters = page.getByRole('search', { name: 'Filter alerts' });
-    await filters.getByLabel('Service').selectOption(serviceId);
+    await filters.getByLabel('Service').click();
+    await page.getByRole('option', { name: serviceName, exact: true }).click();
     await expect(page).toHaveURL(url => url.searchParams.get('service') === serviceId);
-    await filters.getByLabel('Noise decision').selectOption('suppressed');
+    await filters.getByLabel('Noise decision').click();
+    await page.getByRole('option', { name: 'Suppressed', exact: true }).click();
     await expect(page).toHaveURL(/decision=suppressed/);
     const row = table.getByRole('row').filter({ hasText: `${prefix}suppressed disk alarm` });
     await expect(row).toHaveCount(1);
@@ -382,7 +384,8 @@ test.describe.serial('Intelligence overview', () => {
     await expectAccessible(page);
     await page.screenshot({ path: testInfo.outputPath('alerts-desktop.png'), fullPage: true });
 
-    await filters.getByLabel('Noise decision').selectOption('grouped');
+    await filters.getByLabel('Noise decision').click();
+    await page.getByRole('option', { name: 'Grouped', exact: true }).click();
     await expect(page.getByText('No alerts match these filters')).toBeVisible();
     await page.getByRole('link', { name: 'Clear filters' }).first().click();
     await expect(page).toHaveURL(/\/alerts$/);
@@ -423,7 +426,8 @@ test.describe.serial('Intelligence overview', () => {
     await expect(page).toHaveURL(/\/changes$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Changes' })).toBeVisible();
     const filters = page.getByRole('search', { name: 'Filter changes' });
-    await filters.getByLabel('Service').selectOption(serviceId);
+    await filters.getByLabel('Service').click();
+    await page.getByRole('option', { name: serviceName, exact: true }).click();
     await expect(page).toHaveURL(url => url.searchParams.get('service') === serviceId);
 
     const table = page.getByRole('table', { name: 'Changes, newest first' });

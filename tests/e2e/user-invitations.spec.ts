@@ -62,7 +62,7 @@ test('UI and REST invitations share real onboarding and never redisclose a store
     await expect(modal.locator('code')).toContainText('#token=');
     const uiUser = await db.user.findUniqueOrThrow({ where: { email: uiEmail } });
     expect(uiUser).toMatchObject({ status: 'INVITED', role: 'RESPONDER', invitationGeneration: 1 });
-    await modal.getByRole('button', { name: 'Close dialog', exact: true }).click();
+    await modal.getByRole('button', { name: 'Close panel', exact: true }).click();
     const policyResponse = await page.request.get('/api/v2/users/invitation-policy', { headers });
     expect(policyResponse.status()).toBe(200);
     const policy = (await policyResponse.json()).data;

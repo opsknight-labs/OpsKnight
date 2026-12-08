@@ -291,7 +291,7 @@ test.describe('mobile responsive visual integrity matrix', () => {
       await assertResponsiveIntegrity(page);
 
       // 15. Analytics (responsive desktop page; no /m twin)
-      await page.goto('/insights');
+      await page.goto('/reports');
       await assertResponsiveIntegrity(page);
 
       // 16. AIOps (More menu): the overview's Noise section and, when non-empty, its inbox

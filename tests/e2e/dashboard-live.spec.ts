@@ -308,7 +308,7 @@ test.describe.serial('dashboard live incidents', () => {
     // Resolve through the incident page's resolve dialog (a resolution note is mandatory).
     await admin.page.goto(`/incidents/${id}`);
     await admin.page
-      .getByRole('button', { name: /^Resolve incident$/i })
+      .getByRole('button', { name: /^Resolve(?: incident)?$/i })
       .first()
       .click();
     await admin.page

@@ -67,13 +67,17 @@ export default async function MobileStatusPage() {
   const context = await getRequestActorContext();
   if (!context) redirect(appRoutes.login('mobile', '/m/status'));
 
-  const snapshot = await getInternalOperationalStatusSnapshot(context.actor).catch(error => {
-    logger.error('mobile.status.snapshotUnavailable', {
-      component: 'MobileStatusPage',
-      error,
-    });
-    return null;
-  });
+  // Snapshot and business service board load concurrently; hidden if unavailable.
+  const [snapshot, board] = await Promise.all([
+    getInternalOperationalStatusSnapshot(context.actor).catch(error => {
+      logger.error('mobile.status.snapshotUnavailable', {
+        component: 'MobileStatusPage',
+        error,
+      });
+      return null;
+    }),
+    orUnavailable(loadStatusBoard(context.actor), 'mobile.status.boardUnavailable'),
+  ]);
 
   if (!snapshot) {
     return (
@@ -100,11 +104,6 @@ export default async function MobileStatusPage() {
   const overall = statusMeta(snapshot.overallStatus);
   const OverallIcon = overall.Icon;
   const impactedServices = snapshot.services.filter(service => service.status !== 'OPERATIONAL');
-  // Same read model as the console's status dashboard; hidden if health cannot be loaded.
-  const board = await orUnavailable(
-    loadStatusBoard(context.actor),
-    'mobile.status.boardUnavailable'
-  );
   const businessServices = sortTiles(board?.tiles ?? []);
 
   return (

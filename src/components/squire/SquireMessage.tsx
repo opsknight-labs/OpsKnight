@@ -108,7 +108,7 @@ const ACTION_BUTTON =
   'min-h-11 min-w-11 px-1.5 text-xs text-muted-foreground sm:min-h-7 sm:min-w-7';
 // Message actions show on hover or keyboard focus where hovering exists; touch screens always show them.
 const REVEAL =
-  'motion-safe:transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100';
+  '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100';
 
 export default memo(function SquireMessage({
   turn,

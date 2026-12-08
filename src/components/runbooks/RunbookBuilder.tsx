@@ -1297,6 +1297,7 @@ export default function RunbookBuilder({
 
       <DetailTabs
         urlParamName="editor"
+        historyMode="replace"
         activeTab={activeTab}
         onTabChange={handleTabChange}
         tabs={[

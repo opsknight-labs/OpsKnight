@@ -43,6 +43,7 @@ export const fr: Record<I18nKey, string> = {
   'incidents.pastTitle': 'Incidents passés',
   'incidents.recentOnly': 'Afficher uniquement les récents',
   'incidents.filterByService': 'Filtrer les incidents par service',
+  'incidents.allServices': 'Tous les services ({count})',
   'incidents.details': "Détails de l'incident",
   'incidents.ongoing': 'En cours · {duration}',
   'incidents.resolvedIn': 'Résolu en {duration}',

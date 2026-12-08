@@ -889,7 +889,7 @@ export default async function IncidentDetailScreen({
       className={
         presentation === 'mobile'
           ? 'incident-dense responsive-page w-full space-y-3 pb-24'
-          : 'incident-dense responsive-page w-full space-y-4 px-3 py-4 sm:space-y-6 sm:px-4 sm:py-6'
+          : 'incident-dense responsive-page w-full space-y-2.5 px-3 py-2.5 sm:space-y-6 sm:px-4 sm:py-6'
       }
     >
       {presentation === 'mobile' ? (
@@ -946,20 +946,20 @@ export default async function IncidentDetailScreen({
             statusTone ? toneClasses(statusTone).borderLeft : ''
           }`}
         >
-          <div className="p-3.5 sm:px-4.5 sm:py-4">
-            <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
+          <div className="p-2.5 sm:px-4.5 sm:py-4">
+            <div className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5 sm:gap-x-3 sm:gap-y-2.5">
               <ListReturnLink
                 href={backHref}
                 aria-label={backLabel}
                 title={backLabel}
-                className="mt-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="col-start-1 row-start-1 mt-1.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden />
               </ListReturnLink>
               {/* One soft status tile; the badge beside the title says the status in words. */}
               <div
                 aria-hidden
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:h-10 sm:w-10 ${statusTileClass}`}
+                className={`col-start-2 row-start-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset sm:h-10 sm:w-10 ${statusTileClass}`}
               >
                 {incident.status === 'RESOLVED' ? (
                   <CheckCircle2 className="h-4.5 w-4.5" />
@@ -971,58 +971,58 @@ export default async function IncidentDetailScreen({
                   <AlertCircle className="h-4.5 w-4.5" />
                 )}
               </div>
-              <div className="min-w-0 flex-1 space-y-3">
-                {/* Narrow windows stack the actions under the title instead of squeezing it to one letter wide. */}
-                <div className="flex min-w-0 flex-col items-start gap-3 sm:flex-row sm:justify-between">
-                  <div className="min-w-0 space-y-1 pt-0.5">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <h1
-                        className={`min-w-0 wrap-break-word text-lg font-bold leading-snug tracking-tight text-foreground ${
-                          // Long titles step down a size so they stay ~3 lines instead of 4+.
-                          incident.title.length > 80 ? 'sm:text-xl' : 'sm:text-2xl'
-                        }`}
-                      >
-                        {incident.title}
-                      </h1>
-                      <StatusBadge
-                        status={incident.status}
-                        variant="solid"
-                        size="md"
-                        live={incident.status === 'OPEN'}
-                      />
-                    </div>
-                    {metaLine}
+              {/* Narrow windows stack Follow/Share under the title instead of squeezing it to one letter wide. */}
+              <div className="col-start-3 row-start-1 flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
+                <div className="min-w-0 space-y-1 pt-0.5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <h1
+                      className={`min-w-0 wrap-break-word text-lg font-bold leading-snug tracking-tight text-foreground ${
+                        // Long titles step down a size so they stay ~3 lines instead of 4+.
+                        incident.title.length > 80 ? 'sm:text-xl' : 'sm:text-2xl'
+                      }`}
+                    >
+                      {incident.title}
+                    </h1>
+                    <StatusBadge
+                      status={incident.status}
+                      variant="solid"
+                      size="md"
+                      live={incident.status === 'OPEN'}
+                    />
                   </div>
-                  {/* Who's viewing, Follow / Following with who follows, and Share: always in view. */}
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {followControl}
-                    {shareMenu}
-                  </div>
+                  {metaLine}
                 </div>
-                {showIntelligence && (
+                {/* Who's viewing, Follow / Following with who follows, and Share: always in view. */}
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {followControl}
+                  {shareMenu}
+                </div>
+              </div>
+              {showIntelligence && (
+                <div className="col-span-full min-w-0 sm:col-span-1 sm:col-start-3">
                   <Suspense fallback={null}>
                     <IncidentGroupLine incidentId={incident.id} />
                   </Suspense>
-                )}
-                {/* Response row: SLA, impact and roles, right under the title. */}
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                  <IncidentSLABadges sla={incidentSla} className="pt-0" />
-                  {responseRow}
-                  {(canManageIncident || canAddIncidentNote) && (
-                    <NotifyStakeholdersButton
-                      incidentId={incident.id}
-                      incidentStatus={incident.status}
-                      businessServices={impactedBusinessServices.filter(impact => !impact.excluded)}
-                    />
-                  )}
-                  <Link
-                    href={`/services/graph?incident=${encodeURIComponent(incident.id)}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-2.5 text-xs font-medium text-foreground shadow-2xs hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <Network className="h-3.5 w-3.5" aria-hidden="true" />
-                    Show on graph
-                  </Link>
                 </div>
+              )}
+              {/* Response row: full card width on phones so chips don't wrap into 4 rows; aligned beside the title on sm+. */}
+              <div className="col-span-full flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1.5 sm:col-span-1 sm:col-start-3 sm:gap-x-3 sm:gap-y-2">
+                <IncidentSLABadges sla={incidentSla} className="pt-0" />
+                {responseRow}
+                {(canManageIncident || canAddIncidentNote) && (
+                  <NotifyStakeholdersButton
+                    incidentId={incident.id}
+                    incidentStatus={incident.status}
+                    businessServices={impactedBusinessServices.filter(impact => !impact.excluded)}
+                  />
+                )}
+                <Link
+                  href={`/services/graph?incident=${encodeURIComponent(incident.id)}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input px-2.5 text-xs font-medium text-foreground shadow-2xs hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Network className="h-3.5 w-3.5" aria-hidden="true" />
+                  Show on graph
+                </Link>
               </div>
             </div>
           </div>

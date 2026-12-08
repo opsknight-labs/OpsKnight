@@ -41,56 +41,56 @@ export default async function MobileServiceDetailPage({ params, searchParams }: 
   const context = await getRequestActorContext();
   if (!context) redirect(appRoutes.login('mobile', '/m/services'));
 
-  const { id } = await params;
+  const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  if (resolvedSearchParams?.tab === 'automation') redirect(`/m/services/${id}/automation`);
   const incidentAccess = incidentReadWhere(context.actor);
-  const service = await prisma.service.findFirst({
-    where: { AND: [serviceReadWhere(context.actor), { id }] },
-    include: {
-      policy: true,
-      automationConfig: {
-        select: { mode: true, activeVersion: { select: { versionNumber: true } } },
-      },
-      incidents: {
-        where: {
-          AND: [incidentAccess, { status: { in: activeIncidentStatuses() } }],
+  const now = new Date();
+  const [service, canManageService, rawMaintenanceWindows] = await Promise.all([
+    prisma.service.findFirst({
+      where: { AND: [serviceReadWhere(context.actor), { id }] },
+      include: {
+        policy: true,
+        automationConfig: {
+          select: { mode: true, activeVersion: { select: { versionNumber: true } } },
         },
-        orderBy: { createdAt: 'desc' },
-        take: 5,
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          urgency: true,
-          createdAt: true,
+        incidents: {
+          where: {
+            AND: [incidentAccess, { status: { in: activeIncidentStatuses() } }],
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 5,
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            urgency: true,
+            createdAt: true,
+          },
         },
-      },
-      _count: {
-        select: {
-          incidents: {
-            where: {
-              AND: [incidentAccess, { status: { in: activeIncidentStatuses() } }],
+        _count: {
+          select: {
+            incidents: {
+              where: {
+                AND: [incidentAccess, { status: { in: activeIncidentStatuses() } }],
+              },
             },
           },
         },
       },
-    },
-  });
+    }),
+    // Same check as the desktop service page: managers are whoever may modify the service.
+    assertCanModifyService(id).then(
+      () => true,
+      () => false
+    ),
+    listServiceMaintenanceOverview(id, now),
+  ]);
 
   if (!service) notFound();
-  if ((await searchParams)?.tab === 'automation') redirect(`/m/services/${service.id}/automation`);
   const isOperational = service._count.incidents === 0;
 
-  // Same check as the desktop service page: managers are whoever may modify the service.
-  let canManageService = false;
-  try {
-    await assertCanModifyService(service.id);
-    canManageService = true;
-  } catch {
-    // Viewable, but this user cannot change the service.
-  }
-  const now = new Date();
   const maintenanceWindows: MobileMaintenanceWindow[] = [];
-  for (const w of await listServiceMaintenanceOverview(service.id, now)) {
+  for (const w of rawMaintenanceWindows) {
     const phase = maintenanceWindowPhase(w, now);
     if (phase === 'ENDED') continue;
     maintenanceWindows.push({

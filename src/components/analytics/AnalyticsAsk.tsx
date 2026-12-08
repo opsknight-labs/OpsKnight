@@ -91,7 +91,7 @@ export default function AnalyticsAsk({
             maxLength={ANALYTICS_QUERY_MAX_CHARS}
             onChange={event => setText(event.target.value)}
             placeholder="Filter in plain words (e.g. high urgency checkout last 30 days)"
-            className="h-8 border-border/80 bg-background pl-8 pr-7 text-xs"
+            className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 border-border/80 bg-background pl-8 pr-11 sm:pr-7 text-xs"
           />
           {text && (
             <button
@@ -102,7 +102,7 @@ export default function AnalyticsAsk({
                 setUnfiltered('');
               }}
               aria-label="Clear query"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+              className="absolute right-2 [@media(hover:none)_and_(pointer:coarse)]:right-0 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 [@media(hover:none)_and_(pointer:coarse)]:min-w-11 top-1/2 -translate-y-1/2 inline-flex items-center justify-center rounded p-0.5 text-muted-foreground hover:text-foreground"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -112,7 +112,7 @@ export default function AnalyticsAsk({
           type="submit"
           variant="outline"
           size="sm"
-          className="h-8 shrink-0 px-2.5 text-xs"
+          className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 shrink-0 px-2.5 text-xs"
           disabled={pending || text.trim().length < 3}
         >
           {pending ? 'Applying…' : 'Apply'}
@@ -130,7 +130,7 @@ export default function AnalyticsAsk({
       {!helpersOn && canManageAi && (
         <Link
           href="/settings/intelligence"
-          className="inline-flex h-8 shrink-0 items-center gap-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+          className="inline-flex h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 shrink-0 items-center gap-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
         >
           <Settings2 className="h-3 w-3" aria-hidden="true" />
           <span>Enable AI</span>
@@ -143,7 +143,7 @@ export default function AnalyticsAsk({
           label={`Ask ${assistantName}`}
           question={contextPrompt}
           subject="analytics"
-          className="h-8 shrink-0 px-2.5 text-xs"
+          className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 shrink-0 px-2.5 text-xs"
         />
       )}
 
@@ -158,7 +158,7 @@ export default function AnalyticsAsk({
               type="button"
               variant="outline"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-7 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 px-2 text-xs"
               onClick={() => openSquire(unfiltered)}
             >
               Ask {assistantName}

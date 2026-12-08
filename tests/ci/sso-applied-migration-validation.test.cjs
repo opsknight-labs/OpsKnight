@@ -11,6 +11,7 @@ const reviewed = [
   '20261013180000_authentication_alert_terminal',
   '20261013200000_authentication_alert_failure',
   '20261014120000_authentication_alert_receipts',
+  '20261216100000_report_catalog_widgets',
 ];
 for (const name of reviewed) {
   test(`${name}: only immutable reviewed bytes receive the scoped exception`, () => {

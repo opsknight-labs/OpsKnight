@@ -1,15 +1,13 @@
 import prisma from '@/lib/prisma';
 import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
 import { getUserTimeZone } from '@/lib/timezone';
 import { Button } from '@/components/ui/shadcn/button';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/patterns';
 import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
 import { Activity, FlaskConical } from 'lucide-react';
-import { assertAdmin } from '@/lib/rbac';
+import { assertAdmin, getCurrentUser } from '@/lib/rbac';
 
 import EventsListTable from '@/components/events/EventsListTable';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
@@ -28,16 +26,11 @@ type EventLogsPageProps = {
 export default async function EventLogsPage({ searchParams }: EventLogsPageProps) {
   await requirePageAccess('/events');
   await assertAdmin();
-  const params = await searchParams;
+  const [params, user] = await Promise.all([searchParams, getCurrentUser()]);
   const requestedPage = parsePageParam(params?.page);
   const pageSize = 50;
   const search = params?.search?.trim().slice(0, 200) || undefined;
   const service = params?.service?.trim().slice(0, 200) || undefined;
-  const session = await getServerSession(await getAuthOptions());
-  const email = session?.user?.email ?? null;
-  const user = email
-    ? await prisma.user.findUnique({ where: { email }, select: { timeZone: true } })
-    : null;
   const userTimeZone = getUserTimeZone(user ?? undefined);
 
   const filters: Prisma.IncidentEventWhereInput[] = [];

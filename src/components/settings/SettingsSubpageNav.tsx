@@ -47,6 +47,7 @@ function QuickSettingsMenu({ pathname }: { pathname: string }) {
           type="button"
           variant="outline"
           size="sm"
+          aria-label="Switch setting"
           className="gap-1.5 text-muted-foreground hover:text-foreground"
         >
           <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />

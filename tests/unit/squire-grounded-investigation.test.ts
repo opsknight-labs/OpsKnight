@@ -13,7 +13,11 @@ import {
   parseDiagnosis,
   channelSafeInvestigation,
 } from '@/lib/intelligence/memory/proactive-digest';
-import { readVerdict, renderSummary } from '@/lib/intelligence/auto-investigation/synthesize';
+import {
+  readVerdict,
+  readVerdictReason,
+  renderSummary,
+} from '@/lib/intelligence/auto-investigation/synthesize';
 import { renderDiagnosis } from '@/lib/intelligence/squire/investigation/engine';
 import { AzureAlertSchema } from '@/lib/integrations/schemas';
 import { transformAzureToEvent } from '@/lib/integrations/azure';
@@ -448,5 +452,67 @@ describe('ingestion to investigation continuity', () => {
     expect(leadAlert(alerts)?.payload).toBe('lead');
     expect(alerts[0].payload).toBe('old');
     expect(leadAlert([])).toBeNull();
+  });
+
+  it('derives allow-listed inconclusive verdict reasons without altering readVerdict shape', () => {
+    const inconclusiveSummary = renderSummary(
+      {
+        headline: 'Unverified lead',
+        inconclusive: false,
+        hypotheses: [
+          {
+            title: 'Pool saturation',
+            explanation: 'Observed elevated connections in Staging.',
+            confidence: 0.85,
+            claimType: 'cause',
+            evidence: ['s1'],
+          },
+        ],
+        nextChecks: ['Confirm service env label'],
+      },
+      {
+        v: 1,
+        generatedAt: '2026-12-06T10:00:00Z',
+        window: { start: '2026-12-06T09:00:00Z', end: '2026-12-06T10:00:00Z' },
+        baselineWindow: null,
+        resolution: { service: 'checkout', env: 'prod', entity: null, source: null },
+        sections: [{ ...observation, scopeVerified: false }],
+        missing: [],
+        digest: 'd',
+      }
+    );
+    expect(readVerdict(inconclusiveSummary.answer)).toEqual({
+      topConfidence: 0.39,
+      inconclusive: true,
+    });
+    expect(readVerdictReason(inconclusiveSummary.answer)).toBe('The cited scope is not verified.');
+
+    const supportedSummary = renderSummary(
+      {
+        headline: 'Pool saturation on checkout',
+        inconclusive: false,
+        hypotheses: [
+          {
+            title: 'Pool saturation',
+            explanation: 'Failed pool spans spiked.',
+            confidence: 0.85,
+            claimType: 'cause',
+            evidence: ['s1'],
+          },
+        ],
+        nextChecks: ['Check connection pool size'],
+      },
+      {
+        v: 1,
+        generatedAt: '2026-12-06T10:00:00Z',
+        window: { start: '2026-12-06T09:00:00Z', end: '2026-12-06T10:00:00Z' },
+        baselineWindow: null,
+        resolution: { service: 'checkout', env: 'prod', entity: null, source: null },
+        sections: [observation],
+        missing: [],
+        digest: 'd',
+      }
+    );
+    expect(readVerdictReason(supportedSummary.answer)).toBeNull();
   });
 });

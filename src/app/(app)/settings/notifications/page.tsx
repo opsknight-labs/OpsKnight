@@ -30,7 +30,11 @@ export default async function NotificationProviderSettingsPage() {
     forbidden();
   }
 
-  const providers = await getNotificationProviders();
+  const [providers, weeklyDigestEnabled, emailReady] = await Promise.all([
+    getNotificationProviders(),
+    isWeeklyDigestEnabled(),
+    hasConfiguredEmailProvider(),
+  ]);
 
   // 1. SMS Check (Twilio or AWS SNS)
   const twilio = providers.find(p => p.provider === 'twilio');
@@ -336,11 +340,7 @@ export default async function NotificationProviderSettingsPage() {
       <SystemNotificationSettings providers={providers} />
 
       {/* 4. Workspace-wide scheduled emails */}
-      <WeeklyDigestToggle
-        scope="workspace"
-        enabled={await isWeeklyDigestEnabled()}
-        emailReady={await hasConfiguredEmailProvider()}
-      />
+      <WeeklyDigestToggle scope="workspace" enabled={weeklyDigestEnabled} emailReady={emailReady} />
       <ServiceReviewAdminSection />
       <ScorecardRubricSection />
     </div>

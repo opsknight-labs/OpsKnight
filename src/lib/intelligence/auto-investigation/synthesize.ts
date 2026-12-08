@@ -12,6 +12,7 @@ import type { SYNTHESIS_ROUTES } from './contract';
 import {
   assessClaim,
   claimHeadline,
+  CLAIM_REASON,
   CLAIM_TYPES,
   observedEvidence,
   observationSource,
@@ -180,6 +181,29 @@ export function readVerdict(answer: string): { topConfidence: number; inconclusi
     topConfidence: confidences.length ? Math.max(...confidences) : 0,
     inconclusive: /\*\*Result: inconclusive\.\*\*/.test(answer) || confidences.length === 0,
   };
+}
+
+const LEAD_ASSESSMENT_REASONS = [
+  CLAIM_REASON.CONFLICT,
+  CLAIM_REASON.UNVERIFIED_SCOPE,
+  CLAIM_REASON.UNVERIFIED_DEPLOYMENT,
+  CLAIM_REASON.NO_RUNTIME_OBSERVATION,
+] as const;
+
+/** Fixed policy reason why a rendered investigation is inconclusive (allow-listed constants only). */
+export function readVerdictReason(answer: string): string | null {
+  const verdict = readVerdict(answer);
+  if (!verdict.inconclusive) return null;
+  const firstExplanation =
+    answer.match(/^\s*1\.\s+\*\*[\s\S]*?\n[ \t]+([^\n]+)/m)?.[1]?.trim() ?? '';
+  const policyReason = LEAD_ASSESSMENT_REASONS.find(reason => firstExplanation.startsWith(reason));
+  if (policyReason) return policyReason;
+  if (!/^\d+\.\s+\*\*.+?\*\*\s+—\s+confidence \d{1,3}%/m.test(answer)) {
+    return CLAIM_REASON.NO_HYPOTHESIS_SUPPORTED;
+  }
+  return verdict.topConfidence < 0.4
+    ? CLAIM_REASON.BELOW_THRESHOLD
+    : CLAIM_REASON.GENERAL_INCONCLUSIVE;
 }
 
 /**

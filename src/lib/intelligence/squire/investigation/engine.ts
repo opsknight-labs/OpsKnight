@@ -251,7 +251,7 @@ const PLANNER_RULES = [
 const DIAGNOSIS_RULES = [
   'Conclude the incident investigation from the evidence below only.',
   'Return up to 5 hypotheses ranked by likelihood. For each give a short title, an explanation that says what evidence supports or weakens it, a confidence between 0 and 1, and the evidence handles (the "handle" values in the results) that support it.',
-  'When a telemetry section has evidenceHandle, cite that exact handle. Whole-incident and connection handles prove a read, not the contents of every section. Obsolete section handles cannot support a claim.',
+  'When a telemetry section has evidenceHandle, cite that exact handle. Whole-incident and connection handles prove a read, not the contents of every section. Obsolete section handles cannot support a claim. Never combine [scope unverified] handles or unrelated services into a hypothesis supported by [verified runtime observation] handles unless joined by a trace or operation id.',
   'Only cite handles that appear in the evidence. A hypothesis without supporting evidence should not be listed.',
   'For each also give "support": "speculation" (no direct evidence), "pattern_match" (looks like a past incident), "supported" (evidence points to it), "validated" (system state confirms it), "alternatives_ruled_out" (validated and the other hypotheses were checked and excluded), or "contradicted" (evidence argues against it). Try to disprove the leading hypothesis before rating it; keep contradicted ones in the list so the responder sees what was ruled out.',
   'Then list up to 5 next checks a responder should run to confirm or rule out the top hypotheses.',
@@ -330,6 +330,39 @@ function observationContext(observations: Observation[]): string {
     lines.splice(i, 1, reduced);
   }
   return lines.join('\n\n');
+}
+
+function formatHandleForDiagnosis(entry: EvidenceEntry): string {
+  const base = `- ${entry.handle}: ${entry.kind} ${oneLine(entry.label, 100)}`;
+  const sections = entry.sections;
+  if (!sections?.length) {
+    return entry.kind === 'observability'
+      ? `${base} [connection handle — access proof only, not a scoped observation]`
+      : base;
+  }
+  const hasUnverified = sections.some(s => s.scopeVerified === false);
+  if (hasUnverified) {
+    return `${base} [scope unverified — lead only; do not combine with verified handles]`;
+  }
+  const verifiedRuntime = sections.find(
+    s =>
+      s.status === 'ok' &&
+      s.supportsDiagnosis !== false &&
+      s.scopeVerified === true &&
+      s.connection &&
+      s.signal !== 'changes'
+  );
+  if (verifiedRuntime) {
+    const scopeParts = [
+      verifiedRuntime.identity?.service,
+      verifiedRuntime.identity?.environment,
+    ].filter(Boolean);
+    return `${base} [verified runtime observation${scopeParts.length ? `: ${scopeParts.join(' / ')}` : ''}]`;
+  }
+  if (sections.every(s => s.signal === 'changes')) {
+    return `${base} [change record — pair with trace/revision join or keep as a separate lead]`;
+  }
+  return base;
 }
 
 const STOP_REASONS: Record<Exclude<InvestigationStop, 'concluded'>, string> = {
@@ -883,7 +916,7 @@ export async function* runInvestigation(
     DIAGNOSIS_RULES,
     `Question: ${input.question}`,
     ...(pending.length ? [`Reads not executed (not evidence): ${pending.join('; ')}`] : []),
-    `Evidence handles you may cite:\n${ledger.map(entry => `- ${entry.handle}: ${entry.kind} ${oneLine(entry.label, 100)}`).join('\n') || '- none'}`,
+    `Evidence handles you may cite:\n${ledger.map(formatHandleForDiagnosis).join('\n') || '- none'}`,
     `Evidence:\n${observationContext(observations)}`,
   ].join('\n\n');
   const messages = [...input.preamble, message(prompt)];

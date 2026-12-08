@@ -55,10 +55,8 @@ export default async function MobileIncidentsPage(props: {
   }>;
 }) {
   await requirePageAccess('/m/incidents');
-  const context = await getRequestActorContext();
+  const [context, searchParams] = await Promise.all([getRequestActorContext(), props.searchParams]);
   if (!context) redirect(appRoutes.login('mobile', '/m/incidents'));
-
-  const searchParams = await props.searchParams;
   const query = searchParams?.q?.trim() || '';
   const filter = normalizeFilter(searchParams?.filter);
   const sort = normalizeSort(searchParams?.sort);

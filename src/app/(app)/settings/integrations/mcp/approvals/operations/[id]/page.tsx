@@ -1,6 +1,5 @@
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
 import { getCurrentUser, getUserPermissions } from '@/lib/rbac';
+import { getRequestActorContext } from '@/lib/request-actor-context';
 import { requireMcp } from '@/lib/mcp/core/errors';
 import { isAuthenticationFresh } from '@/lib/auth-control/actor';
 import {
@@ -68,10 +67,11 @@ export default async function OperationApproval({ params }: { params: Promise<{ 
   const status = operationApprovalStatus(approval);
   const decided = approval.status !== 'PENDING';
   const expired = status === 'EXPIRED';
-  const [requester, session] = await Promise.all([
+  const [requester, actorContext] = await Promise.all([
     describeMcpRequester(approval.actorId, approval.requesterGrantId),
-    requiresFreshAuthentication ? getServerSession(await getAuthOptions()) : Promise.resolve(null),
+    requiresFreshAuthentication ? getRequestActorContext() : Promise.resolve(null),
   ]);
+  const session = actorContext?.session ?? null;
   // Checked at render so a stale sign-in is offered a re-sign-in instead of a refused approval.
   const freshSignInRequired =
     requiresFreshAuthentication &&

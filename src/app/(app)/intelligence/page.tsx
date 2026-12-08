@@ -57,36 +57,33 @@ export default async function IntelligenceOverviewPage({
 }) {
   await requirePageAccess('/intelligence');
   await assertCapability(CAPABILITIES.INTELLIGENCE_READ);
-  const actor = await getCurrentAuthorizationActor();
+  const [params, actor] = await Promise.all([searchParams, getCurrentAuthorizationActor()]);
   const canManage = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
-  const params = await searchParams;
   const range = resolveOverviewWindow(parseOverviewWindow(params?.window));
-  const [scope, statusResult] = await Promise.all([
+  const [scope, statusResult, setup, readiness, adminNames, squireEnabled] = await Promise.all([
     resolveOverviewScope(actor),
     loadSection('status', getOverviewStatus),
+    getSetupState().catch(() => null),
+    assessNoiseReadiness(null).catch(() => null),
+    canManage
+      ? Promise.resolve(null)
+      : listIntelligenceAdminNames().catch(() => ({ names: [], more: false })),
+    canManage
+      ? getAiPublicStatus().then(
+          ai => ai.squireEnabled,
+          () => true
+        )
+      : Promise.resolve(true),
   ]);
   // When the status probe fails, sections still render; they only lose their "turn it on" hints.
   const status = statusResult.ok
     ? statusResult.data
     : { enabled: true, mode: 'UNKNOWN', triageEnabled: true, responseEnabled: true };
-  // While Intelligence is learning or showing, say where it is and what is next, so a quiet overview never
-  // looks broken. Failing to load it must not take the page down.
-  const [setup, readiness] = await Promise.all([
-    status.enabled ? getSetupState().catch(() => null) : null,
-    status.enabled ? assessNoiseReadiness(null).catch(() => null) : null,
-  ]);
   // People who cannot turn it on are told who can.
   const askText =
-    !status.enabled && !canManage
-      ? askAdminsText(await listIntelligenceAdminNames().catch(() => ({ names: [], more: false })))
-      : undefined;
+    !status.enabled && !canManage && adminNames ? askAdminsText(adminNames) : undefined;
   // Squire is hidden from everyone while it is off; tell the people who can turn it on.
-  const squireHidden =
-    canManage &&
-    !(await getAiPublicStatus().then(
-      ai => ai.squireEnabled,
-      () => true
-    ));
+  const squireHidden = canManage && !squireEnabled;
   const props = { scope, range, canManage, status };
 
   return (
