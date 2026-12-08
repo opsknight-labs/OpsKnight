@@ -545,12 +545,12 @@ export default function StatusPageSubscribers({ statusPageId }: { statusPageId: 
                           </Badge>
                         ) : subscriber.verified ? (
                           <Badge variant="success" size="xs" className="gap-1 font-medium">
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                            <CheckCircle2 className="h-3 w-3" />
                             Verified
                           </Badge>
                         ) : (
-                          <Badge variant="danger" size="xs" className="gap-1 font-medium">
-                            <AlertCircle className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                          <Badge variant="warning" size="xs" className="gap-1 font-medium">
+                            <AlertCircle className="h-3 w-3" />
                             Unverified
                           </Badge>
                         )}

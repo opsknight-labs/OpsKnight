@@ -267,7 +267,7 @@ export default function DashboardsHub({
         <ReportsNav />
       </Suspense>
 
-      {canManage && <AiDashboardBuilder aiAvailable={aiBuilder} />}
+      {canManage && aiBuilder && <AiDashboardBuilder aiAvailable={aiBuilder} />}
 
       <section aria-labelledby="mine-heading" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">

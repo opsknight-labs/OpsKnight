@@ -146,41 +146,37 @@ interface ActionItemCardProps {
 
 const STATUS_CONFIG = {
   OPEN: {
-    color: 'text-blue-600 dark:text-blue-400',
-    bgColor: 'bg-blue-500',
-    borderColor: 'border-blue-200/80 dark:border-blue-500/30',
-    hoverBorderColor: 'hover:border-blue-400',
-    dotGlow: 'shadow-[0_0_8px_rgba(59,130,246,0.6)]',
+    color: 'text-status-info-deep dark:text-blue-300',
+    bgColor: 'bg-status-info',
+    borderColor: 'border-status-info-border/25 dark:border-status-info/30',
+    hoverBorderColor: 'hover:border-status-info-border/45',
     label: 'Open',
     badgeVariant: 'info' as const,
     icon: Circle,
   },
   IN_PROGRESS: {
-    color: 'text-amber-600 dark:text-amber-400',
-    bgColor: 'bg-amber-500',
-    borderColor: 'border-amber-200/80 dark:border-amber-500/30',
-    hoverBorderColor: 'hover:border-amber-400',
-    dotGlow: 'shadow-[0_0_8px_rgba(245,158,11,0.6)]',
+    color: 'text-status-elevated-deep dark:text-amber-300',
+    bgColor: 'bg-status-elevated',
+    borderColor: 'border-status-elevated-border/30 dark:border-status-elevated/30',
+    hoverBorderColor: 'hover:border-status-elevated-border/50',
     label: 'In Progress',
     badgeVariant: 'warning' as const,
     icon: Clock,
   },
   COMPLETED: {
-    color: 'text-emerald-600 dark:text-emerald-400',
-    bgColor: 'bg-emerald-500',
-    borderColor: 'border-emerald-200/80 dark:border-emerald-500/30',
-    hoverBorderColor: 'hover:border-emerald-400',
-    dotGlow: 'shadow-[0_0_8px_rgba(34,197,94,0.6)]',
+    color: 'text-status-ok-deep dark:text-emerald-300',
+    bgColor: 'bg-status-ok',
+    borderColor: 'border-status-ok-border/30 dark:border-status-ok/30',
+    hoverBorderColor: 'hover:border-status-ok-border/50',
     label: 'Completed',
     badgeVariant: 'success' as const,
     icon: CheckCircle2,
   },
   BLOCKED: {
-    color: 'text-rose-600 dark:text-rose-400',
-    bgColor: 'bg-rose-500',
-    borderColor: 'border-rose-200/80 dark:border-rose-500/30',
-    hoverBorderColor: 'hover:border-rose-400',
-    dotGlow: 'shadow-[0_0_8px_rgba(239,68,68,0.6)]',
+    color: 'text-status-critical-deep dark:text-rose-300',
+    bgColor: 'bg-status-critical',
+    borderColor: 'border-status-critical-border/25 dark:border-status-critical/30',
+    hoverBorderColor: 'hover:border-status-critical-border/45',
     label: 'Blocked',
     badgeVariant: 'danger' as const,
     icon: AlertOctagon,
@@ -189,16 +185,22 @@ const STATUS_CONFIG = {
 
 const PRIORITY_CONFIG = {
   HIGH: {
-    color: 'text-rose-700 dark:text-rose-300',
-    bgColor: 'bg-rose-50 border-rose-200/80 dark:bg-rose-500/10 dark:border-rose-500/30',
+    color: 'text-status-critical-deep dark:text-rose-300',
+    bgColor:
+      'bg-status-critical-soft border-status-critical-border/25 dark:bg-status-critical/12 dark:border-status-critical/30',
     label: 'High',
   },
   MEDIUM: {
-    color: 'text-amber-700 dark:text-amber-300',
-    bgColor: 'bg-amber-50 border-amber-200/80 dark:bg-amber-500/10 dark:border-amber-500/30',
+    color: 'text-status-elevated-deep dark:text-amber-300',
+    bgColor:
+      'bg-status-elevated-soft border-status-elevated-border/30 dark:bg-status-elevated/12 dark:border-status-elevated/30',
     label: 'Medium',
   },
-  LOW: { color: 'text-ink-700', bgColor: 'bg-ink-100 border-ink-200/80', label: 'Low' },
+  LOW: {
+    color: 'text-muted-foreground',
+    bgColor: 'bg-muted/70 border-border',
+    label: 'Low',
+  },
 };
 
 const statusConfigFor = (item: BoardActionItem) => STATUS_CONFIG[item.status] || STATUS_CONFIG.OPEN;
@@ -410,7 +412,7 @@ function ActionItemCard({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-11 w-11 sm:h-6 sm:w-6 p-0 text-muted-foreground hover:text-foreground sm:opacity-60 group-hover:opacity-100 transition-opacity"
+                className="h-11 w-11 sm:h-8 sm:w-8 p-0 text-muted-foreground hover:text-foreground sm:opacity-60 group-hover:opacity-100 transition-opacity"
                 title="Action item actions"
               >
                 <MoreVertical className="h-3.5 w-3.5" />
@@ -1078,7 +1080,7 @@ export default function ActionItemsBoard({
                 onClick={() =>
                   startTransition(() => router.push(buildFilterUrl({ overdue: false })))
                 }
-                className="h-9 gap-1.5 border-rose-500/30 bg-rose-500/10 text-xs font-medium text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                className="h-9 gap-1.5 border-status-critical-border/30 bg-status-critical-soft text-xs font-medium text-status-critical-deep hover:bg-status-critical/15 dark:border-status-critical/30 dark:bg-status-critical/15 dark:text-rose-300"
               >
                 <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                 Overdue only
@@ -1123,7 +1125,7 @@ export default function ActionItemsBoard({
           }
         />
         {view === 'cards' ? (
-          <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-4">
             {Object.entries(groupedByStatus).map(([status, groupItems]) => {
               const config = STATUS_CONFIG[status as keyof typeof STATUS_CONFIG];
               const StatusIcon = config.icon;

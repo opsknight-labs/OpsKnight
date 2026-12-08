@@ -69,7 +69,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   }
   const liveQuery = liveQueryFromParams(urlParams);
   const historyQuery = { range: parseHistoryRange(urlParams.get('range')) };
-  const generation = await getRealtimeChangeGeneration().catch(() => null);
 
   const canManageIncidents = actorHasCapability(actor, CAPABILITIES.OPERATIONS_MANAGE);
   const canAcknowledge =
@@ -79,38 +78,47 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const canAssignSelf = canManageIncidents;
   const currentUserName = user.name || user.email;
 
-  const [snapshot, services, teams, aiopsPulse, assignableUsers] = await Promise.all([
-    getLiveDashboardSnapshot(actor, liveQuery, { generation }).catch(error => {
-      logger.warn('dashboard.live.initial_failed', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return null;
-    }),
-    prisma.service.findMany({
-      where: serviceReadWhere(actor),
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-    prisma.team.findMany({
-      where: teamReadWhere(actor),
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-    // Null unless the viewer may read intelligence and at least one number is non-zero.
-    getAiopsPulse(actor).catch(() => null),
-    canAssignSelf
-      ? prisma.user
-          .findMany({
-            where: {
-              AND: [{ status: 'ACTIVE' }, PAGEABLE_USER_WHERE, dashboardUserReadWhere(actor)],
-            },
-            select: { id: true, name: true, avatarUrl: true, gender: true },
-            orderBy: { name: 'asc' },
-            take: 100,
+  const [snapshot, services, teams, aiopsPulse, assignableUsers, onboardingSteps] =
+    await Promise.all([
+      getRealtimeChangeGeneration()
+        .catch(() => null)
+        .then(generation =>
+          getLiveDashboardSnapshot(actor, liveQuery, { generation }).catch(error => {
+            logger.warn('dashboard.live.initial_failed', {
+              error: error instanceof Error ? error.message : String(error),
+            });
+            return null;
           })
-          .catch(() => [])
-      : Promise.resolve([]),
-  ]);
+        ),
+      prisma.service.findMany({
+        where: serviceReadWhere(actor),
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.team.findMany({
+        where: teamReadWhere(actor),
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      // Null unless the viewer may read intelligence and at least one number is non-zero.
+      getAiopsPulse(actor).catch(() => null),
+      canAssignSelf
+        ? prisma.user
+            .findMany({
+              where: {
+                AND: [{ status: 'ACTIVE' }, PAGEABLE_USER_WHERE, dashboardUserReadWhere(actor)],
+              },
+              select: { id: true, name: true, avatarUrl: true, gender: true },
+              orderBy: { name: 'asc' },
+              take: 100,
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      // Setup checklist for admins only; five cheap counts, skipped for everyone else.
+      hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)
+        ? getOnboardingSteps().catch(() => null)
+        : Promise.resolve(null),
+    ]);
 
   const scopeMode = hasCapability(actor.role, CAPABILITIES.INCIDENT_READ_ALL)
     ? ('GLOBAL' as const)
@@ -118,10 +126,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ? ('SCOPED' as const)
       : ('NONE' as const);
   const timeZone = user.timeZone || 'UTC';
-  // Setup checklist for admins only; five cheap counts, skipped for everyone else.
-  const onboardingSteps = hasCapability(actor.role, CAPABILITIES.ADMIN_MANAGE)
-    ? await getOnboardingSteps().catch(() => null)
-    : null;
 
   return (
     <DashboardHistoryProvider initialQuery={historyQuery}>

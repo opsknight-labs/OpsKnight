@@ -17,6 +17,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@/components/ui/shadcn/dropdown-menu';
+import { Input } from '@/components/ui/shadcn/input';
 import { cn } from '@/lib/utils';
 import {
   SERVICE_SETTINGS_GROUPS,
@@ -143,7 +144,7 @@ export function ServiceSettingsNav({
             aria-hidden="true"
             className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground"
           />
-          <input
+          <Input
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
@@ -155,7 +156,7 @@ export function ServiceSettingsNav({
             }}
             placeholder="Filter settings…"
             aria-label="Filter service settings"
-            className="h-8 w-full rounded-lg border border-border/80 bg-background pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-8 pl-8 pr-7 text-xs"
           />
           {query && (
             <button

@@ -11,8 +11,10 @@ import {
   DialogTitle,
 } from '@/components/ui/shadcn/dialog';
 import { Button } from '@/components/ui/shadcn/button';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Label } from '@/components/ui/shadcn/label';
+import { toneClasses } from '@/components/patterns/status-tone';
 import { CheckCircle2, FileText, Loader2, AlertCircle } from 'lucide-react';
 import { resolveIncidentWithNote } from '@/app/(app)/incidents/actions';
 import { draftIncidentResolutionAction } from '@/app/(app)/incidents/resolution-draft-action';
@@ -179,7 +181,7 @@ export default function ResolveIncidentModal({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Label htmlFor="resolution-note" className="text-xs font-semibold text-foreground">
-                Resolution Note <span className="text-rose-500">*</span>
+                Resolution Note <span className="text-destructive">*</span>
               </Label>
               <div className="flex items-center gap-2">
                 <Button
@@ -200,7 +202,7 @@ export default function ResolveIncidentModal({
                 <span
                   className={cn(
                     'text-[10px] tabular-nums',
-                    isTooShort ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'
+                    isTooShort ? toneClasses('elevated').text : 'text-muted-foreground'
                   )}
                 >
                   {trimmed.length > 0 && isTooShort
@@ -237,12 +239,11 @@ export default function ResolveIncidentModal({
           </div>
 
           {incident.postmortemHref && (
-            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border/70 bg-muted/20 px-2.5 py-2 text-xs text-foreground">
-              <input
-                type="checkbox"
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border/70 bg-muted/20 px-3 py-2.5 text-xs text-foreground">
+              <Checkbox
                 checked={startPostmortem}
-                onChange={event => setStartPostmortem(event.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 rounded border-border accent-primary"
+                onCheckedChange={checked => setStartPostmortem(checked === true)}
+                className="mt-0.5"
               />
               <span>
                 <span className="font-medium">Start the postmortem next</span>
@@ -254,7 +255,13 @@ export default function ResolveIncidentModal({
           )}
 
           {error && (
-            <div className="p-2.5 rounded-md bg-rose-500/10 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs">
+            <div
+              role="alert"
+              className={cn(
+                'p-2.5 rounded-md border flex items-start gap-2 text-xs',
+                toneClasses('critical').soft
+              )}
+            >
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -267,7 +274,7 @@ export default function ResolveIncidentModal({
               size="sm"
               onClick={() => handleClose(false)}
               disabled={isPending}
-              className="h-9 border-border hover:bg-muted"
+              className="h-10 sm:h-9 border-border hover:bg-muted"
             >
               Cancel
             </Button>
@@ -275,7 +282,7 @@ export default function ResolveIncidentModal({
               type="submit"
               size="sm"
               disabled={isTooShort || isPending}
-              className="h-9 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-2xs"
+              className={cn('h-10 sm:h-9 gap-1.5 font-medium shadow-2xs', toneClasses('ok').filled)}
             >
               {isPending ? (
                 <>

@@ -388,16 +388,14 @@ export default function ServiceRunbooks({
           <div className="grid grid-cols-2 divide-y divide-border/70 bg-muted/10 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-y-0">
             {stats.map((stat, index) => {
               const Icon = stat.icon;
-              const isInteractive = stat.mode !== null;
-              const isSelected = stat.mode !== null && modeFilter === stat.mode && !archived;
-              const tileClass = cn(
-                'flex items-center justify-between gap-2.5 px-4 py-2.5 text-left transition-colors',
-                index === stats.length - 1 && 'col-span-2 sm:col-span-1',
-                isInteractive && 'hover:bg-muted/40 cursor-pointer',
-                isSelected && 'bg-primary/[0.04] ring-1 ring-inset ring-primary/30'
-              );
-              const inner = (
-                <>
+              return (
+                <div
+                  key={stat.label}
+                  className={cn(
+                    'flex items-center justify-between gap-2.5 px-4 py-2.5 text-left',
+                    index === stats.length - 1 && 'col-span-2 sm:col-span-1'
+                  )}
+                >
                   <div className="flex min-w-0 items-center gap-2">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate text-xs font-medium text-muted-foreground">
@@ -407,28 +405,7 @@ export default function ServiceRunbooks({
                   <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground tabular-nums">
                     {stat.value}
                   </span>
-                </>
-              );
-
-              if (!isInteractive || stat.mode === null) {
-                return (
-                  <div key={stat.label} className={tileClass}>
-                    {inner}
-                  </div>
-                );
-              }
-              const targetMode = stat.mode;
-              return (
-                <button
-                  key={stat.label}
-                  type="button"
-                  onClick={() =>
-                    setModeFilter(current => (current === targetMode ? 'ALL' : targetMode))
-                  }
-                  className={tileClass}
-                >
-                  {inner}
-                </button>
+                </div>
               );
             })}
           </div>

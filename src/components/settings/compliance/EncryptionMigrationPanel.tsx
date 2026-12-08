@@ -13,6 +13,23 @@ import {
   StopCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/shadcn/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/shadcn/dialog';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { cn } from '@/lib/utils';
 import { KeyRetirementReport } from '@/lib/encryption/types';
@@ -525,49 +542,50 @@ export function EncryptionMigrationPanel({
       </div>
 
       {/* Confirmation Modal for MIGRATE */}
-      {confirmMigrateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4">
-          <div className="rounded-lg border border-border bg-card p-6 shadow-lg max-w-md w-full space-y-4 animate-in fade-in zoom-in-95">
+      <AlertDialog
+        open={confirmMigrateModal}
+        onOpenChange={open => {
+          if (!isSubmitting) setConfirmMigrateModal(open);
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
             <div className="flex items-center gap-3 text-foreground">
-              <div className="p-2 rounded-lg bg-primary/10 text-primary">
-                <Key className="h-5 w-5" />
+              <div className="rounded-lg bg-primary/10 p-2 text-primary">
+                <Key className="h-5 w-5" aria-hidden />
               </div>
-              <div>
-                <h3 className="text-sm font-semibold">Confirm Encryption Migration</h3>
-                <p className="text-xs text-muted-foreground">Atomic re-encryption to active key</p>
+              <div className="text-left">
+                <AlertDialogTitle className="text-sm font-semibold">
+                  Confirm Encryption Migration
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-xs">
+                  Atomic re-encryption to active key
+                </AlertDialogDescription>
               </div>
             </div>
+          </AlertDialogHeader>
 
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              This will re-encrypt all eligible legacy (v1/v2) and old-key (v3) secrets across
-              registered database fields to the active key{' '}
-              <strong className="text-foreground">({keyring?.activeKeyId})</strong> using
-              Compare-And-Swap (CAS) protection against concurrent credential updates.
-            </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            This will re-encrypt all eligible legacy (v1/v2) and old-key (v3) secrets across
+            registered database fields to the active key{' '}
+            <strong className="text-foreground">({keyring?.activeKeyId})</strong> using
+            Compare-And-Swap (CAS) protection against concurrent credential updates.
+          </p>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setConfirmMigrateModal(false)}
-                disabled={isSubmitting}
-                className="h-8 text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => handleStartRun('MIGRATE')}
-                disabled={isSubmitting}
-                className="h-8 text-xs bg-primary hover:bg-primary/90"
-              >
-                {isSubmitting ? 'Starting...' : 'Confirm & Start Migration'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Cancel</AlertDialogCancel>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => handleStartRun('MIGRATE')}
+              disabled={isSubmitting}
+              className="h-9 text-xs"
+            >
+              {isSubmitting ? 'Starting...' : 'Confirm & Start Migration'}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Recent Runs History */}
       <div className="rounded-lg border border-border/70 bg-card shadow-2xs overflow-hidden">
@@ -662,214 +680,213 @@ export function EncryptionMigrationPanel({
       </div>
 
       {/* Selected Run Details Modal */}
-      {selectedRun && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4">
-          <div className="rounded-lg border border-border bg-card p-6 shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">
+      <Dialog
+        open={Boolean(selectedRun)}
+        onOpenChange={open => {
+          if (!open) setSelectedRun(null);
+        }}
+      >
+        <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-2xl">
+          {selectedRun && (
+            <>
+              <DialogHeader className="border-b border-border/50 pb-3">
+                <DialogTitle className="text-sm font-semibold">
                   Run Details: {selectedRun.id}
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Mode: {selectedRun.mode} | Status: {selectedRun.status}
-                </p>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedRun(null)}
-                className="h-8 w-8 p-0"
-              >
-                ✕
-              </Button>
-            </div>
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Mode: {selectedRun.mode} · Status: {selectedRun.status}
+                </DialogDescription>
+              </DialogHeader>
 
-            <div className="flex-1 overflow-y-auto space-y-4 text-xs">
-              <div className="grid grid-cols-3 gap-3 p-3 bg-muted/20 rounded-lg border border-border/40">
-                <div>
-                  <span className="text-muted-foreground block text-2xs">Fingerprint</span>
-                  <span className="font-mono text-2xs truncate block">
-                    {selectedRun.registryFingerprint.slice(0, 16)}...
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-2xs">Active Key</span>
-                  <span className="font-mono">{selectedRun.activeKeyId || 'none'}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground block text-2xs">Safe for Retirement</span>
-                  <span className="font-mono text-status-ok-deep dark:text-emerald-300">
-                    {selectedRun.safeForDatabaseKeyRetirement &&
-                    selectedRun.safeForDatabaseKeyRetirement.length > 0
-                      ? selectedRun.safeForDatabaseKeyRetirement.join(', ')
-                      : 'None'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Preview Impact Summary Counters */}
-              {(() => {
-                let currentV3 = 0;
-                let oldKeyV3 = 0;
-                let legacyV2 = 0;
-                let legacyV1 = 0;
-                let plaintext = 0;
-                let errorTotal = 0;
-
-                for (const t of selectedRun.targetStates || []) {
-                  const s = t.inspectionStats;
-                  if (s) {
-                    currentV3 += s.currentV3 || 0;
-                    oldKeyV3 += s.oldKeyV3 || 0;
-                    legacyV2 += s.legacyV2 || 0;
-                    legacyV1 += s.legacyV1 || 0;
-                    plaintext += s.plaintext || 0;
-                    errorTotal +=
-                      (s.unavailableKey || 0) + (s.ambiguous || 0) + (s.unreadable || 0);
-                  } else {
-                    errorTotal += t.errorCount || 0;
-                  }
-                }
-                const migrationCandidates = oldKeyV3 + legacyV2 + legacyV1 + plaintext;
-                const blockingIssues = errorTotal;
-
-                return (
-                  <div className="grid grid-cols-4 gap-2">
-                    <div className="rounded-lg border border-status-elevated-border/30 bg-status-elevated-soft dark:border-status-elevated/35 dark:bg-status-elevated/15 p-2.5 text-center">
-                      <span className="text-2xs uppercase font-semibold text-status-elevated-deep dark:text-amber-300 block">
-                        Migration Candidates
-                      </span>
-                      <span className="text-base font-bold text-status-elevated-deep dark:text-amber-300 font-mono">
-                        {migrationCandidates}
-                      </span>
-                    </div>
-                    <div className="rounded-lg border border-status-ok-border/30 bg-status-ok-soft dark:border-status-ok/35 dark:bg-status-ok/15 p-2.5 text-center">
-                      <span className="text-2xs uppercase font-semibold text-status-ok-deep dark:text-emerald-300 block">
-                        Already Current
-                      </span>
-                      <span className="text-base font-bold text-status-ok-deep dark:text-emerald-300 font-mono">
-                        {currentV3}
-                      </span>
-                    </div>
-                    <div className="rounded-lg border border-status-info-border/25 bg-status-info-soft dark:border-status-info/35 dark:bg-status-info/15 p-2.5 text-center">
-                      <span className="text-2xs uppercase font-semibold text-status-info-deep dark:text-blue-300 block">
-                        Legacy Plaintext
-                      </span>
-                      <span className="text-base font-bold text-status-info-deep dark:text-blue-300 font-mono">
-                        {plaintext}
-                      </span>
-                    </div>
-                    <div className="rounded-lg border border-status-critical-border/25 bg-status-critical-soft dark:border-status-critical/35 dark:bg-status-critical/15 p-2.5 text-center">
-                      <span className="text-2xs uppercase font-semibold text-status-critical-deep dark:text-rose-300 block">
-                        Blocking Issues
-                      </span>
-                      <span className="text-base font-bold text-status-critical-deep dark:text-rose-300 font-mono">
-                        {blockingIssues}
-                      </span>
-                    </div>
+              <div className="flex-1 overflow-y-auto space-y-4 text-xs">
+                <div className="grid grid-cols-1 gap-3 rounded-lg border border-border/40 bg-muted/20 p-3 sm:grid-cols-3">
+                  <div>
+                    <span className="text-muted-foreground block text-2xs">Fingerprint</span>
+                    <span className="font-mono text-2xs truncate block">
+                      {selectedRun.registryFingerprint.slice(0, 16)}...
+                    </span>
                   </div>
-                );
-              })()}
+                  <div>
+                    <span className="text-muted-foreground block text-2xs">Active Key</span>
+                    <span className="font-mono">{selectedRun.activeKeyId || 'none'}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-2xs">
+                      Safe for Retirement
+                    </span>
+                    <span className="font-mono text-status-ok-deep dark:text-emerald-300">
+                      {selectedRun.safeForDatabaseKeyRetirement &&
+                      selectedRun.safeForDatabaseKeyRetirement.length > 0
+                        ? selectedRun.safeForDatabaseKeyRetirement.join(', ')
+                        : 'None'}
+                    </span>
+                  </div>
+                </div>
 
-              <div>
-                <h5 className="font-semibold text-xs text-foreground mb-2">
-                  {selectedRun.mode === 'MIGRATE'
-                    ? 'Migration Target Progress'
-                    : 'Target Format Breakdown'}
-                </h5>
-                <div className="border border-border/60 rounded-lg overflow-hidden">
-                  <table className="w-full text-left text-2xs">
-                    <thead className="bg-muted/40 text-muted-foreground border-b border-border/40">
-                      <tr>
-                        <th className="py-2 px-3 font-semibold">Target ID</th>
-                        {selectedRun.mode === 'MIGRATE' ? (
-                          <>
-                            <th className="py-2 px-3 font-semibold text-right">Processed</th>
-                            <th className="py-2 px-3 font-semibold text-right">Migrated</th>
-                            <th className="py-2 px-3 font-semibold text-right">Conflicts</th>
-                            <th className="py-2 px-3 font-semibold text-right">Errors</th>
-                          </>
-                        ) : (
-                          <>
-                            <th className="py-2 px-3 font-semibold text-right">Current</th>
-                            <th className="py-2 px-3 font-semibold text-right">Old Key</th>
-                            <th className="py-2 px-3 font-semibold text-right">v2</th>
-                            <th className="py-2 px-3 font-semibold text-right">v1</th>
-                            <th className="py-2 px-3 font-semibold text-right">Plaintext</th>
-                            <th className="py-2 px-3 font-semibold text-right">Errors</th>
-                          </>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/30">
-                      {selectedRun.targetStates?.map(t => {
-                        const s = t.inspectionStats;
-                        return (
-                          <tr key={t.id}>
-                            <td className="py-2 px-3 font-mono font-medium">{t.targetId}</td>
-                            {selectedRun.mode === 'MIGRATE' ? (
-                              <>
-                                <td className="py-2 px-3 font-mono text-right">
-                                  {t.processedCount}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-status-ok-deep dark:text-emerald-300">
-                                  {t.migratedCount}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-status-elevated-deep dark:text-amber-300">
-                                  {t.conflictCount}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-status-critical-deep dark:text-rose-300">
-                                  {t.errorCount}
-                                </td>
-                              </>
-                            ) : (
-                              <>
-                                <td className="py-2 px-3 font-mono text-right text-status-ok-deep dark:text-emerald-300">
-                                  {s?.currentV3 ?? 0}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-status-elevated-deep dark:text-amber-300">
-                                  {s?.oldKeyV3 ?? 0}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-muted-foreground">
-                                  {s?.legacyV2 ?? 0}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-muted-foreground">
-                                  {s?.legacyV1 ?? 0}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-status-info-deep dark:text-blue-300">
-                                  {s?.plaintext ?? 0}
-                                </td>
-                                <td className="py-2 px-3 font-mono text-right text-status-critical-deep dark:text-rose-300">
-                                  {s
-                                    ? (s.unavailableKey ?? 0) +
-                                      (s.ambiguous ?? 0) +
-                                      (s.unreadable ?? 0)
-                                    : t.errorCount}
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                {/* Preview Impact Summary Counters */}
+                {(() => {
+                  let currentV3 = 0;
+                  let oldKeyV3 = 0;
+                  let legacyV2 = 0;
+                  let legacyV1 = 0;
+                  let plaintext = 0;
+                  let errorTotal = 0;
+
+                  for (const t of selectedRun.targetStates || []) {
+                    const s = t.inspectionStats;
+                    if (s) {
+                      currentV3 += s.currentV3 || 0;
+                      oldKeyV3 += s.oldKeyV3 || 0;
+                      legacyV2 += s.legacyV2 || 0;
+                      legacyV1 += s.legacyV1 || 0;
+                      plaintext += s.plaintext || 0;
+                      errorTotal +=
+                        (s.unavailableKey || 0) + (s.ambiguous || 0) + (s.unreadable || 0);
+                    } else {
+                      errorTotal += t.errorCount || 0;
+                    }
+                  }
+                  const migrationCandidates = oldKeyV3 + legacyV2 + legacyV1 + plaintext;
+                  const blockingIssues = errorTotal;
+
+                  return (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <div className="rounded-lg border border-status-elevated-border/30 bg-status-elevated-soft dark:border-status-elevated/35 dark:bg-status-elevated/15 p-2.5 text-center">
+                        <span className="text-2xs uppercase font-semibold text-status-elevated-deep dark:text-amber-300 block">
+                          Migration Candidates
+                        </span>
+                        <span className="text-base font-bold text-status-elevated-deep dark:text-amber-300 font-mono">
+                          {migrationCandidates}
+                        </span>
+                      </div>
+                      <div className="rounded-lg border border-status-ok-border/30 bg-status-ok-soft dark:border-status-ok/35 dark:bg-status-ok/15 p-2.5 text-center">
+                        <span className="text-2xs uppercase font-semibold text-status-ok-deep dark:text-emerald-300 block">
+                          Already Current
+                        </span>
+                        <span className="text-base font-bold text-status-ok-deep dark:text-emerald-300 font-mono">
+                          {currentV3}
+                        </span>
+                      </div>
+                      <div className="rounded-lg border border-status-info-border/25 bg-status-info-soft dark:border-status-info/35 dark:bg-status-info/15 p-2.5 text-center">
+                        <span className="text-2xs uppercase font-semibold text-status-info-deep dark:text-blue-300 block">
+                          Legacy Plaintext
+                        </span>
+                        <span className="text-base font-bold text-status-info-deep dark:text-blue-300 font-mono">
+                          {plaintext}
+                        </span>
+                      </div>
+                      <div className="rounded-lg border border-status-critical-border/25 bg-status-critical-soft dark:border-status-critical/35 dark:bg-status-critical/15 p-2.5 text-center">
+                        <span className="text-2xs uppercase font-semibold text-status-critical-deep dark:text-rose-300 block">
+                          Blocking Issues
+                        </span>
+                        <span className="text-base font-bold text-status-critical-deep dark:text-rose-300 font-mono">
+                          {blockingIssues}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div>
+                  <h5 className="font-semibold text-xs text-foreground mb-2">
+                    {selectedRun.mode === 'MIGRATE'
+                      ? 'Migration Target Progress'
+                      : 'Target Format Breakdown'}
+                  </h5>
+                  <div className="overflow-x-auto rounded-lg border border-border/60">
+                    <table className="w-full text-left text-2xs">
+                      <thead className="bg-muted/40 text-muted-foreground border-b border-border/40">
+                        <tr>
+                          <th className="py-2 px-3 font-semibold">Target ID</th>
+                          {selectedRun.mode === 'MIGRATE' ? (
+                            <>
+                              <th className="py-2 px-3 font-semibold text-right">Processed</th>
+                              <th className="py-2 px-3 font-semibold text-right">Migrated</th>
+                              <th className="py-2 px-3 font-semibold text-right">Conflicts</th>
+                              <th className="py-2 px-3 font-semibold text-right">Errors</th>
+                            </>
+                          ) : (
+                            <>
+                              <th className="py-2 px-3 font-semibold text-right">Current</th>
+                              <th className="py-2 px-3 font-semibold text-right">Old Key</th>
+                              <th className="py-2 px-3 font-semibold text-right">v2</th>
+                              <th className="py-2 px-3 font-semibold text-right">v1</th>
+                              <th className="py-2 px-3 font-semibold text-right">Plaintext</th>
+                              <th className="py-2 px-3 font-semibold text-right">Errors</th>
+                            </>
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/30">
+                        {selectedRun.targetStates?.map(t => {
+                          const s = t.inspectionStats;
+                          return (
+                            <tr key={t.id}>
+                              <td className="py-2 px-3 font-mono font-medium">{t.targetId}</td>
+                              {selectedRun.mode === 'MIGRATE' ? (
+                                <>
+                                  <td className="py-2 px-3 font-mono text-right">
+                                    {t.processedCount}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-status-ok-deep dark:text-emerald-300">
+                                    {t.migratedCount}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-status-elevated-deep dark:text-amber-300">
+                                    {t.conflictCount}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-status-critical-deep dark:text-rose-300">
+                                    {t.errorCount}
+                                  </td>
+                                </>
+                              ) : (
+                                <>
+                                  <td className="py-2 px-3 font-mono text-right text-status-ok-deep dark:text-emerald-300">
+                                    {s?.currentV3 ?? 0}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-status-elevated-deep dark:text-amber-300">
+                                    {s?.oldKeyV3 ?? 0}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-muted-foreground">
+                                    {s?.legacyV2 ?? 0}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-muted-foreground">
+                                    {s?.legacyV1 ?? 0}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-status-info-deep dark:text-blue-300">
+                                    {s?.plaintext ?? 0}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-right text-status-critical-deep dark:text-rose-300">
+                                    {s
+                                      ? (s.unavailableKey ?? 0) +
+                                        (s.ambiguous ?? 0) +
+                                        (s.unreadable ?? 0)
+                                      : t.errorCount}
+                                  </td>
+                                </>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex justify-end pt-2 border-t border-border/50">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedRun(null)}
-                className="h-8 text-xs"
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <DialogFooter className="border-t border-border/50 pt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedRun(null)}
+                  className="h-8 text-xs"
+                >
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

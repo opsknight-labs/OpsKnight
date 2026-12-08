@@ -2,7 +2,6 @@
 
 import React, { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { Badge } from '@/components/ui/shadcn/badge';
 import {
   Flame,
   LayoutDashboard,
@@ -87,11 +86,7 @@ export default function ServiceDetailTabs({
             id: 'automation',
             label: 'Automation',
             icon: <SlidersHorizontal className="h-4 w-4" />,
-            badge: automationBadge ?? (
-              <Badge variant="secondary" size="xs" className="text-[10px]">
-                Beta
-              </Badge>
-            ),
+            badge: automationBadge,
           },
         ]
       : []),

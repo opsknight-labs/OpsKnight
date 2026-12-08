@@ -4,16 +4,15 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold leading-4 tracking-normal transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2',
+  'inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium leading-4 tracking-[-0.005em] tabular-nums transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2',
   {
     variants: {
       variant: {
         default:
-          'border-transparent bg-primary text-primary-foreground hover:bg-primary/90 dark:border-zinc-700/75 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700/80',
-        secondary:
-          'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/90',
+          'border-transparent bg-primary text-primary-foreground shadow-2xs hover:bg-primary/90 dark:border-zinc-700/75 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700/80',
+        secondary: 'border-border/60 bg-secondary text-secondary-foreground hover:bg-secondary/80',
         destructive:
-          'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90',
+          'border-rose-700/20 bg-destructive text-destructive-foreground shadow-2xs hover:bg-destructive/90 dark:border-rose-500/35 dark:bg-rose-500/20 dark:text-rose-200',
         outline: 'border-border text-foreground bg-transparent',
         neutral:
           'border-border bg-muted/70 text-foreground dark:border-zinc-700/65 dark:bg-zinc-800/75 dark:text-zinc-200 [.ok-inverse-surface_&]:border-zinc-700/70 [.ok-inverse-surface_&]:bg-zinc-800/75 [.ok-inverse-surface_&]:text-zinc-200',
@@ -26,16 +25,16 @@ const badgeVariants = cva(
           'border-status-critical-border/25 bg-status-critical-soft text-status-critical-deep dark:border-status-critical/25 dark:bg-status-critical/12 dark:text-rose-200/95 [.ok-inverse-surface_&]:border-status-critical/30 [.ok-inverse-surface_&]:bg-status-critical/12 [.ok-inverse-surface_&]:text-rose-200/95',
         shift:
           'border-status-shift-border/25 bg-status-shift-soft text-status-shift-deep dark:border-status-shift/25 dark:bg-status-shift/12 dark:text-violet-200/95 [.ok-inverse-surface_&]:border-status-shift/30 [.ok-inverse-surface_&]:bg-status-shift/12 [.ok-inverse-surface_&]:text-violet-200/95',
-        // Sidebar variants - solid colors with white text for dark backgrounds
-        'sidebar-danger': 'border-status-critical bg-status-critical text-white',
-        'sidebar-info': 'border-status-info bg-status-info text-white',
-        'sidebar-success': 'border-status-ok bg-status-ok text-white',
-        'sidebar-warning': 'border-status-elevated bg-status-elevated text-white',
+        // Sidebar variants tailored for dark chrome
+        'sidebar-danger': 'border-rose-500/40 bg-rose-600 text-white shadow-2xs',
+        'sidebar-info': 'border-blue-500/35 bg-blue-600 text-white shadow-2xs',
+        'sidebar-success': 'border-emerald-500/35 bg-emerald-700 text-white shadow-2xs',
+        'sidebar-warning': 'border-amber-400/30 bg-amber-500/15 text-amber-200',
       },
       size: {
-        xs: 'px-2 py-0.5 text-[11px]',
-        sm: 'px-2.5 py-0.5 text-[11px]',
-        md: 'px-3 py-1 text-xs',
+        xs: 'px-1.5 py-0.5 text-[11px] leading-3.5',
+        sm: 'px-2 py-0.5 text-[11px] leading-4',
+        md: 'px-2.5 py-0.5 text-xs leading-4',
       },
     },
     defaultVariants: {

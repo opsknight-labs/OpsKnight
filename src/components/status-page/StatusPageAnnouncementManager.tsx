@@ -19,6 +19,8 @@ import {
 import { cn } from '@/lib/utils';
 import { Button, FormField } from '@/components/ui';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { Input } from '@/components/ui/shadcn/input';
+import { toneClasses } from '@/components/patterns';
 import StatusPageSectionCard from '@/components/status-page/StatusPageSectionCard';
 import StatusDraftSuggestions from '@/components/status-page/StatusDraftSuggestions';
 import AnnouncementDraftFromNotes from '@/components/status-page/AnnouncementDraftFromNotes';
@@ -55,6 +57,21 @@ export const ANNOUNCEMENT_TYPES = [
   { value: 'WARNING', label: 'Warning', color: '#f59e0b', background: '#fef3c7' },
   { value: 'INFO', label: 'Information', color: '#64748b', background: '#f1f5f9' },
 ];
+
+function announcementTypeTone(value: string) {
+  switch (value) {
+    case 'INCIDENT':
+      return 'critical' as const;
+    case 'MAINTENANCE':
+      return 'info' as const;
+    case 'UPDATE':
+      return 'ok' as const;
+    case 'WARNING':
+      return 'elevated' as const;
+    default:
+      return 'neutral' as const;
+  }
+}
 
 type AnnouncementService = { id: string; name: string; region?: string | null };
 
@@ -603,109 +620,69 @@ export default function StatusPageAnnouncementManager({
           </Button>
         }
       >
-        <div
-          className="grid grid-cols-2 sm:grid-cols-4 gap-3"
-          role="tablist"
-          aria-label="Announcement filter metrics"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'all'}
-            onClick={() => setActiveTab('all')}
-            className={cn(
-              'p-3 rounded-xl border text-left transition-all cursor-pointer select-none w-full',
-              activeTab === 'all'
-                ? 'bg-primary/10 border-primary shadow-2xs'
-                : 'bg-card border-border/80 hover:bg-muted/30'
-            )}
-          >
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-border/80 bg-card p-3">
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Total Notices
             </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-xl font-bold text-foreground">{counts.total}</span>
-              <Bell className="w-4 h-4 text-muted-foreground" />
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-xl font-bold tabular-nums text-foreground">{counts.total}</span>
+              <Bell className="h-4 w-4 text-muted-foreground" aria-hidden />
             </div>
-          </button>
+          </div>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'active'}
-            onClick={() => setActiveTab('active')}
-            className={cn(
-              'p-3 rounded-xl border text-left transition-all cursor-pointer select-none w-full',
-              activeTab === 'active'
-                ? 'bg-emerald-500/10 border-emerald-500 shadow-2xs'
-                : 'bg-card border-border/80 hover:bg-muted/30'
-            )}
-          >
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">
+          <div className="rounded-xl border border-border/80 bg-card p-3">
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Active Now
             </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-xl font-bold tabular-nums text-status-ok-deep dark:text-emerald-300">
                 {counts.active}
               </span>
-              <span className="relative flex h-2.5 w-2.5">
+              <span className="relative flex h-2.5 w-2.5" aria-hidden>
                 {counts.active > 0 && (
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 )}
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
               </span>
             </div>
-          </button>
+          </div>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'scheduled'}
-            onClick={() => setActiveTab('scheduled')}
-            className={cn(
-              'p-3 rounded-xl border text-left transition-all cursor-pointer select-none w-full',
-              activeTab === 'scheduled'
-                ? 'bg-indigo-500/10 border-indigo-500 shadow-2xs'
-                : 'bg-card border-border/80 hover:bg-muted/30'
-            )}
-          >
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">
+          <div className="rounded-xl border border-border/80 bg-card p-3">
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Scheduled
             </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-xl font-bold text-indigo-600 dark:text-indigo-400">
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-xl font-bold tabular-nums text-status-info-deep dark:text-blue-300">
                 {counts.scheduled}
               </span>
-              <Clock className="w-4 h-4 text-indigo-500" />
+              <Clock className="h-4 w-4 text-status-info" aria-hidden />
             </div>
-          </button>
+          </div>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'concluded'}
-            onClick={() => setActiveTab('concluded')}
-            className={cn(
-              'p-3 rounded-xl border text-left transition-all cursor-pointer select-none w-full',
-              activeTab === 'concluded'
-                ? 'bg-muted border-border shadow-2xs'
-                : 'bg-card border-border/80 hover:bg-muted/30'
-            )}
-          >
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">
+          <div className="rounded-xl border border-border/80 bg-card p-3">
+            <span className="block text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Concluded
             </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-xl font-bold text-muted-foreground">{counts.concluded}</span>
-              <History className="w-4 h-4 text-muted-foreground" />
+            <div className="mt-1 flex items-center justify-between">
+              <span className="text-xl font-bold tabular-nums text-muted-foreground">
+                {counts.concluded}
+              </span>
+              <History className="h-4 w-4 text-muted-foreground" aria-hidden />
             </div>
-          </button>
+          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-1 overflow-x-auto p-1 bg-muted/50 rounded-lg border border-border/70 text-xs">
+          <div
+            role="tablist"
+            aria-label="Filter announcements by lifecycle"
+            className="flex items-center gap-1 overflow-x-auto p-1 bg-muted/50 rounded-lg border border-border/70 text-xs"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'all'}
               onClick={() => setActiveTab('all')}
               className={cn(
                 'px-3 py-1.5 rounded-md font-medium transition-all whitespace-nowrap',
@@ -718,6 +695,8 @@ export default function StatusPageAnnouncementManager({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'active'}
               onClick={() => setActiveTab('active')}
               className={cn(
                 'px-3 py-1.5 rounded-md font-medium transition-all whitespace-nowrap flex items-center gap-1.5',
@@ -726,11 +705,13 @@ export default function StatusPageAnnouncementManager({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden />
               Active ({counts.active})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'scheduled'}
               onClick={() => setActiveTab('scheduled')}
               className={cn(
                 'px-3 py-1.5 rounded-md font-medium transition-all whitespace-nowrap flex items-center gap-1.5',
@@ -739,11 +720,13 @@ export default function StatusPageAnnouncementManager({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              <span className="w-2 h-2 rounded-full bg-indigo-500" />
+              <span className="w-2 h-2 rounded-full bg-indigo-500" aria-hidden />
               Scheduled ({counts.scheduled})
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={activeTab === 'concluded'}
               onClick={() => setActiveTab('concluded')}
               className={cn(
                 'px-3 py-1.5 rounded-md font-medium transition-all whitespace-nowrap',
@@ -757,6 +740,8 @@ export default function StatusPageAnnouncementManager({
             {counts.draft > 0 && (
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'draft'}
                 onClick={() => setActiveTab('draft')}
                 className={cn(
                   'px-3 py-1.5 rounded-md font-medium transition-all whitespace-nowrap',
@@ -771,20 +756,22 @@ export default function StatusPageAnnouncementManager({
           </div>
 
           <div className="relative min-w-[240px]">
-            <input
-              type="text"
+            <Input
+              type="search"
               placeholder="Search announcements..."
+              aria-label="Search announcements"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs bg-background border border-border rounded-lg placeholder:text-muted-foreground focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+              className="h-8 pr-7 text-xs"
             />
             {searchQuery && (
               <button
                 type="button"
+                aria-label="Clear announcement search"
                 onClick={() => setSearchQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5" aria-hidden />
               </button>
             )}
           </div>
@@ -858,11 +845,10 @@ export default function StatusPageAnnouncementManager({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
-                      style={{
-                        background: typeConfig.background,
-                        color: typeConfig.color,
-                      }}
-                      className="px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase"
+                      className={cn(
+                        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide uppercase',
+                        toneClasses(announcementTypeTone(typeConfig.value)).soft
+                      )}
                     >
                       {typeConfig.label}
                     </span>
@@ -901,7 +887,7 @@ export default function StatusPageAnnouncementManager({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2.5 text-muted-foreground hover:text-red-600 hover:bg-red-500/10 transition-colors dark:hover:text-red-400"
+                      className="h-8 px-2.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
                       onClick={() => {
                         setDeleteError(null);
                         setDeletingAnnouncement(announcement);

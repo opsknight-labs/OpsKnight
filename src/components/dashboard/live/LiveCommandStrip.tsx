@@ -381,7 +381,7 @@ export default function LiveCommandStrip({
       </div>
 
       <div
-        className="mt-2.5 sm:mt-3 grid grid-flow-col auto-cols-[minmax(122px,1fr)] gap-px overflow-x-auto scrollbar-none rounded-lg border border-border bg-border sm:grid-flow-row sm:overflow-hidden sm:grid-cols-3 xl:grid-cols-6"
+        className="mt-2.5 sm:mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3 xl:grid-cols-6"
         data-testid="command-center-counters"
       >
         <Metric

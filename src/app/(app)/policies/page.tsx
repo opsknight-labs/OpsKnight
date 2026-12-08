@@ -5,9 +5,6 @@ import {
   getUserPermissions,
 } from '@/lib/rbac';
 import { countOpenInsightsForScopes } from '@/lib/intelligence/ops-insights/view';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { redirect } from 'next/navigation';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import { ShieldAlert, Server, Layers } from 'lucide-react';
 import PolicyCreateForm from '@/components/policies/PolicyCreateForm';
@@ -34,13 +31,12 @@ export default async function PoliciesPage({
   }>;
 }) {
   await requirePageAccess('/policies');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session?.user?.email) {
-    redirect('/login?callbackUrl=/policies');
-  }
-  await assertCanListPolicies();
+  const [, currentActor, resolvedSearchParams] = await Promise.all([
+    assertCanListPolicies(),
+    getCurrentAuthorizationActor(),
+    searchParams,
+  ]);
 
-  const resolvedSearchParams = await searchParams;
   const errorCode = resolvedSearchParams?.error;
   const requestedPage = parsePageParam(resolvedSearchParams?.page);
   const searchQuery = (resolvedSearchParams?.q || resolvedSearchParams?.search || '').trim();
@@ -70,6 +66,33 @@ export default async function PoliciesPage({
   const where: Prisma.EscalationPolicyWhereInput =
     filterConditions.length > 0 ? { AND: filterConditions } : {};
 
+  const listPolicies = (skip: number, take: number) =>
+    prisma.escalationPolicy.findMany({
+      where,
+      skip,
+      take,
+      include: {
+        steps: {
+          include: {
+            targetUser: { select: { id: true, name: true } },
+            targetTeam: { select: { id: true, name: true } },
+            targetSchedule: { select: { id: true, name: true } },
+          },
+          orderBy: { stepOrder: 'asc' },
+        },
+        services: {
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+  const requested = calculatePaginationBounds({
+    totalItems: Number.MAX_SAFE_INTEGER,
+    page: requestedPage,
+    pageSize: 50,
+  });
+
   const [
     allPoliciesCount,
     inUsePoliciesCount,
@@ -78,6 +101,7 @@ export default async function PoliciesPage({
     totalStepsCount,
     totalFilteredCount,
     permissions,
+    requestedPolicies,
   ] = await Promise.all([
     prisma.escalationPolicy.count(),
     prisma.escalationPolicy.count({ where: { services: { some: {} } } }),
@@ -86,6 +110,7 @@ export default async function PoliciesPage({
     prisma.escalationRule.count(),
     prisma.escalationPolicy.count({ where }),
     getUserPermissions(),
+    listPolicies(requested.skip, requested.take),
   ]);
 
   const pagination = calculatePaginationBounds({
@@ -94,31 +119,15 @@ export default async function PoliciesPage({
     pageSize: 50,
   });
 
-  const policies = await prisma.escalationPolicy.findMany({
-    where,
-    skip: pagination.skip,
-    take: pagination.take,
-    include: {
-      steps: {
-        include: {
-          targetUser: { select: { id: true, name: true } },
-          targetTeam: { select: { id: true, name: true } },
-          targetSchedule: { select: { id: true, name: true } },
-        },
-        orderBy: { stepOrder: 'asc' },
-      },
-      services: {
-        select: { id: true, name: true },
-        orderBy: { name: 'asc' },
-      },
-    },
-    orderBy: { name: 'asc' },
-  });
+  const policies =
+    pagination.skip === requested.skip
+      ? requestedPolicies
+      : await listPolicies(pagination.skip, pagination.take);
 
   const canManagePolicies = permissions.isAdmin;
   // One grouped read for the page's rows; empty while escalation insights are off. Never a model call.
   const insightCounts = await countOpenInsightsForScopes(
-    await getCurrentAuthorizationActor(),
+    currentActor,
     'POLICY',
     policies.map(policy => policy.id)
   ).catch(() => new Map<string, never>());

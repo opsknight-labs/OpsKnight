@@ -149,21 +149,34 @@ export default async function ScheduleDetailPage({
   const coverageRangeEnd = startOfDayFromDateKey(addDaysToDateKey(todayKey, 95), schedule.timeZone);
 
   const canMutate = capabilities.canManageRotation || capabilities.canCreateOverride;
-  const historyCount = await prisma.onCallOverride.count({
-    where: { scheduleId: id, end: { lte: now } },
-  });
-  const historyPagination = calculatePaginationBounds({
-    totalItems: historyCount,
+  const requestedHistory = calculatePaginationBounds({
+    totalItems: Number.MAX_SAFE_INTEGER,
     page: requestedHistoryPage,
     pageSize: historyPageSize,
   });
-  const historyPage = historyPagination.page;
+  const listHistoryOverrides = (skip: number, take: number) =>
+    prisma.onCallOverride.findMany({
+      where: { scheduleId: id, end: { lte: now } },
+      select: {
+        id: true,
+        start: true,
+        end: true,
+        userId: true,
+        replacesUserId: true,
+        user: { select: { name: true, avatarUrl: true, gender: true } },
+        replacesUser: { select: { name: true } },
+      },
+      orderBy: { end: 'desc' },
+      skip,
+      take,
+    });
 
   const [
-    users,
+    rawUsers,
     overridesInRange,
     currentAndFutureOverrides,
-    historyOverrides,
+    historyCount,
+    requestedHistoryOverrides,
     auditLogs,
     linkedRules,
     coverRequests,
@@ -175,10 +188,10 @@ export default async function ScheduleDetailPage({
             id: true,
             name: true,
             email: true,
-            role: true,
             avatarUrl: true,
             gender: true,
             timeZone: true,
+            ...coverAccessSelect(),
           },
           orderBy: [{ name: 'asc' }, { email: 'asc' }],
         })
@@ -214,21 +227,10 @@ export default async function ScheduleDetailPage({
       orderBy: { start: 'asc' },
       take: 100,
     }),
-    prisma.onCallOverride.findMany({
+    prisma.onCallOverride.count({
       where: { scheduleId: id, end: { lte: now } },
-      select: {
-        id: true,
-        start: true,
-        end: true,
-        userId: true,
-        replacesUserId: true,
-        user: { select: { name: true, avatarUrl: true, gender: true } },
-        replacesUser: { select: { name: true } },
-      },
-      orderBy: { end: 'desc' },
-      skip: historyPagination.skip,
-      take: historyPagination.take,
     }),
+    listHistoryOverrides(requestedHistory.skip, requestedHistory.take),
     prisma.auditLog.findMany({
       where: { entityType: 'SCHEDULE', entityId: id },
       select: {
@@ -268,7 +270,30 @@ export default async function ScheduleDetailPage({
       },
     }),
     listOpenScheduleCoverRequests(id, now),
+    primeCoverAccessPolicy(),
   ]);
+
+  const historyPagination = calculatePaginationBounds({
+    totalItems: historyCount,
+    page: requestedHistoryPage,
+    pageSize: historyPageSize,
+  });
+  const historyPage = historyPagination.page;
+  const historyOverrides =
+    historyPagination.skip === requestedHistory.skip
+      ? requestedHistoryOverrides
+      : await listHistoryOverrides(historyPagination.skip, historyPagination.take);
+
+  const coverCapableIds = new Set(rawUsers.filter(canStoredUserTakeCover).map(user => user.id));
+  const users = rawUsers.map(({ id: userId, name, email, role, avatarUrl, gender, timeZone }) => ({
+    id: userId,
+    name,
+    email,
+    role,
+    avatarUrl,
+    gender,
+    timeZone,
+  }));
 
   const typedLayers = schedule.layers.map(layer => ({
     ...layer,
@@ -302,20 +327,6 @@ export default async function ScheduleDetailPage({
 
   const activeOverrideIds = new Set(viewModel.activeOverrides.map(override => override.id));
   const upcomingOverrideIds = new Set(viewModel.upcomingOverrides.map(override => override.id));
-  // Cover can go to anyone whose effective access (custom role, active grants) lets them accept.
-  await primeCoverAccessPolicy();
-  const coverCapableIds = new Set(
-    users.length > 0
-      ? (
-          await prisma.user.findMany({
-            where: { id: { in: users.map(user => user.id) } },
-            select: { id: true, ...coverAccessSelect() },
-          })
-        )
-          .filter(canStoredUserTakeCover)
-          .map(user => user.id)
-      : []
-  );
   const activeOverrides = currentAndFutureOverrides.filter(override =>
     activeOverrideIds.has(override.id)
   );

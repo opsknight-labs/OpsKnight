@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { getEmailValidationError } from '@/lib/form-validation';
 import { getUserFacingErrorMessage } from '@/lib/user-facing-error';
 import { Input } from '@/components/ui/shadcn/input';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Label } from '@/components/ui/shadcn/label';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/shadcn/select';
 import { Button } from '@/components/ui/shadcn/button';
@@ -155,25 +156,46 @@ export default function UserCreateForm({
       >
         <div className="relative w-full max-w-full min-w-0 space-y-4 animate-in fade-in duration-150">
           {state.ssoOnly && (
-            <div role="status" className="rounded-xl border p-4 space-y-2">
-              <h3 className="font-semibold">SSO invitation ready</h3>
-              <p>
-                {targetEmail} must use the configured SSO connection within seven days. The first
-                verified sign-in links this existing account. No password setup token was created.
-              </p>
-              <Link className="underline" href={state.inviteUrl || '/login'}>
-                Workspace sign-in
-              </Link>
-              <p className="text-sm text-muted-foreground">
-                {state.emailSent
-                  ? 'Invitation email delivered.'
-                  : state.emailQueued
-                    ? 'Invitation email queued for delivery. You can also share the sign-in URL.'
-                    : state.providerConfigured
-                      ? 'Email delivery could not be queued. Share the sign-in URL manually.'
-                      : 'No email provider is configured. Share the sign-in URL manually.'}{' '}
-                A provider change or expired approval requires a renewed invitation.
-              </p>
+            <div
+              role="status"
+              className="rounded-lg border border-border bg-muted/25 p-4 sm:p-5 space-y-3"
+            >
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-status-info-border/30 bg-status-info-soft text-status-info-deep dark:border-status-info/35 dark:bg-status-info/15 dark:text-blue-300">
+                  <Shield className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm font-semibold text-foreground">SSO invitation ready</h3>
+                    <Badge variant="info" size="xs">
+                      SSO Only
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    <strong className="font-medium text-foreground">{targetEmail}</strong> must use
+                    the configured SSO connection within seven days. The first verified sign-in
+                    links this existing account. No password setup token was created.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+                <Link
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                  href={state.inviteUrl || '/login'}
+                >
+                  <LinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Workspace sign-in</span>
+                </Link>
+                <span className="text-xs text-muted-foreground">
+                  {state.emailSent
+                    ? 'Invitation email delivered.'
+                    : state.emailQueued
+                      ? 'Invitation email queued for delivery.'
+                      : state.providerConfigured
+                        ? 'Email delivery could not be queued. Share sign-in URL.'
+                        : 'No email provider configured. Share sign-in URL.'}
+                </span>
+              </div>
             </div>
           )}
           {/* CASE 1: Email Provider Configured & Email Sent */}
@@ -498,7 +520,10 @@ export default function UserCreateForm({
             </Label>
             <input type="hidden" name="role" value={selectedRole} />
             <Select value={selectedRole} onValueChange={setSelectedRole} disabled={disabled}>
-              <SelectTrigger className="min-h-11 sm:min-h-10 h-auto py-2 px-3 w-full bg-background border-input items-center min-w-0">
+              <SelectTrigger
+                id="role"
+                className="min-h-11 sm:min-h-10 h-auto py-2 px-3 w-full bg-background border-input items-center min-w-0"
+              >
                 <div className="flex items-center gap-2.5 text-left min-w-0 flex-1">
                   <div className="flex h-6 w-6 items-center justify-center rounded-md border border-border bg-muted/60 text-foreground shrink-0">
                     {selectedRole === 'ADMIN' ? (
@@ -584,7 +609,7 @@ export default function UserCreateForm({
           </div>
 
           <label className="flex items-start gap-2.5 rounded-md border border-border/80 bg-muted/25 px-3 py-2.5 text-xs text-muted-foreground cursor-pointer">
-            <input type="checkbox" name="ssoOnly" className="mt-0.5 accent-primary" />
+            <Checkbox name="ssoOnly" className="mt-0.5" />
             <span className="leading-relaxed">
               Invite with SSO only. No password setup token is issued; required SSO always uses this
               invitation type.

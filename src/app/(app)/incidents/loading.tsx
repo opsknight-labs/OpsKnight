@@ -1,5 +1,5 @@
-import PageLoadingSkeleton from '@/components/ui/PageLoadingSkeleton';
+import { ListPageSkeleton } from '@/components/patterns';
 
 export default function IncidentsLoading() {
-  return <PageLoadingSkeleton type="list" itemCount={6} />;
+  return <ListPageSkeleton label="Loading incidents" stats={5} chips={5} rows={8} columns={6} />;
 }

@@ -155,14 +155,18 @@ export default async function IncidentDetailScreen({
   presentation = 'desktop',
   initialTab,
 }: IncidentDetailScreenProps) {
-  const user = await assertCanViewIncident(id).catch(async (error: unknown) => {
-    const code = (error as { code?: string } | null)?.code;
-    if (code === 'INCIDENT_NOT_FOUND') notFound();
-    if (code === 'INCIDENT_ACCESS_DENIED' || code === 'AUTHORIZATION_DENIED')
-      return denyResourceAccess({ resource: 'incident', id });
-    throw error;
-  });
-  const appUrl = await getAppUrl();
+  const [user, appUrl, permissions, authActor] = await Promise.all([
+    assertCanViewIncident(id).catch(async (error: unknown) => {
+      const code = (error as { code?: string } | null)?.code;
+      if (code === 'INCIDENT_NOT_FOUND') notFound();
+      if (code === 'INCIDENT_ACCESS_DENIED' || code === 'AUTHORIZATION_DENIED')
+        return denyResourceAccess({ resource: 'incident', id });
+      throw error;
+    }),
+    getAppUrl(),
+    getUserPermissions(),
+    getCurrentAuthorizationActor(),
+  ]);
   const storedIncident = await prisma.incident.findUnique({
     where: { id },
     include: {
@@ -227,21 +231,9 @@ export default async function IncidentDetailScreen({
   });
 
   if (!storedIncident) notFound();
-  const permissions = await getUserPermissions();
   const canReadIntelligence = permissions.capabilities.includes(
     CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ
   );
-  // The service's mode decides every intelligence surface on this page. OFF renders nothing for responders;
-  // intelligence managers alone can still open the inspector, which then explains that it is off.
-  const intelligenceMode = canReadIntelligence
-    ? await resolveEffectivePolicyForRequest(storedIncident.serviceId)
-        .then(policy => policy.effectiveMode)
-        .catch(() => 'OFF' as const)
-    : ('OFF' as const);
-  const showIntelligence = canReadIntelligence && intelligenceMode !== 'OFF';
-  const showInsightsInspector =
-    showIntelligence ||
-    (canReadIntelligence && permissions.capabilities.includes(CAPABILITIES.INTELLIGENCE_MANAGE));
   const sensitive = permissions.capabilities.includes(CAPABILITIES.INCIDENT_SENSITIVE_READ);
   const sourceRestricted =
     (storedIncident.automationSourceRestricted ||
@@ -270,41 +262,59 @@ export default async function IncidentDetailScreen({
     permissions.capabilities.includes(CAPABILITIES.RUNBOOK_READ_ALL) ||
     permissions.capabilities.includes(CAPABILITIES.RUNBOOK_READ_SCOPED);
   const canManageIncident = permissions.isResponderOrAbove;
-  const operator = await getIncidentOperatorPermissions(id);
-  const canAcknowledgeIncident = operator.canAcknowledge;
-  const roleAccess = await loadIncidentRoleAccess(await getCurrentAuthorizationActor(), id);
-  const canAssignRolesToOthers = Object.values(roleAccess?.access.canAssignOthers ?? {}).some(
-    Boolean
-  );
-  const canAddIncidentNote = operator.canAddNote;
-  const canResolveIncident = operator.canResolve;
   const canReadAutomation =
     permissions.capabilities.includes(CAPABILITIES.AUTOMATION_READ) &&
     !!storedIncident.automationDecision;
 
+  // One clock read per render: the baseline window and the "running long" line use the same instant.
+  const pageRenderedAt = new Date();
+  const activeUsersQuery = () =>
+    prisma.user.findMany({
+      where: { status: 'ACTIVE' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatarUrl: true,
+        gender: true,
+        role: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+  // Fetch all independent incident detail dependencies concurrently; only responseTimeline
+  // (which consumes escalationHealth) and rare role-assigner user list wait for Wave 1.
   const [
-    users,
+    intelligenceMode,
+    operator,
+    roleAccess,
+    prefetchedUsers,
     teams,
     customFields,
     totalEventsCount,
     totalNotesCount,
     totalNotificationsCount,
     chatEvents,
+    incidentJiraCapability,
+    postmortem,
+    jiraLinks,
+    collaboration,
+    escalationHealth,
+    statusUpdate,
+    alertTotal,
+    previousOnKey,
+    recurrence,
+    baselineRows,
+    aiEnabled,
   ] = await Promise.all([
-    canManageIncident || canAssignRolesToOthers
-      ? prisma.user.findMany({
-          where: { status: 'ACTIVE' },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            avatarUrl: true,
-            gender: true,
-            role: true,
-          },
-          orderBy: { name: 'asc' },
-        })
-      : Promise.resolve([]),
+    canReadIntelligence
+      ? resolveEffectivePolicyForRequest(storedIncident.serviceId)
+          .then(policy => policy.effectiveMode)
+          .catch(() => 'OFF' as const)
+      : Promise.resolve('OFF' as const),
+    getIncidentOperatorPermissions(id),
+    loadIncidentRoleAccess(authActor, id),
+    canManageIncident ? activeUsersQuery() : Promise.resolve(null),
     canManageIncident
       ? prisma.team.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })
       : Promise.resolve([]),
@@ -317,41 +327,12 @@ export default async function IncidentDetailScreen({
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: CHAT_EVENT_DISPLAY_MAX,
     }),
-  ]);
-  const events = [...incident.events, ...chatEvents].sort(
-    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)
-  );
-
-  const totalActivityCount = totalEventsCount + totalNotesCount + totalNotificationsCount;
-  // The timeline shows only the span every table is complete for; load-older fetches the rest.
-  const timelineSince = timelineCompleteSince([
-    { rows: storedIncident.events, take: TIMELINE_PAGE.events },
-    { rows: chatEvents, take: CHAT_EVENT_DISPLAY_MAX },
-    { rows: storedIncident.notes, take: TIMELINE_PAGE.notes },
-    { rows: storedIncident.notifications, take: TIMELINE_PAGE.notifications },
-  ]);
-
-  const incidentJiraCapability = await getJiraCapabilities({
-    serviceId: incident.serviceId,
-    canManage: canManageIncident,
-  });
-  // Not gated on RESOLVED: a reopened incident still has its postmortem.
-  const postmortem = await getPostmortem(id);
-
-  // Rendering an incident must not perform hidden Jira or provider network I/O.
-  // Persisted state is refreshed by background webhooks or explicit sync actions.
-  // One clock read per render: the baseline window and the "running long" line use the same instant.
-  const pageRenderedAt = new Date();
-  const [
-    jiraLinks,
-    collaboration,
-    escalationHealth,
-    statusUpdate,
-    alertTotal,
-    previousOnKey,
-    recurrence,
-    baselineRows,
-  ] = await Promise.all([
+    getJiraCapabilities({
+      serviceId: incident.serviceId,
+      canManage: canManageIncident,
+    }),
+    // Not gated on RESOLVED: a reopened incident still has its postmortem.
+    getPostmortem(id),
     prisma.externalIssueLink.findMany({
       where: { incidentId: id, provider: 'JIRA' },
       orderBy: { createdAt: 'desc' },
@@ -367,7 +348,7 @@ export default async function IncidentDetailScreen({
     // "Post status update": the status-page publish permission (admin), like the announcement API.
     permissions.capabilities.includes(CAPABILITIES.ADMIN_MANAGE)
       ? loadIncidentStatusUpdate(storedIncident).catch(() => null)
-      : null,
+      : Promise.resolve(null),
     // One indexed COUNT: the Timeline graph reads its own aggregated data when it is shown.
     prisma.alert.count({ where: { incidentId: id } }),
     // The last earlier incident on the same dedup key the viewer may read: "first in 41 days".
@@ -393,7 +374,39 @@ export default async function IncidentDetailScreen({
     )
       .then(entry => entry.data)
       .catch(() => []),
+    canReadIntelligence
+      ? getAiSettings()
+          .then(settings => settings.enabled)
+          .catch(() => false)
+      : Promise.resolve(false),
   ]);
+
+  // The service's mode decides every intelligence surface on this page. OFF renders nothing for responders;
+  // intelligence managers alone can still open the inspector, which then explains that it is off.
+  const showIntelligence = canReadIntelligence && intelligenceMode !== 'OFF';
+  const showInsightsInspector =
+    showIntelligence ||
+    (canReadIntelligence && permissions.capabilities.includes(CAPABILITIES.INTELLIGENCE_MANAGE));
+  const canAcknowledgeIncident = operator.canAcknowledge;
+  const canAssignRolesToOthers = Object.values(roleAccess?.access.canAssignOthers ?? {}).some(
+    Boolean
+  );
+  const canAddIncidentNote = operator.canAddNote;
+  const canResolveIncident = operator.canResolve;
+
+  const events = [...incident.events, ...chatEvents].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)
+  );
+
+  const totalActivityCount = totalEventsCount + totalNotesCount + totalNotificationsCount;
+  // The timeline shows only the span every table is complete for; load-older fetches the rest.
+  const timelineSince = timelineCompleteSince([
+    { rows: storedIncident.events, take: TIMELINE_PAGE.events },
+    { rows: chatEvents, take: CHAT_EVENT_DISPLAY_MAX },
+    { rows: storedIncident.notes, take: TIMELINE_PAGE.notes },
+    { rows: storedIncident.notifications, take: TIMELINE_PAGE.notifications },
+  ]);
+
   const serviceBaseline = baselineLabel(
     computeBaseline(baselineRows),
     storedIncident.createdAt,
@@ -402,12 +415,19 @@ export default async function IncidentDetailScreen({
   );
 
   // The access check above already ran; the viewer's capabilities drive lane redaction.
-  const responseTimeline = await getIncidentResponseTimeline(id, permissions, {
-    escalationHealth,
-  }).catch(error => {
-    logger.warn('incident.response_timeline.unavailable', { incidentId: id, error });
-    return null;
-  });
+  const [users, responseTimeline] = await Promise.all([
+    prefetchedUsers !== null
+      ? Promise.resolve(prefetchedUsers)
+      : canAssignRolesToOthers
+        ? activeUsersQuery()
+        : Promise.resolve([]),
+    getIncidentResponseTimeline(id, permissions, {
+      escalationHealth,
+    }).catch(error => {
+      logger.warn('incident.response_timeline.unavailable', { incidentId: id, error });
+      return null;
+    }),
+  ]);
   const userTimeZone = getUserTimeZone(user);
 
   const incidentJiraIssues = jiraLinks.map(serializeJiraIssueReference);
@@ -426,11 +446,7 @@ export default async function IncidentDetailScreen({
 
   // "Insert summary" in the note composer: only where summaries exist and the viewer may post a note.
   const canInsertSummary =
-    showIntelligence && (canManageIncident || canAddIncidentNote)
-      ? await getAiSettings()
-          .then(settings => settings.enabled)
-          .catch(() => false)
-      : false;
+    showIntelligence && (canManageIncident || canAddIncidentNote) && aiEnabled;
 
   const activityContent = (
     <IncidentNotes
@@ -857,7 +873,9 @@ export default async function IncidentDetailScreen({
             <SuggestedRunbooks incidentId={incident.id} />
           </Suspense>
         )}
-        <IncidentRunbooks incidentId={incident.id} serviceId={incident.serviceId} />
+        <Suspense fallback={<CardSkeleton title="Runbooks" rows={3} />}>
+          <IncidentRunbooks incidentId={incident.id} serviceId={incident.serviceId} />
+        </Suspense>
       </>
     ) : null,
     timelineContent,
@@ -969,9 +987,8 @@ export default async function IncidentDetailScreen({
                       <StatusBadge
                         status={incident.status}
                         variant="solid"
+                        size="md"
                         live={incident.status === 'OPEN'}
-                        // The page's chip shape (field-styles CHIP_CLASS); other pages keep the pill.
-                        className="h-8 rounded-md px-2.5 text-xs shadow-2xs"
                       />
                     </div>
                     {metaLine}

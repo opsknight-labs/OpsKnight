@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import PolicyDependencies from '@/components/policies/PolicyDependencies';
 import prisma from '@/lib/prisma';
 import { assertCanViewPolicy, getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
@@ -6,9 +7,7 @@ import { parseEscalationDelayMinutes } from '@/lib/escalation/policy-validation'
 import InsightsPanel from '@/components/intelligence/insights/InsightsPanel';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import { logger } from '@/lib/logger';
-import { notFound, redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import StepsList from '@/components/policies/StepsList';
 import type { EditableEscalationCondition } from '@/components/policies/EscalationConditionsEditor';
@@ -28,6 +27,9 @@ import {
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import PolicyHealthBanner from '@/components/policies/PolicyHealthBanner';
+import { pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
+import { TableRowsSkeleton, toneClasses } from '@/components/patterns';
+import { cn } from '@/lib/utils';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { explainPolicyAction } from '../helper-actions';
 import { ViewOnlyNotice } from '@/components/settings/form-kit';
@@ -76,106 +78,103 @@ export default async function PolicyDetailPage({
   }>;
 }) {
   await requirePageAccess('/policies/[id]');
-  const { id } = await params;
-  const resolvedSearchParams = await searchParams;
-
-  const session = await getServerSession(await getAuthOptions());
-  if (!session?.user?.email) {
-    redirect(`/login?callbackUrl=/policies/${id}`);
-  }
-  await assertCanViewPolicy(id);
+  const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const [, currentActor] = await Promise.all([
+    assertCanViewPolicy(id),
+    getCurrentAuthorizationActor(),
+  ]);
   const errorCode = resolvedSearchParams?.error;
   const defaultTab = resolvedSearchParams?.tab;
 
-  const [policy, users, teams, schedules, services, auditLogs, permissions] = await Promise.all([
-    prisma.escalationPolicy.findUnique({
-      where: { id },
-      include: {
-        steps: {
-          include: {
-            // StepsList is a client component: select only rendered fields so user
-            // rows (passwordHash, phone numbers, token state) never reach the payload.
-            targetUser: {
-              select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
-            },
-            targetTeam: {
-              select: {
-                id: true,
-                name: true,
-                teamLead: { select: { id: true, name: true, email: true } },
+  const [policy, users, teams, schedules, services, auditLogs, permissions, helpersOn, squire] =
+    await Promise.all([
+      prisma.escalationPolicy.findUnique({
+        where: { id },
+        include: {
+          steps: {
+            include: {
+              // StepsList is a client component: select only rendered fields so user
+              // rows (passwordHash, phone numbers, token state) never reach the payload.
+              targetUser: {
+                select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
               },
+              targetTeam: {
+                select: {
+                  id: true,
+                  name: true,
+                  teamLead: { select: { id: true, name: true, email: true } },
+                },
+              },
+              targetSchedule: { select: { id: true, name: true } },
+              conditions: true,
             },
-            targetSchedule: { select: { id: true, name: true } },
-            conditions: true,
+            orderBy: { stepOrder: 'asc' },
           },
-          orderBy: { stepOrder: 'asc' },
-        },
-        services: {
-          include: { team: true },
-          orderBy: { name: 'asc' },
-        },
-      },
-    }),
-    prisma.user.findMany({
-      // People only: a service account cannot answer a page, so it is never offered as a target
-      // (nor, by being first alphabetically, the new step's default).
-      where: {
-        status: 'ACTIVE',
-        role: { in: ['ADMIN', 'RESPONDER'] },
-        ...PEOPLE_ONLY_USER_WHERE,
-      },
-      select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
-      orderBy: { name: 'asc' },
-    }),
-    prisma.team.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-    prisma.onCallSchedule.findMany({
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-    prisma.service.findMany({
-      where: { escalationPolicyId: id },
-      include: { team: true },
-      orderBy: { name: 'asc' },
-    }),
-    prisma.auditLog.findMany({
-      where: {
-        entityType: 'ESCALATION_POLICY',
-        entityId: id,
-      },
-      include: {
-        actor: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            avatarUrl: true,
-            gender: true,
+          services: {
+            include: { team: true },
+            orderBy: { name: 'asc' },
           },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 12,
-    }),
-    getUserPermissions(),
-  ]);
+      }),
+      prisma.user.findMany({
+        // People only: a service account cannot answer a page, so it is never offered as a target
+        // (nor, by being first alphabetically, the new step's default).
+        where: {
+          status: 'ACTIVE',
+          role: { in: ['ADMIN', 'RESPONDER'] },
+          ...PEOPLE_ONLY_USER_WHERE,
+        },
+        select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.team.findMany({
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.onCallSchedule.findMany({
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.service.findMany({
+        where: { escalationPolicyId: id },
+        include: { team: true },
+        orderBy: { name: 'asc' },
+      }),
+      prisma.auditLog.findMany({
+        where: {
+          entityType: 'ESCALATION_POLICY',
+          entityId: id,
+        },
+        include: {
+          actor: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              avatarUrl: true,
+              gender: true,
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 12,
+      }),
+      getUserPermissions(),
+      opsHelpersOn().catch(() => false),
+      getAiPublicStatus().catch(() => null),
+    ]);
 
   if (!policy) notFound();
 
   const canManagePolicies = permissions.isAdmin;
-  const currentActor = await getCurrentAuthorizationActor();
-  const [helpersOn, intelligence, squire] = await Promise.all([
-    opsHelpersOn().catch(() => false),
-    loadPolicyIntelligence(currentActor, policy).catch((error: unknown) => {
+  const intelligence = await loadPolicyIntelligence(currentActor, policy).catch(
+    (error: unknown) => {
       logger.warn('[Intelligence] Policy insights not shown', {
         error: error instanceof Error ? error.message : String(error),
       });
       return null;
-    }),
-    getAiPublicStatus().catch(() => null),
-  ]);
+    }
+  );
   const canManageAi = hasCapability(currentActor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
   // "Apply suggestion" links here with a step and a wait; the editor opens pre-filled and saves nothing.
   const suggestedDelay = parseEscalationDelayMinutes(resolvedSearchParams?.suggestDelay);
@@ -447,6 +446,16 @@ export default async function PolicyDetailPage({
             {policy.description || 'No description provided for this escalation policy.'}
           </p>
         }
+        badges={
+          <>
+            <span className={pageHeaderBadgeClass}>
+              {policy.archivedAt ? 'Archived' : 'Active'}
+            </span>
+            <span className={pageHeaderBadgeClass}>
+              {policy.repeatCount > 0 ? `Repeats ${policy.repeatCount}×` : 'Single pass'}
+            </span>
+          </>
+        }
         stats={[
           {
             label: 'Steps',
@@ -466,12 +475,22 @@ export default async function PolicyDetailPage({
         ]}
         alert={
           errorCode === 'duplicate-policy' ? (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
+            <div
+              className={cn(
+                'flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium',
+                toneClasses('critical').soft
+              )}
+            >
               <AlertTriangle className="h-4 w-4" />
               An escalation policy with this name already exists.
             </div>
           ) : errorCode === 'invalid-repeat' ? (
-            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center gap-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
+            <div
+              className={cn(
+                'flex items-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium',
+                toneClasses('critical').soft
+              )}
+            >
               <AlertTriangle className="h-4 w-4" />
               Repeat policy must be a whole number from 0 to 9.
             </div>
@@ -492,12 +511,23 @@ export default async function PolicyDetailPage({
         insights={insightsContent || undefined}
         settings={settingsContent}
         dependencies={
-          <PolicyDependencies
-            page={Number((await searchParams)?.depPage ?? 1)}
-            policyId={id}
-            archived={!!policy.archivedAt}
-            canManage={permissions.isAdmin}
-          />
+          <Suspense
+            fallback={
+              <TableRowsSkeleton
+                rows={3}
+                columns={2}
+                showHeader={false}
+                label="Loading dependencies"
+              />
+            }
+          >
+            <PolicyDependencies
+              page={Number(resolvedSearchParams?.depPage ?? 1)}
+              policyId={id}
+              archived={!!policy.archivedAt}
+              canManage={permissions.isAdmin}
+            />
+          </Suspense>
         }
       />
     </div>

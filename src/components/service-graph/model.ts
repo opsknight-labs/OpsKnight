@@ -491,8 +491,8 @@ export function traverse(
 
 /** What the canvas draws at a zoom level: dots when far out, names in the middle, full cards close up. */
 export type DetailLevel = 'dot' | 'name' | 'full';
-export const DOT_BELOW = 0.35;
-export const FULL_ABOVE = 0.7;
+export const DOT_BELOW = 0.25;
+export const FULL_ABOVE = 0.58;
 export function detailLevel(zoom: number): DetailLevel {
   return zoom < DOT_BELOW ? 'dot' : zoom < FULL_ABOVE ? 'name' : 'full';
 }

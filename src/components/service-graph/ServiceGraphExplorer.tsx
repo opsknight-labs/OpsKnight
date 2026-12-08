@@ -1231,6 +1231,16 @@ export default function ServiceGraphExplorer({
         )
       )
         return;
+      if (event.key === 'Escape') {
+        if (legendOpen) {
+          event.preventDefault();
+          setLegendOpen(false);
+        } else if (selected && !menu) {
+          event.preventDefault();
+          select(null);
+        }
+        return;
+      }
       if (event.key === '/') {
         event.preventDefault();
         searchInput.current?.focus();
@@ -1244,7 +1254,7 @@ export default function ServiceGraphExplorer({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [selected, canvasMode, router]);
+  }, [selected, canvasMode, legendOpen, menu, router]);
 
   return (
     <div className={cn('absolute inset-0', !canvasMode && 'flex flex-col')}>
@@ -1261,7 +1271,7 @@ export default function ServiceGraphExplorer({
           ref={barRef}
           className="pointer-events-none flex flex-wrap items-start justify-between gap-2"
         >
-          <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border bg-card/90 p-1.5 shadow-md backdrop-blur">
+          <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5 rounded-xl border border-border/85 bg-card/95 p-1.5 shadow-md backdrop-blur-md">
             <h1
               className="flex items-center gap-1.5 pl-2 pr-1 text-sm font-semibold"
               title={`${data.businessServices.length} business · ${data.nodes.length} technical · ${data.edges.length} dependencies`}
@@ -1269,7 +1279,7 @@ export default function ServiceGraphExplorer({
               <Network className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
               Service graph
             </h1>
-            <div className="relative">
+            <div className="relative min-w-[8.5rem] flex-1 sm:w-48 sm:flex-none">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
                 aria-hidden="true"
@@ -1280,8 +1290,21 @@ export default function ServiceGraphExplorer({
                 onChange={event => setDraft(event.target.value)}
                 placeholder="Search services…"
                 aria-label="Search services"
-                className="h-8 w-40 pl-8 text-sm sm:w-48"
+                className="h-8 w-full pl-8 pr-7 text-sm"
               />
+              {draft && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => {
+                    setDraft('');
+                    setQuery('');
+                  }}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
             <Popover>
               <PopoverTrigger asChild>
@@ -1305,7 +1328,7 @@ export default function ServiceGraphExplorer({
               </PopoverContent>
             </Popover>
             {quickChips}
-            <span className="mx-0.5 hidden h-5 w-px bg-border sm:inline-block" aria-hidden="true" />
+            <span className="mx-0.5 hidden h-5 w-px bg-border xl:inline-block" aria-hidden="true" />
             {actionButtons}
           </div>
         </div>
@@ -1466,32 +1489,12 @@ export default function ServiceGraphExplorer({
               }
             />
           </CanvasBoundary>
-          <div className="pointer-events-none absolute bottom-3 left-1/2 z-10 flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5 max-sm:bottom-14">
-            {emphasis && emphasis === scope && (
-              <p className="pointer-events-auto inline-flex items-center gap-2 whitespace-nowrap rounded-full border bg-card/90 px-3 py-1 text-xs shadow-md backdrop-blur">
-                <span>Showing what is impacted</span>
-                <span aria-hidden="true">·</span>
-                <button
-                  type="button"
-                  className="font-medium underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={showEverything}
-                >
-                  Show everything
-                </button>
-              </p>
-            )}
-            {canEdit && data.edges.length === 0 && model.items.length > 0 && (
-              <p className="pointer-events-auto rounded-full border bg-card/90 px-3 py-1 text-center text-xs text-muted-foreground shadow-md backdrop-blur">
-                No dependencies yet. Drag from one service to another, or use Add dependency.
-              </p>
-            )}
-          </div>
           {menu && menuItem && (
             <div
               ref={menuRef}
               role="menu"
               aria-label={`Actions for ${menuItem.name}`}
-              className="absolute z-30 min-w-48 rounded-md border bg-popover p-1 text-sm text-popover-foreground shadow-md"
+              className="absolute z-30 min-w-48 rounded-lg border border-border/85 bg-popover/95 p-1 text-sm text-popover-foreground shadow-lg backdrop-blur-md"
               style={{ left: menu.x, top: menu.y }}
             >
               {menuEntries.map(entry =>
@@ -1522,65 +1525,93 @@ export default function ServiceGraphExplorer({
               )}
             </div>
           )}
-          <div className="absolute bottom-2 left-14 z-10 max-w-[calc(100%-4.5rem)] sm:max-w-[36rem]">
-            {legendOpen && (
-              <div
-                id="graph-legend"
-                className="mb-2 max-h-[45vh] overflow-y-auto rounded-lg border bg-card p-3 shadow-md"
-              >
-                <GraphLegend
-                  grouped={canvasGrouped}
-                  by={groupBy === 'tier' ? 'tier' : 'team'}
-                  canEdit={canEdit}
-                />
-              </div>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              className="bg-card shadow-xs"
-              aria-expanded={legendOpen}
-              aria-controls="graph-legend"
-              onClick={() => setLegendOpen(open => !open)}
-            >
-              Legend
-              <ChevronDown
-                className={cn('h-3.5 w-3.5 transition-transform', legendOpen && 'rotate-180')}
-                aria-hidden="true"
-              />
-            </Button>
-            <Popover open={helpOpen} onOpenChange={setHelpOpen}>
-              <PopoverTrigger asChild>
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex flex-wrap items-end gap-2 pl-12">
+            <div className="pointer-events-auto relative">
+              {legendOpen && (
+                <div
+                  id="graph-legend"
+                  className="mb-2 max-h-[45vh] w-[min(36rem,calc(100vw-5.5rem))] overflow-y-auto rounded-xl border border-border/85 bg-card/95 p-3 shadow-lg backdrop-blur-md"
+                >
+                  <GraphLegend
+                    grouped={canvasGrouped}
+                    by={groupBy === 'tier' ? 'tier' : 'team'}
+                    canEdit={canEdit}
+                    onClose={() => setLegendOpen(false)}
+                  />
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
                   variant="outline"
-                  className="ml-1.5 bg-card shadow-xs"
-                  aria-label="Keyboard shortcuts"
+                  className="bg-card/95 shadow-sm backdrop-blur-md"
+                  aria-expanded={legendOpen}
+                  aria-controls="graph-legend"
+                  onClick={() => setLegendOpen(open => !open)}
                 >
-                  <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  Legend
+                  <ChevronDown
+                    className={cn('h-3.5 w-3.5 transition-transform', legendOpen && 'rotate-180')}
+                    aria-hidden="true"
+                  />
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" side="top" className="w-64">
-                <p className="mb-2 text-xs font-semibold">Keyboard shortcuts</p>
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-xs">
-                  {SHORTCUTS.map(([key, label]) => (
-                    <div key={key} className="contents">
-                      <dt>
-                        <kbd className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-2xs">
-                          {key}
-                        </kbd>
-                      </dt>
-                      <dd className="text-muted-foreground">{label}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </PopoverContent>
-            </Popover>
+                <Popover open={helpOpen} onOpenChange={setHelpOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="bg-card/95 shadow-sm backdrop-blur-md"
+                      aria-label="Keyboard shortcuts"
+                    >
+                      <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" side="top" className="w-64">
+                    <p className="mb-2 text-xs font-semibold">Keyboard shortcuts</p>
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 text-xs">
+                      {SHORTCUTS.map(([key, label]) => (
+                        <div key={key} className="contents">
+                          <dt>
+                            <kbd className="rounded-sm border bg-muted px-1.5 py-0.5 font-mono text-2xs">
+                              {key}
+                            </kbd>
+                          </dt>
+                          <dd className="text-muted-foreground">{label}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+            {(emphasis && emphasis === scope) ||
+            (canEdit && data.edges.length === 0 && model.items.length > 0) ? (
+              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5 sm:justify-center">
+                {emphasis && emphasis === scope && (
+                  <p className="pointer-events-auto inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border/85 bg-card/95 px-3 py-1 text-xs shadow-sm backdrop-blur-md">
+                    <span>Showing what is impacted</span>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      className="font-medium underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      onClick={showEverything}
+                    >
+                      Show everything
+                    </button>
+                  </p>
+                )}
+                {canEdit && data.edges.length === 0 && model.items.length > 0 && (
+                  <p className="pointer-events-auto rounded-full border border-border/85 bg-card/95 px-3 py-1 text-center text-xs text-muted-foreground shadow-sm backdrop-blur-md">
+                    No dependencies yet. Drag from one service to another, or use Add dependency.
+                  </p>
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : (
         <div
-          className={cn('min-h-0 flex-1 overflow-y-auto px-4 pb-6', selected && 'lg:pr-[21.5rem]')}
+          className={cn('min-h-0 flex-1 overflow-y-auto px-4 pb-6', selected && 'lg:pr-[24rem]')}
         >
           <GraphListView
             items={visible.items}
@@ -1598,7 +1629,7 @@ export default function ServiceGraphExplorer({
       )}
       {selected && (
         <div
-          className="lg:absolute lg:bottom-3 lg:right-3 lg:top-(--graph-bar-bottom) lg:z-20 lg:flex lg:w-80"
+          className="lg:absolute lg:bottom-3 lg:right-3 lg:top-(--graph-bar-bottom) lg:z-20 lg:flex lg:w-[22.5rem]"
           style={{ '--graph-bar-bottom': `${barBottom + 12}px` } as CSSProperties}
         >
           <GraphSidePanel

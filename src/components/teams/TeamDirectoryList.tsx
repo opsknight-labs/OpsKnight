@@ -4,7 +4,7 @@ import { useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/shadcn/button';
-import { AlertTriangle, ArrowRight, CheckCircle2, SearchX, Server, Users } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, SearchX, Server, Users } from 'lucide-react';
 import {
   DirectoryCardGrid,
   DirectoryGuide,
@@ -16,11 +16,11 @@ import {
   FilterBar,
   FilterChip,
   TruncatedText,
-  toneClasses,
   useDirectoryColumns,
   useDirectoryView,
   type DirectoryColumn,
 } from '@/components/patterns';
+import { InlineNotice } from '@/components/ui/InlineNotice';
 import { cn } from '@/lib/utils';
 import Pagination from '@/components/service/Pagination';
 import TeamDirectoryCard, { TeamLead, plural } from './TeamDirectoryCard';
@@ -58,28 +58,27 @@ type TeamItem = {
 
 const GUIDE_STEPS = [
   {
-    title: 'Assign Team Lead',
-    description: 'Designate an owner/lead to receive targeted escalation notifications.',
+    title: 'Assign a team lead',
+    description: 'Set a single owner to receive escalated alerts.',
   },
   {
-    title: 'Build Responder Roster',
-    description:
-      'Add engineers with explicit roles (Owner, Admin, Member) and channel preferences.',
+    title: 'Add responders',
+    description: 'Assign owners, admins, and members to the team roster.',
   },
   {
-    title: 'Connect Owned Services',
-    description: 'Link microservices and applications to automatically route incident alerts.',
+    title: 'Link services',
+    description: 'Connect owned services so incidents route to this team.',
   },
 ];
 
 const GUIDE_LINKS = [
   {
-    label: 'All Responders',
+    label: 'All responders',
     href: '/users',
     icon: <Users className="h-3.5 w-3.5" aria-hidden="true" />,
   },
   {
-    label: 'Service Catalog',
+    label: 'Service catalog',
     href: '/services',
     icon: <Server className="h-3.5 w-3.5" aria-hidden="true" />,
   },
@@ -87,10 +86,10 @@ const GUIDE_LINKS = [
 
 function ServicesSummary({ team }: { team: TeamItem }) {
   const [first, ...rest] = team.services;
-  if (!first) return <span className="text-xs text-muted-foreground">No services</span>;
+  if (!first) return <span className="text-xs text-muted-foreground">None</span>;
   return (
-    <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-      <span className="shrink-0">{plural(team._count.services, 'service')}:</span>
+    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <Server className="h-3.5 w-3.5 shrink-0 text-muted-foreground/80" aria-hidden="true" />
       <Link
         href={`/services/${first.id}`}
         className="min-w-0 font-medium text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
@@ -98,7 +97,10 @@ function ServicesSummary({ team }: { team: TeamItem }) {
         <TruncatedText text={first.name} />
       </Link>
       {rest.length > 0 && (
-        <span className="shrink-0" title={rest.map(service => service.name).join(', ')}>
+        <span
+          className="shrink-0 rounded-full border border-border bg-muted/50 px-1.5 py-0 text-2xs font-medium tabular-nums text-muted-foreground"
+          title={team.services.map(service => service.name).join(', ')}
+        >
           +{team._count.services - 1}
         </span>
       )}
@@ -110,14 +112,14 @@ const columns: DirectoryColumn<TeamItem>[] = [
   {
     id: 'team',
     header: 'Team',
-    className: 'w-[32%] max-w-0',
+    className: 'w-[34%] max-w-0',
     cell: team => (
       <DirectoryPrimaryCell
         href={`/teams/${team.id}`}
         title={team.name}
         subtitle={team.description ?? undefined}
         leading={
-          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
+          <span className="flex h-8 w-8 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
             <Users className="h-4 w-4" aria-hidden="true" />
           </span>
         }
@@ -135,7 +137,7 @@ const columns: DirectoryColumn<TeamItem>[] = [
     id: 'members',
     hideable: true,
     header: 'Members',
-    className: 'w-[18%]',
+    className: 'w-[15%]',
     cell: team =>
       team.members.length > 0 ? (
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -143,14 +145,14 @@ const columns: DirectoryColumn<TeamItem>[] = [
           <span className="tabular-nums">{team._count.members}</span>
         </span>
       ) : (
-        <span className="text-xs text-muted-foreground">No members</span>
+        <span className="text-xs text-muted-foreground">None</span>
       ),
   },
   {
     id: 'services',
     hideable: true,
     header: 'Services',
-    className: 'max-w-0',
+    className: 'w-[24%] max-w-0',
     cell: team => <ServicesSummary team={team} />,
   },
 ];
@@ -168,9 +170,10 @@ function mobileRow(team: TeamItem) {
         <TeamLead lead={team.teamLead} className="max-w-[45%]" />
       </div>
       <p className="truncate text-xs text-muted-foreground">
-        {plural(team._count.members, 'member')} · {plural(team._count.services, 'service')}
-        {team.services[0] && `: ${team.services[0].name}`}
-        {team._count.services > 1 && ` +${team._count.services - 1}`}
+        {plural(team._count.members, 'member')} ·{' '}
+        {team.services[0]
+          ? `${team.services[0].name}${team._count.services > 1 ? ` +${team._count.services - 1}` : ''}`
+          : 'No services'}
       </p>
     </div>
   );
@@ -178,10 +181,15 @@ function mobileRow(team: TeamItem) {
 
 function manageAction(team: TeamItem) {
   return (
-    <Button asChild variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs">
+    <Button
+      asChild
+      variant="ghost"
+      size="sm"
+      className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+    >
       <Link href={`/teams/${team.id}`} aria-label={`Manage ${team.name}`}>
-        <span className="max-sm:sr-only">Manage</span>{' '}
-        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="max-sm:sr-only">Open</span>
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
     </Button>
   );
@@ -281,7 +289,7 @@ export default function TeamDirectoryList({
         search={{
           value: searchParams.get('q') ?? currentSearch,
           onChange: value => updateFilters({ q: value }),
-          placeholder: 'Search teams by name, member, or service…',
+          placeholder: 'Search teams, members, or services…',
           label: 'Search teams',
           debounceMs: 300,
         }}
@@ -319,36 +327,31 @@ export default function TeamDirectoryList({
       />
 
       {needsLeadCount > 0 && currentStatus !== 'needs-lead' && (
-        <div
-          role="status"
-          className={cn(
-            'flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-3 py-2 text-sm',
-            toneClasses('elevated').soft
-          )}
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <p className="min-w-56 flex-1">
-            {needsLeadCount === 1 ? '1 team has' : `${needsLeadCount} teams have`} no lead, so
-            {needsLeadCount === 1 ? ' its' : ' their'} escalations can&apos;t reach an owner.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => updateFilters({ status: 'needs-lead' })}
-            className="h-7 px-2.5 text-xs"
-          >
-            Show teams without a lead
-          </Button>
-        </div>
+        <InlineNotice tone="warning" className="items-center py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs sm:text-sm">
+              {needsLeadCount === 1 ? '1 team has' : `${needsLeadCount} teams have`} no lead
+              assigned for escalated alerts.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => updateFilters({ status: 'needs-lead' })}
+              className="h-7 shrink-0 px-2.5 text-xs"
+            >
+              Show teams without a lead
+            </Button>
+          </div>
+        </InlineNotice>
       )}
 
       <div className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
         <DirectoryHeader
           title="Team directory"
           summary={`Showing ${from}–${to} of ${shownTotal}`}
-          columns={columnVisibility}
-          density
+          columns={view === 'table' ? columnVisibility : undefined}
+          density={view === 'table'}
           view={{ value: view, onChange: setView }}
           guide={
             <DirectoryGuide title="Team setup guide" steps={GUIDE_STEPS} links={GUIDE_LINKS} />

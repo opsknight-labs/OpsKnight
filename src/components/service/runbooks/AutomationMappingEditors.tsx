@@ -192,18 +192,21 @@ export function ContextTargetMappingEditor({
         </p>
       )}
       {contextKey && (
-        <table className="w-full text-xs" aria-label="Approved target mapping">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="pb-1 font-medium">automation.{contextKey} value</th>
-              <th className="pb-1 font-medium">Approved Agent pool or Agent</th>
-              <th className="sr-only">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+        <div role="group" aria-label="Approved target mapping" className="space-y-2 text-xs">
+          {rows.length > 0 && (
+            <div className="hidden gap-2 text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <span className="font-medium">automation.{contextKey} value</span>
+              <span className="font-medium">Approved Agent pool or Agent</span>
+              <span className="sr-only">Actions</span>
+            </div>
+          )}
+          <div className="space-y-2">
             {rows.map((row, index) => (
-              <tr key={row.id}>
-                <td className="py-1 pr-2">
+              <div
+                key={row.id}
+                className="grid grid-cols-1 gap-2 rounded-md border border-border/60 p-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:border-0 sm:p-0"
+              >
+                <div className="min-w-0">
                   {choices ? (
                     <NativeSelect
                       aria-label={`Mapping ${index + 1} value`}
@@ -226,8 +229,8 @@ export function ContextTargetMappingEditor({
                       className="h-9 text-xs"
                     />
                   )}
-                </td>
-                <td className="py-1 pr-2">
+                </div>
+                <div className="min-w-0">
                   <NativeSelect
                     aria-label={`Mapping ${index + 1} target`}
                     value={row.target}
@@ -250,8 +253,8 @@ export function ContextTargetMappingEditor({
                       ))}
                     </optgroup>
                   </NativeSelect>
-                </td>
-                <td className="py-1 text-right">
+                </div>
+                <div className="flex justify-end">
                   <Button
                     type="button"
                     variant="ghost"
@@ -262,11 +265,11 @@ export function ContextTargetMappingEditor({
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                </td>
-              </tr>
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        </div>
       )}
       {contextKey && (
         <Button

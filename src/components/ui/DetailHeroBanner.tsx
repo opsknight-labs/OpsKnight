@@ -179,8 +179,8 @@ export default function DetailHeroBanner({
           tone === 'inverse' && 'ok-inverse-surface shadow-xs'
         )}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-[min(100%,17rem)] flex-1 items-start gap-3">
             {icon && <div className="shrink-0">{icon}</div>}
             <div className="min-w-0 flex-1">
               {(tag || badges) && (
@@ -204,9 +204,7 @@ export default function DetailHeroBanner({
             </div>
           </div>
           {bannerActions && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-              {bannerActions}
-            </div>
+            <div className="flex max-w-full flex-wrap items-center gap-2">{bannerActions}</div>
           )}
         </div>
 

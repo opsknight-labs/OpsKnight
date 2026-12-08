@@ -30,16 +30,20 @@ export default async function AttentionBadge({ actor }: { actor: AuthorizationAc
       href="/intelligence"
       aria-label={label}
       title={label}
-      className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-zinc-400 transition-colors hover:border-white/[0.1] hover:bg-white/[0.08] hover:text-zinc-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/[0.1] bg-white/[0.04] text-zinc-200 transition-colors hover:border-white/[0.18] hover:bg-white/[0.09] hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring min-[480px]:w-auto min-[480px]:gap-1.5 min-[480px]:px-2"
     >
-      <Inbox className="h-4 w-4" aria-hidden="true" />
+      <Inbox className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 select-none items-center justify-center rounded-full bg-status-elevated px-1 text-[10px] font-bold leading-none tabular-nums text-slate-950 ring-2 ring-[#09090b]"
+        className="hidden min-[480px]:inline-flex h-4 min-w-4 select-none items-center justify-center rounded-full bg-status-elevated px-1.5 text-[10px] font-bold leading-none tabular-nums text-slate-950"
       >
         {badge.count}
         {badge.more && '+'}
       </span>
+      <span
+        aria-hidden="true"
+        className="min-[480px]:hidden pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-status-elevated ring-2 ring-[#09090b]"
+      />
     </Link>
   );
 }

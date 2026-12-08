@@ -61,9 +61,9 @@ export default function TeamMemberAddModal({
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-base flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-primary" />
-            Add Team Members
+          <DialogTitle className="flex items-center gap-2 text-base">
+            <UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            Add team members
           </DialogTitle>
           <DialogDescription className="text-xs">
             Assign users and configure their role on this team.

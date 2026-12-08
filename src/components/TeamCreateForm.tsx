@@ -7,6 +7,7 @@ import { getUserFacingErrorMessage } from '@/lib/user-facing-error';
 import { notify } from '@/lib/toast';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
+import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Label } from '@/components/ui/shadcn/label';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { AlertCircle, Loader2, Users } from 'lucide-react';
@@ -38,7 +39,7 @@ function SubmitButton() {
           Creating...
         </span>
       ) : (
-        'Create Team'
+        'Create team'
       )}
     </Button>
   );
@@ -77,15 +78,15 @@ export default function TeamCreateForm({
       open={open}
       onOpenChange={onOpenChange}
       triggerLabel="New team"
-      title="Create New Team"
-      description="Configure basic details for your new team. Members and services can be attached after creation."
+      title="Create team"
+      description="Create a team to group responders and own services. You can assign a lead and members next."
       icon={<Users className="h-5 w-5" />}
     >
       <form ref={formRef} action={formAction} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           <div className="space-y-1.5">
             <Label htmlFor="name" className="text-xs font-medium text-foreground">
-              Team Name <span className="text-destructive">*</span>
+              Team name <span className="text-destructive">*</span>
             </Label>
             <Input
               id="name"
@@ -99,20 +100,17 @@ export default function TeamCreateForm({
 
           <div className="space-y-1.5">
             <Label htmlFor="description" className="text-xs font-medium text-foreground">
-              Mission / Description
+              Description
             </Label>
-            <Input
+            <Textarea
               id="description"
               name="description"
-              placeholder="What does this team own and support?"
+              rows={3}
+              placeholder="What services or on-call domain does this team own?"
               maxLength={1000}
-              className="h-10 sm:h-9 text-sm"
+              className="text-sm"
             />
           </div>
-
-          <p className="text-2xs text-muted-foreground">
-            Members, on-call schedules, and owned services can be linked after creating the team.
-          </p>
 
           {state?.error && (
             <Alert variant="destructive" className="py-2 text-xs">

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FormField, Switch } from '@/components/ui';
 import StatusPageSectionCard from '@/components/status-page/StatusPageSectionCard';
+import { cn } from '@/lib/utils';
 import { Shield, AlertTriangle, Server, Clock, Info } from 'lucide-react';
 
 export type PrivacySettings = {
@@ -130,11 +131,15 @@ export default function StatusPagePrivacySettings({
     if (presetKey === 'CUSTOM') {
       return 'Custom mix of visibility settings';
     }
-    const presetSettings = PRIVACY_PRESETS[presetKey].settings as Partial<PrivacySettings>;
+    const presetEntry = new Map(Object.entries(PRIVACY_PRESETS)).get(presetKey);
+    if (!presetEntry) return 'Custom mix of visibility settings';
+    const presetSettings = new Map(
+      Object.entries(presetEntry.settings as Partial<PrivacySettings>)
+    );
     const shows: string[] = [];
     const hides: string[] = [];
     PRESET_DETAIL_LABELS.forEach(({ key, label }) => {
-      const value = presetSettings[key];
+      const value = presetSettings.get(key);
       if (value === true) {
         shows.push(label);
       } else if (value === false) {
@@ -152,7 +157,8 @@ export default function StatusPagePrivacySettings({
   };
 
   const applyPreset = (preset: keyof typeof PRIVACY_PRESETS) => {
-    const presetSettings = PRIVACY_PRESETS[preset];
+    const presetSettings = new Map(Object.entries(PRIVACY_PRESETS)).get(preset);
+    if (!presetSettings) return;
     const updated: PrivacySettings = {
       ...settings,
       privacyMode: preset,
@@ -169,90 +175,60 @@ export default function StatusPagePrivacySettings({
         description="Choose a privacy preset or customize individual settings below."
         icon={<Shield className="h-4 w-4" />}
       >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-            gap: 'var(--spacing-3)',
-          }}
-        >
-          {Object.entries(PRIVACY_PRESETS).map(([key, preset]) => (
-            <div
-              key={key}
-              role="button"
-              onClick={() => applyPreset(key as keyof typeof PRIVACY_PRESETS)}
-              title={getPresetSummary(key as keyof typeof PRIVACY_PRESETS)}
-              tabIndex={0}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  applyPreset(key as keyof typeof PRIVACY_PRESETS);
-                }
-              }}
-              style={{
-                padding: 'var(--spacing-4)',
-                border: '2px solid',
-                borderColor: settings.privacyMode === key ? 'var(--primary-color)' : '#e5e7eb',
-                borderRadius: 'var(--radius-md)',
-                background: settings.privacyMode === key ? '#f0f9ff' : 'white',
-                cursor: 'pointer',
-                textAlign: 'left',
-                transition: 'all 0.2s ease',
-                position: 'relative',
-              }}
-            >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Object.entries(PRIVACY_PRESETS).map(([key, preset]) => {
+            const selected = settings.privacyMode === key;
+            const expanded = expandedPreset === key;
+            const presetKey = key as keyof typeof PRIVACY_PRESETS;
+            return (
               <div
-                style={{
-                  fontWeight: '600',
-                  marginBottom: 'var(--spacing-1)',
-                  color:
-                    settings.privacyMode === key ? 'var(--primary-color)' : 'var(--text-primary)',
-                }}
+                key={key}
+                className={cn(
+                  'flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors',
+                  selected
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                    : 'border-border bg-card hover:border-foreground/25 hover:bg-muted/20'
+                )}
               >
-                {preset.label}
-              </div>
-              <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--text-muted)' }}>
-                {preset.description}
-              </div>
-              <button
-                type="button"
-                onClick={event => {
-                  event.stopPropagation();
-                  setExpandedPreset(current =>
-                    current === key ? null : (key as keyof typeof PRIVACY_PRESETS)
-                  );
-                }}
-                style={{
-                  marginTop: 'var(--spacing-2)',
-                  padding: '2px 8px',
-                  borderRadius: '999px',
-                  border: '1px solid #e5e7eb',
-                  background: 'white',
-                  fontSize: 'var(--font-size-xs)',
-                  fontWeight: '600',
-                  color: 'var(--text-muted)',
-                  cursor: 'pointer',
-                }}
-              >
-                {expandedPreset === key ? 'Hide details' : 'View details'}
-              </button>
-              {expandedPreset === key && (
-                <div
-                  style={{
-                    marginTop: 'var(--spacing-2)',
-                    padding: 'var(--spacing-2)',
-                    borderRadius: 'var(--radius-md)',
-                    background: '#f8fafc',
-                    border: '1px solid #e2e8f0',
-                    fontSize: 'var(--font-size-xs)',
-                    color: 'var(--text-muted)',
-                    lineHeight: 1.5,
-                  }}
+                <button
+                  type="button"
+                  onClick={() => applyPreset(presetKey)}
+                  title={getPresetSummary(presetKey)}
+                  aria-pressed={selected}
+                  className="text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
                 >
-                  {getPresetSummary(key as keyof typeof PRIVACY_PRESETS)}
+                  <div
+                    className={cn(
+                      'text-sm font-semibold mb-1',
+                      selected ? 'text-primary' : 'text-foreground'
+                    )}
+                  >
+                    {preset.label}
+                  </div>
+                  <div className="text-xs text-muted-foreground leading-relaxed">
+                    {preset.description}
+                  </div>
+                </button>
+
+                <div className="mt-3 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedPreset(current => (current === key ? null : presetKey))
+                    }
+                    className="self-start rounded-md border border-border bg-background px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                    {expanded ? 'Hide details' : 'View details'}
+                  </button>
+                  {expanded && (
+                    <div className="rounded-md border border-border bg-muted/40 p-2.5 text-xs leading-relaxed text-muted-foreground">
+                      {getPresetSummary(presetKey)}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </StatusPageSectionCard>
 
@@ -515,7 +491,15 @@ export default function StatusPagePrivacySettings({
         <div className="p-4 bg-muted/40 rounded-lg border border-border/50 space-y-1">
           <div className="text-sm font-medium text-foreground">
             Current privacy mode:{' '}
-            <span className="font-bold text-primary">{settings.privacyMode}</span>
+            <span className="font-semibold text-primary">
+              {settings.privacyMode === 'PUBLIC'
+                ? 'Public'
+                : settings.privacyMode === 'RESTRICTED'
+                  ? 'Restricted'
+                  : settings.privacyMode === 'PRIVATE'
+                    ? 'Private'
+                    : 'Custom'}
+            </span>
           </div>
           <div className="text-xs text-muted-foreground">
             These settings control what information is visible on your public status page. Changes

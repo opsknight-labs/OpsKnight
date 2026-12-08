@@ -907,7 +907,7 @@ export default function DashboardWorkspace({
         <button
           type="button"
           onClick={() => setDrawer({ open: true, widgetId: null })}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed py-6 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border py-6 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="h-4 w-4" aria-hidden /> Add widget
         </button>

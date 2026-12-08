@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { ChevronDown, Loader2 } from 'lucide-react';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
+import { TableRowsSkeleton } from '@/components/patterns';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
 import { loadIncidentAlertsAction, type IncidentAlertRow } from '../alert-actions';
@@ -54,9 +55,12 @@ export default function IncidentAlertsView({
 
   if (!loaded)
     return (
-      <p className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Loading {total} alerts…
-      </p>
+      <TableRowsSkeleton
+        rows={3}
+        columns={2}
+        showHeader={false}
+        label={`Loading ${total} alerts`}
+      />
     );
   if (error && alerts.length === 0)
     return (

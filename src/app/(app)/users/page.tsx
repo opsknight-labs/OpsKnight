@@ -2,8 +2,6 @@ import prisma from '@/lib/prisma';
 import { getAuthenticationPolicy } from '@/lib/authentication-policy';
 import { redirect } from 'next/navigation';
 import type { Prisma, Role, UserStatus } from '@prisma/client';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
 import {
   addUser,
   addUserToTeam,
@@ -24,7 +22,7 @@ import TablePaginationFooter from '@/components/ui/TablePaginationFooter';
 import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
 import { Users, UserCheck, UserPlus, UserX } from 'lucide-react';
 import { isAppRole } from '@/lib/authorization';
-import { assertCanListUsers } from '@/lib/rbac';
+import { assertCanListUsers, getCurrentUser } from '@/lib/rbac';
 import {
   parsePageParam,
   calculatePaginationBounds,
@@ -70,17 +68,8 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
     (['name', 'email', 'status', 'role'] as const).find(f => f === sortBy) ?? 'createdAt';
   const requestedPage = parsePageParam(awaitedSearchParams?.page);
 
-  // Security & Initialization Checks
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) {
-    redirect('/login?callbackUrl=/users');
-  }
+  // Security & Initialization Checks (requirePageAccess already validates session and redirects if signed out)
   await assertCanListUsers();
-
-  const userCount = await prisma.user.count();
-  if (userCount === 0) {
-    redirect('/setup');
-  }
 
   const where: Prisma.UserWhereInput = {
     AND: [
@@ -106,10 +95,74 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
     ],
   };
 
-  const [totalCount, teams] = await Promise.all([
+  const hasFilters = Boolean(query || statusFilter || roleFilter || teamFilter);
+  const requested = calculatePaginationBounds({
+    totalItems: Number.MAX_SAFE_INTEGER,
+    page: requestedPage,
+    pageSize: USERS_PER_PAGE,
+  });
+  const listUsers = (skip: number, take: number) =>
+    prisma.user.findMany({
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        avatarUrl: true,
+        gender: true,
+        jobTitle: true,
+        department: true,
+        createdAt: true,
+        roleSource: true,
+        teamMemberships: {
+          include: {
+            team: true,
+          },
+        },
+      },
+      where,
+      orderBy: { [sortField]: sortOrder },
+      skip,
+      take,
+    });
+
+  const [
+    userCount,
+    totalCount,
+    teams,
+    { mode: authenticationMode },
+    requestedUsers,
+    statusCounts,
+    currentUser,
+  ] = await Promise.all([
+    prisma.user.count(),
     prisma.user.count({ where }),
     prisma.team.findMany({ orderBy: { name: 'asc' } }),
+    getAuthenticationPolicy(),
+    listUsers(requested.skip, requested.take),
+    hasFilters
+      ? Promise.all([
+          prisma.user.count({ where: { ...where, status: 'ACTIVE' } }),
+          prisma.user.count({ where: { ...where, status: 'INVITED' } }),
+          prisma.user.count({ where: { ...where, status: 'DISABLED' } }),
+        ]).then(([active, invited, disabled]) => ({ active, invited, disabled }))
+      : prisma.user
+          .groupBy({
+            by: ['status'],
+            _count: { _all: true },
+          })
+          .then(rows => ({
+            active: rows.find(s => s.status === 'ACTIVE')?._count._all || 0,
+            invited: rows.find(s => s.status === 'INVITED')?._count._all || 0,
+            disabled: rows.find(s => s.status === 'DISABLED')?._count._all || 0,
+          })),
+    getCurrentUser(),
   ]);
+
+  if (userCount === 0) {
+    redirect('/setup');
+  }
 
   const pagination = calculatePaginationBounds({
     totalItems: totalCount,
@@ -119,68 +172,19 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
   const page = pagination.page;
   const totalPages = pagination.totalPages;
 
-  const { mode: authenticationMode } = await getAuthenticationPolicy();
-  const users = await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      status: true,
-      avatarUrl: true,
-      gender: true,
-      jobTitle: true,
-      department: true,
-      createdAt: true,
-      roleSource: true,
-      teamMemberships: {
-        include: {
-          team: true,
-        },
-      },
-    },
-    where,
-    orderBy: { [sortField]: sortOrder },
-    skip: pagination.skip,
-    take: pagination.take,
-  });
+  const users =
+    pagination.skip === requested.skip
+      ? requestedUsers
+      : await listUsers(pagination.skip, pagination.take);
 
   // Get stats
   const stats = {
     total: totalCount,
-    active: 0,
-    invited: 0,
-    disabled: 0,
+    active: statusCounts.active,
+    invited: statusCounts.invited,
+    disabled: statusCounts.disabled,
   };
 
-  if (query || statusFilter || roleFilter || teamFilter) {
-    const [activeCount, invitedCount, disabledCount] = await Promise.all([
-      prisma.user.count({ where: { ...where, status: 'ACTIVE' } }),
-      prisma.user.count({ where: { ...where, status: 'INVITED' } }),
-      prisma.user.count({ where: { ...where, status: 'DISABLED' } }),
-    ]);
-    stats.active = activeCount;
-    stats.invited = invitedCount;
-    stats.disabled = disabledCount;
-  } else {
-    const [totalStats] = await Promise.all([
-      prisma.user.groupBy({
-        by: ['status'],
-        _count: { _all: true },
-      }),
-    ]);
-    stats.active = totalStats.find(s => s.status === 'ACTIVE')?._count._all || 0;
-    stats.invited = totalStats.find(s => s.status === 'INVITED')?._count._all || 0;
-    stats.disabled = totalStats.find(s => s.status === 'DISABLED')?._count._all || 0;
-  }
-
-  const currentUserEmail = session?.user?.email;
-  const currentUser = currentUserEmail
-    ? await prisma.user.findUnique({
-        where: { email: currentUserEmail },
-        select: { id: true, role: true },
-      })
-    : null;
   const currentUserId = currentUser?.id || '';
   const currentUserRole = (currentUser?.role as Role) || 'USER';
   const isAdmin = currentUserRole === 'ADMIN';
@@ -252,7 +256,7 @@ export default async function UsersPage({ searchParams }: UsersPageProps) {
       <UserFilters teams={teams} />
 
       {/* User List */}
-      <Card className="border-border/70 shadow-2xs">
+      <Card className="min-w-0 overflow-hidden border-border/70 shadow-2xs">
         <CardContent className="p-0">
           <UserList
             summary={formatPaginationSummary(

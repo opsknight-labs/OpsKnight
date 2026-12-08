@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
 import { BarChart3, Download } from 'lucide-react';
 import AnalyticsAsk from '@/components/analytics/AnalyticsAsk';
 import AnalyticsFilters from '@/components/analytics/AnalyticsFilters';
@@ -33,7 +32,6 @@ import {
   toAnalyticsSearchParams,
 } from '@/lib/analytics';
 import { getDefaultAnalyticsViewQuery, listAnalyticsViews } from '@/lib/analytics/views';
-import { getAuthOptions } from '@/lib/auth';
 import { readableBusinessServices } from '@/lib/reports/filter-options';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
@@ -47,7 +45,7 @@ import {
   teamReadWhere,
 } from '@/lib/authorization-filters';
 import prisma from '@/lib/prisma';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { formatDateKeyInTimeZone, getUserTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 
@@ -69,50 +67,51 @@ export default async function ReportsOverviewPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requirePageAccess('/reports');
-  const [actor, session, raw] = await Promise.all([
-    getCurrentAuthorizationActor(),
-    getAuthOptions().then(options => getServerSession(options)),
-    searchParams,
-  ]);
+  const [actor, raw] = await Promise.all([getCurrentAuthorizationActor(), searchParams]);
   if (Object.keys(raw ?? {}).length === 0) {
     const defaultQuery = await getDefaultAnalyticsViewQuery(actor.id);
     if (defaultQuery) redirect(`/reports?${defaultQuery}`);
   }
   const params = parseAnalyticsParams(raw);
-  const email = session?.user?.email ?? null;
 
-  const [user, accessContext, teams, services, users, views, helpersOn, aiStatus, businessServices] =
-    await Promise.all([
-      email ? prisma.user.findUnique({ where: { email }, select: { timeZone: true } }) : null,
-      resolveAccessContext(actor),
-      prisma.team.findMany({
-        where: teamReadWhere(actor),
-        select: { id: true, name: true },
-        orderBy: { name: 'asc' },
-        take: OPTION_LIMIT,
-      }),
-      prisma.service.findMany({
-        where: {
-          AND: [
-            serviceReadWhere(actor),
-            params.teams.length ? { teamId: { in: params.teams } } : {},
-          ],
-        },
-        select: { id: true, name: true },
-        orderBy: { name: 'asc' },
-        take: OPTION_LIMIT,
-      }),
-      prisma.user.findMany({
-        where: dashboardUserReadWhere(actor),
-        select: { id: true, name: true, email: true },
-        orderBy: { name: 'asc' },
-        take: OPTION_LIMIT,
-      }),
-      listAnalyticsViews(actor),
-      opsHelpersOn().catch(() => false),
-      getAiPublicStatus().catch(() => null),
-      readableBusinessServices(actor),
-    ]);
+  const [
+    user,
+    accessContext,
+    teams,
+    services,
+    users,
+    views,
+    helpersOn,
+    aiStatus,
+    businessServices,
+  ] = await Promise.all([
+    getCurrentUser(),
+    resolveAccessContext(actor),
+    prisma.team.findMany({
+      where: teamReadWhere(actor),
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+      take: OPTION_LIMIT,
+    }),
+    prisma.service.findMany({
+      where: {
+        AND: [serviceReadWhere(actor), params.teams.length ? { teamId: { in: params.teams } } : {}],
+      },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+      take: OPTION_LIMIT,
+    }),
+    prisma.user.findMany({
+      where: dashboardUserReadWhere(actor),
+      select: { id: true, name: true, email: true },
+      orderBy: { name: 'asc' },
+      take: OPTION_LIMIT,
+    }),
+    listAnalyticsViews(actor),
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
+    readableBusinessServices(actor),
+  ]);
 
   const context = await createAnalyticsContext(actor, params, getUserTimeZone(user ?? undefined));
   const key = analyticsParamsKey(params);

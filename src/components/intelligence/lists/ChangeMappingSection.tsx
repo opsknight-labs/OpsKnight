@@ -6,11 +6,9 @@ import {
   UNMAPPED_WINDOW_DAYS,
 } from '@/lib/intelligence/changes/service-mapping';
 import MappingSelect from '@/components/intelligence/lists/MappingSelect';
-
-const fieldClass =
-  'h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-2xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
-const buttonClass =
-  'inline-flex h-11 items-center rounded-md border border-border bg-background px-3.5 text-sm font-medium shadow-2xs transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:h-9';
+import { RelativeTime } from '@/components/patterns';
+import { Button } from '@/components/ui/shadcn/button';
+import { Input } from '@/components/ui/shadcn/input';
 
 type Option = { id: string; name: string };
 
@@ -97,8 +95,7 @@ export default async function ChangeMappingSection() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {group.integrationName} · {group.source} · {group.count} change
-                      {group.count === 1 ? '' : 's'}, latest{' '}
-                      {group.latestAt.toISOString().slice(0, 16).replace('T', ' ')} UTC
+                      {group.count === 1 ? '' : 's'}, latest <RelativeTime date={group.latestAt} />
                     </p>
                   </div>
                   {group.component && (
@@ -114,9 +111,9 @@ export default async function ChangeMappingSection() {
                       <div className="min-w-48 flex-1">
                         <ServiceSelect id={id} services={services} />
                       </div>
-                      <button type="submit" className={buttonClass}>
+                      <Button type="submit" variant="outline" size="sm" className="h-11 sm:h-9">
                         Map
-                      </button>
+                      </Button>
                     </form>
                   )}
                 </li>
@@ -164,7 +161,14 @@ export default async function ChangeMappingSection() {
               >
                 App or component label value
               </label>
-              <input id="map-value" name="value" required maxLength={128} className={fieldClass} />
+              <Input
+                id="map-value"
+                name="value"
+                required
+                maxLength={128}
+                placeholder="e.g. checkout-api"
+                className="h-11 sm:h-9"
+              />
             </div>
             <div className="min-w-48 flex-1 space-y-1">
               <label
@@ -175,9 +179,9 @@ export default async function ChangeMappingSection() {
               </label>
               <ServiceSelect id="map-service" services={services} />
             </div>
-            <button type="submit" className={buttonClass}>
+            <Button type="submit" variant="outline" size="sm" className="h-11 sm:h-9">
               Save mapping
-            </button>
+            </Button>
           </form>
         )}
       </div>

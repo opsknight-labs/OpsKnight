@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import UserAvatar from '@/components/UserAvatar';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
@@ -30,26 +30,68 @@ export type ActivityTimelineProps = {
   limit?: number;
 };
 
-function formatActionBadge(action: string): {
+type ActionMeta = {
   label: string;
   variant:
     'default' | 'secondary' | 'outline' | 'danger' | 'success' | 'warning' | 'neutral' | 'info';
-} {
+  dotClass: string;
+};
+
+const KNOWN_ACTION_LABELS = new Map<string, string>([
+  ['team.member.added', 'Added team member'],
+  ['team.member.removed', 'Removed team member'],
+  ['team.member.role.updated', 'Updated member role'],
+  ['team.member.notifications.updated', 'Updated alert settings'],
+  ['team.lead_updated', 'Updated team lead'],
+  ['team.services_assigned', 'Updated service ownership'],
+  ['team.updated', 'Updated team details'],
+  ['team.created', 'Created team'],
+]);
+
+function formatActionMeta(action: string): ActionMeta {
   const normalized = action.toLowerCase();
+  const knownLabel = KNOWN_ACTION_LABELS.get(action);
+  const label =
+    knownLabel ||
+    (() => {
+      const cleaned = action.replace(/[._-]+/g, ' ').trim();
+      return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1).toLowerCase() : action;
+    })();
+
   if (normalized.includes('create') || normalized.includes('add')) {
-    return { label: action, variant: 'success' };
+    return { label, variant: 'success', dotClass: 'bg-status-ok' };
   }
   if (normalized.includes('delete') || normalized.includes('remove')) {
-    return { label: action, variant: 'danger' };
+    return { label, variant: 'danger', dotClass: 'bg-status-critical' };
   }
   if (
     normalized.includes('update') ||
     normalized.includes('edit') ||
-    normalized.includes('change')
+    normalized.includes('change') ||
+    normalized.includes('assign')
   ) {
-    return { label: action, variant: 'info' };
+    return { label, variant: 'info', dotClass: 'bg-status-info' };
   }
-  return { label: action, variant: 'secondary' };
+  return { label, variant: 'secondary', dotClass: 'bg-muted-foreground/50' };
+}
+
+function summarizeDetails(details: unknown): string | null {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return null;
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(details)) {
+    if (value === null || value === undefined) continue;
+    if (key === 'role' && typeof value === 'string') {
+      parts.push(`Role: ${value}`);
+    } else if (key === 'name' && typeof value === 'string') {
+      parts.push(`"${value}"`);
+    } else if (key === 'receiveTeamNotifications' && typeof value === 'boolean') {
+      parts.push(value ? 'Alerts enabled' : 'Alerts muted');
+    } else if (key === 'serviceIds' && Array.isArray(value)) {
+      parts.push(`${value.length} ${value.length === 1 ? 'service' : 'services'}`);
+    }
+    if (parts.length >= 2) break;
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
 }
 
 export default function ActivityTimeline({
@@ -87,101 +129,94 @@ export default function ActivityTimeline({
   }
 
   return (
-    <div
-      className={cn(
-        'relative space-y-4 pl-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border/60',
-        className
-      )}
-    >
+    <ul className={cn('divide-y divide-border/70', className)}>
       {displayItems.map(item => {
-        const badgeInfo = formatActionBadge(item.action);
+        const meta = formatActionMeta(item.action);
         const isExpanded = expandedItemIds.has(item.id);
         const hasDetails = item.details !== null && item.details !== undefined;
+        const detailPreview = summarizeDetails(item.details);
         const formattedDate = new Date(item.createdAt).toLocaleString(undefined, {
           month: 'short',
           day: 'numeric',
           hour: '2-digit',
           minute: '2-digit',
         });
+        const actorName = item.actor?.name || item.actor?.email || 'System';
 
         return (
-          <div key={item.id} className="relative group">
-            {/* Timeline Dot Indicator */}
-            <div className="absolute left-[-21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary ring-2 ring-primary/20 group-hover:scale-125 transition-transform" />
+          <li key={item.id} className="px-4 py-2.5 transition-colors hover:bg-muted/30 sm:px-5">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  className={cn('h-1.5 w-1.5 shrink-0 rounded-full', meta.dotClass)}
+                />
+                {item.actor ? (
+                  <UserAvatar
+                    userId={item.actor.id || ''}
+                    name={actorName}
+                    avatarUrl={item.actor.avatarUrl}
+                    gender={item.actor.gender}
+                    size="xs"
+                    className="h-6 w-6 shrink-0"
+                    aria-hidden
+                  />
+                ) : (
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <Activity className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                )}
 
-            <div className="rounded-xl border border-border bg-card p-3.5 sm:p-4 shadow-2xs space-y-2.5 transition-colors hover:border-border/80">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  {item.actor ? (
-                    <UserAvatar
-                      userId={item.actor.id || ''}
-                      name={item.actor.name || item.actor.email || 'System'}
-                      avatarUrl={item.actor.avatarUrl}
-                      gender={item.actor.gender}
-                      size="sm"
-                      aria-hidden
-                    />
-                  ) : (
-                    <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-muted-foreground text-xs font-bold">
-                      <Activity className="h-3.5 w-3.5" />
-                    </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="truncate text-xs font-semibold text-foreground">
+                    {actorName}
+                  </span>
+                  <Badge variant={meta.variant} size="xs" className="whitespace-nowrap">
+                    {meta.label}
+                  </Badge>
+                  {detailPreview && (
+                    <span className="truncate text-xs text-muted-foreground">{detailPreview}</span>
                   )}
-
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-xs text-foreground">
-                        {item.actor?.name || item.actor?.email || 'System'}
-                      </span>
-                      <Badge
-                        variant={badgeInfo.variant}
-                        size="xs"
-                        className="font-mono text-[10px]"
-                      >
-                        {badgeInfo.label}
-                      </Badge>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 text-[11px] text-muted-foreground shrink-0">
-                  <Clock className="h-3 w-3" />
-                  <span>{formattedDate}</span>
                 </div>
               </div>
 
-              {/* Expandable JSON Detail Payload */}
-              {hasDetails && (
-                <div className="pt-1">
+              <div className="flex shrink-0 items-center justify-between gap-2 pl-10 text-xs text-muted-foreground tabular-nums sm:justify-end sm:pl-0">
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="h-3 w-3" aria-hidden="true" />
+                  {formattedDate}
+                </span>
+                {hasDetails && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => toggleExpand(item.id)}
-                    className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground gap-1 -ml-1"
+                    aria-expanded={isExpanded}
+                    className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
                   >
-                    <span>{isExpanded ? 'Hide Details' : 'View Payload Details'}</span>
+                    <span>Payload</span>
                     {isExpanded ? (
-                      <ChevronUp className="h-3 w-3" />
+                      <ChevronUp className="h-3 w-3" aria-hidden="true" />
                     ) : (
-                      <ChevronDown className="h-3 w-3" />
+                      <ChevronDown className="h-3 w-3" aria-hidden="true" />
                     )}
                   </Button>
-
-                  {isExpanded && (
-                    <div className="mt-2 rounded-lg bg-muted/50 p-3 border border-border/50 text-[11px] font-mono text-muted-foreground overflow-x-auto">
-                      <pre className="whitespace-pre-wrap break-all">
-                        {typeof item.details === 'object'
-                          ? JSON.stringify(item.details, null, 2)
-                          : String(item.details)}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
+
+            {isExpanded && hasDetails && (
+              <div className="mt-2 ml-10 overflow-x-auto rounded-lg border border-border/60 bg-muted/40 p-2.5 font-mono text-[11px] text-muted-foreground sm:ml-4">
+                <pre className="whitespace-pre-wrap break-all">
+                  {typeof item.details === 'object'
+                    ? JSON.stringify(item.details, null, 2)
+                    : String(item.details)}
+                </pre>
+              </div>
+            )}
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

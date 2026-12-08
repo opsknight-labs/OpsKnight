@@ -142,18 +142,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   const serviceAccess = serviceReadWhere(actor);
   const incidentAccess = incidentReadWhere(actor);
   const canCreateService = permissions.isAdminOrResponder;
-  const accessContext = await resolveAccessContext(actor);
-
-  const [teams, policies] = await Promise.all([
-    prisma.team.findMany({ where: teamReadWhere(actor), orderBy: { name: 'asc' } }),
-    canCreateService
-      ? prisma.escalationPolicy.findMany({
-          where: { archivedAt: null },
-          select: { id: true, name: true },
-          orderBy: { name: 'asc' },
-        })
-      : Promise.resolve([]),
-  ]);
 
   // Build where clause for filtering
   const nonStatusConditions: Prisma.ServiceWhereInput[] = [];
@@ -207,7 +195,19 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   const isIncidentCountSort = sortBy === 'incidents_desc' || sortBy === 'incidents_asc';
   // Ranking reads three small fields per service, so the whole filtered set is ranked up to this bound.
   const ATTENTION_RANK_LIMIT = 20_000;
-  const matchingServices = await prisma.service.count({ where });
+
+  const [accessContext, teams, policies, matchingServices] = await Promise.all([
+    resolveAccessContext(actor),
+    prisma.team.findMany({ where: teamReadWhere(actor), orderBy: { name: 'asc' } }),
+    canCreateService
+      ? prisma.escalationPolicy.findMany({
+          where: { archivedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: 'asc' },
+        })
+      : Promise.resolve([]),
+    prisma.service.count({ where }),
+  ]);
   // "Needs attention" ranks at most ATTENTION_RANK_LIMIT services, so page only over what was ranked.
   const totalFilteredItems =
     sortBy === 'attention' ? Math.min(matchingServices, ATTENTION_RANK_LIMIT) : matchingServices;
@@ -422,32 +422,61 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
     }
   }
 
-  // Optional intelligence badges for this page's rows: a fixed number of queries, fail-soft.
-  const [intelligenceBadges, aiEnabled] = await Promise.all([
-    getServiceListBadges(
-      services.map(s => s.id),
-      actor
-    ).catch(() => ({}) as Awaited<ReturnType<typeof getServiceListBadges>>),
+  const { calculateActorSLAMetrics } = await import('@/lib/actor-metrics');
+  const slaWindowDays = 30;
+  const serviceIds = services.map(s => s.id);
+  const active = {
+    status: { in: activeIncidentStatuses() },
+  };
+  // Optional intelligence badges, SLA metrics, maintenance status, and health counts are independent.
+  const [
+    intelligenceBadges,
+    aiEnabled,
+    slaMetrics,
+    inMaintenance,
+    operationalCount,
+    degradedCount,
+    criticalCount,
+  ] = await Promise.all([
+    getServiceListBadges(serviceIds, actor).catch(
+      () => ({}) as Awaited<ReturnType<typeof getServiceListBadges>>
+    ),
     getAiSettings()
       .then(settings => settings.enabled)
       .catch(() => false),
+    calculateActorSLAMetrics(actor, {
+      windowDays: slaWindowDays,
+      includeActiveIncidents: true,
+      serviceId: serviceIds,
+    }).catch(err => {
+      console.error('Failed to load SLA metrics for services:', err);
+      return null;
+    }),
+    findServicesInMaintenance(serviceIds),
+    prisma.service.count({
+      where: { AND: [baseWhere, { incidents: { none: { AND: [incidentAccess, active] } } }] },
+    }),
+    prisma.service.count({
+      where: {
+        AND: [
+          baseWhere,
+          { incidents: { some: { AND: [incidentAccess, active] } } },
+          { incidents: { none: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
+        ],
+      },
+    }),
+    prisma.service.count({
+      where: {
+        AND: [
+          baseWhere,
+          { incidents: { some: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
+        ],
+      },
+    }),
   ]);
-
-  const { calculateActorSLAMetrics } = await import('@/lib/actor-metrics');
-  const slaWindowDays = 30;
-  // SLA server is the source of truth for service metrics/status
-  const slaMetrics = await calculateActorSLAMetrics(actor, {
-    windowDays: slaWindowDays,
-    includeActiveIncidents: true,
-    serviceId: services.map(s => s.id),
-  }).catch(err => {
-    console.error('Failed to load SLA metrics for services:', err);
-    return null;
-  });
   const slaServiceMap = new Map((slaMetrics?.serviceMetrics || []).map(s => [s.id, s]));
   const metricDataState = slaMetrics ? ('available' as const) : ('unavailable' as const);
 
-  const inMaintenance = await findServicesInMaintenance(services.map(s => s.id));
   const paginatedServices = services.map(service => {
     const slaData = slaServiceMap.get(service.id);
     // Without SLA data, a status filter already proved each row's live status from
@@ -487,32 +516,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
       attentionReasons: attentionReasons.get(service.id),
     };
   });
-
-  const active = {
-    status: { in: activeIncidentStatuses() },
-  };
-  const [operationalCount, degradedCount, criticalCount] = await Promise.all([
-    prisma.service.count({
-      where: { AND: [baseWhere, { incidents: { none: { AND: [incidentAccess, active] } } }] },
-    }),
-    prisma.service.count({
-      where: {
-        AND: [
-          baseWhere,
-          { incidents: { some: { AND: [incidentAccess, active] } } },
-          { incidents: { none: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
-        ],
-      },
-    }),
-    prisma.service.count({
-      where: {
-        AND: [
-          baseWhere,
-          { incidents: { some: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
-        ],
-      },
-    }),
-  ]);
   // Same scope as the health stats beside it (they ignore the status filter and partition the set).
   const totalServices = operationalCount + degradedCount + criticalCount;
 

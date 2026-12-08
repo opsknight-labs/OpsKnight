@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/shadcn/card';
 import EmptyState from '@/components/ui/EmptyState';
 import { Clock, ShieldAlert } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { notify } from '@/lib/toast';
 import PolicyStepCreateForm from '@/components/PolicyStepCreateForm';
 import { useInFlightEscalationGuard } from './useInFlightEscalationGuard';
@@ -196,41 +195,44 @@ export default function StepsList({
             onDragEnd={handleDragEnd}
           >
             <SortableContext items={steps} strategy={verticalListSortingStrategy}>
-              <div
-                className={cn(
-                  'relative space-y-4',
-                  steps.length > 1 &&
-                    (canManage
-                      ? 'before:absolute before:left-12 before:top-4 before:bottom-4 before:w-px before:bg-border'
-                      : 'before:absolute before:left-4 before:top-4 before:bottom-4 before:w-px before:bg-border')
-                )}
-              >
-                {steps.map((step, index) => (
-                  <SortableEscalationStepItem
-                    key={step.id}
-                    step={{
-                      ...step,
-                      // Re-mapping stepOrder based on current index for display correctness during drag
-                      stepOrder: index,
-                      targetTeam: step.targetTeam ?? null,
-                    }}
-                    policyId={policyId}
-                    canManage={canManage}
-                    updateStep={updateStep}
-                    deleteStep={deleteStep}
-                    moveStep={moveStep}
-                    countInFlight={countInFlight}
-                    users={users}
-                    teams={teams}
-                    schedules={schedules}
-                    isFirst={index === 0}
-                    isLast={index === steps.length - 1}
-                    stat={stepStats?.[step.id]}
-                    suggestedDelayMinutes={
-                      suggestion?.stepId === step.id ? suggestion.delayMinutes : undefined
-                    }
-                  />
-                ))}
+              <div className="space-y-4">
+                {
+                  steps.reduce<{ items: React.ReactNode[]; elapsed: number }>(
+                    (acc, step, index) => {
+                      const nextElapsed = acc.elapsed + step.delayMinutes;
+                      acc.items.push(
+                        <SortableEscalationStepItem
+                          key={step.id}
+                          step={{
+                            ...step,
+                            // Re-mapping stepOrder based on current index for display correctness during drag
+                            stepOrder: index,
+                            targetTeam: step.targetTeam ?? null,
+                          }}
+                          policyId={policyId}
+                          canManage={canManage}
+                          updateStep={updateStep}
+                          deleteStep={deleteStep}
+                          moveStep={moveStep}
+                          countInFlight={countInFlight}
+                          users={users}
+                          teams={teams}
+                          schedules={schedules}
+                          isFirst={index === 0}
+                          isLast={index === steps.length - 1}
+                          cumulativeMinutes={nextElapsed}
+                          stat={stepStats?.[step.id]}
+                          suggestedDelayMinutes={
+                            suggestion?.stepId === step.id ? suggestion.delayMinutes : undefined
+                          }
+                        />
+                      );
+                      acc.elapsed = nextElapsed;
+                      return acc;
+                    },
+                    { items: [], elapsed: 0 }
+                  ).items
+                }
               </div>
             </SortableContext>
           </DndContext>

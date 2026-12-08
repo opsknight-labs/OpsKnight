@@ -49,7 +49,7 @@ export default function ShiftHandoffTile({
         {catchUp.onCallNow ? (
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium',
+              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-medium',
               shiftTone.soft
             )}
           >
@@ -59,7 +59,7 @@ export default function ShiftHandoffTile({
         ) : catchUp.nextShift ? (
           <span
             className={cn(
-              'inline-flex items-center rounded border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
+              'inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
               shiftTone.soft
             )}
           >

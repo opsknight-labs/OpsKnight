@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useSyncExternalStore } from 'react';
 import { PanelLeft } from 'lucide-react';
 import { useSidebar } from '@/contexts/SidebarContext';
 import { Button } from '@/components/ui/shadcn/button';
@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/shadcn/tooltip';
 import { cn } from '@/lib/utils';
 
+const subscribeNoop = () => () => {};
+
 interface SidebarTriggerProps {
   className?: string;
 }
@@ -19,8 +21,11 @@ interface SidebarTriggerProps {
 export default function SidebarTrigger({ className }: SidebarTriggerProps) {
   const { isCollapsed, isMobile, toggleSidebar, toggleMobile, isMobileOpen } = useSidebar();
 
-  const isMac =
-    typeof window !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(window.navigator.platform || '');
+  const isMac = useSyncExternalStore(
+    subscribeNoop,
+    () => /Mac|iPod|iPhone|iPad/i.test(navigator.platform || navigator.userAgent),
+    () => true
+  );
   const shortcutLabel = isMac ? '⌘B' : 'Ctrl+B';
 
   const handleClick = () => {
@@ -49,7 +54,7 @@ export default function SidebarTrigger({ className }: SidebarTriggerProps) {
             aria-label={isExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-expanded={isExpanded}
             aria-controls="app-sidebar"
-            aria-keyshortcuts="Meta+B"
+            aria-keyshortcuts={isMac ? 'Meta+B' : 'Control+B'}
           >
             <PanelLeft className="h-4.5 w-4.5 stroke-[1.8]" />
             <span className="sr-only">{isExpanded ? 'Collapse sidebar' : 'Expand sidebar'}</span>

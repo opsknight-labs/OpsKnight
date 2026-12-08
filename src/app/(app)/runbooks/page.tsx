@@ -4,10 +4,8 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  Lock,
   PencilLine,
   Server,
-  ShieldCheck,
   Workflow,
 } from 'lucide-react';
 import { getRunbookNavigationSummary } from '@/lib/runbooks/presentation/summaries';
@@ -191,7 +189,10 @@ export default async function RunbooksPage({
             <RestrictedAction allowed={canManage} anyOf="runbook.manage">
               <div className="flex items-center gap-2">
                 <ImportRunbookDialog />
-                <CreateRunbookDialog teams={teams} />
+                <CreateRunbookDialog
+                  teams={teams}
+                  triggerClassName="bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 font-semibold shadow-2xs"
+                />
               </div>
             </RestrictedAction>
           </div>
@@ -296,40 +297,6 @@ export default async function RunbooksPage({
             insights: insightCounts.get(item.id) ?? null,
           }))}
         />
-
-        {/* Enterprise Execution Guarantee Callout */}
-        <div className="relative overflow-hidden rounded-xl border border-border bg-card p-4 sm:p-5 transition-colors">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3.5 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/25">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                    Enterprise Execution Guarantee
-                  </h3>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-2xs font-semibold text-emerald-700 dark:text-emerald-300">
-                    <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-                    Immutable &amp; Signed
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed max-w-4xl">
-                  Published runbook versions are immutable and cryptographically checksummed before
-                  fleet dispatch. Production changes with non-idempotent risk classes require peer
-                  approval gates and generate end-to-end audit telemetry.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-start sm:self-center shrink-0 rounded-lg border border-border bg-muted/40 px-3 py-1.5">
-              <span className="inline-flex h-2 w-2 rounded-full bg-status-ok" aria-hidden="true" />
-              <span className="text-xs font-semibold text-foreground tabular-nums">
-                {onlineAgents} Fleet Runners Online
-              </span>
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   );

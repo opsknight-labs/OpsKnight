@@ -14,7 +14,8 @@ import {
 } from '@/lib/business-services/slo';
 import { cn } from '@/lib/utils';
 import DependencyMiniGraph from './DependencyMiniGraph';
-import HealthBadge, { BS_STATUS_META, CRITICALITY_LABEL } from './HealthBadge';
+import HealthBadge, { BS_STATUS_META } from './HealthBadge';
+import TierBadge from './TierBadge';
 
 const head = 'h-9 px-3 text-left text-xs font-medium text-muted-foreground whitespace-nowrap';
 const cell = 'px-3 py-2.5 align-middle text-sm font-normal';
@@ -326,11 +327,7 @@ function RelatedList({
           <Link href={`/services/business/${item.id}`} className={cn(link, 'min-w-0 truncate')}>
             {item.name}
           </Link>
-          {item.criticality && (
-            <span className="text-xs text-muted-foreground">
-              {CRITICALITY_LABEL[item.criticality]}
-            </span>
-          )}
+          {item.criticality && <TierBadge tier={item.criticality} size="xs" />}
           <span className="ml-auto">
             {item.status ? <HealthBadge status={item.status} /> : <Pending />}
           </span>

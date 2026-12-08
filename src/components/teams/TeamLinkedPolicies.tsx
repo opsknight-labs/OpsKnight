@@ -1,6 +1,5 @@
 import Link from 'next/link';
-import { Card, CardContent } from '@/components/ui/shadcn/card';
-import { Network, ArrowUpRight } from 'lucide-react';
+import { ChevronRight, Network } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
 
@@ -20,48 +19,71 @@ type TeamLinkedPoliciesProps = {
   className?: string;
 };
 
+/** Escalation policies attached to this team's services. */
 export default function TeamLinkedPolicies({ policies, className }: TeamLinkedPoliciesProps) {
   if (policies.length === 0) {
     return (
       <EmptyState
-        icon={<Network className="h-6 w-6 text-muted-foreground/60" />}
-        title="No escalation policies attached"
-        description="Escalation policies attached to this team's services will route incidents to these members."
+        icon={<Network className="h-6 w-6 text-muted-foreground/70" />}
+        title="No escalation policies linked"
+        description="Escalation policies attached to this team's services route incidents to these members."
+        size="sm"
         className={className}
       />
     );
   }
 
   return (
-    <div className={cn('grid grid-cols-1 sm:grid-cols-2 gap-3', className)}>
-      {policies.map(policy => (
-        <Link key={policy.id} href={`/policies/${policy.id}`} className="group">
-          <Card className="overflow-hidden border-border/70 shadow-2xs hover:border-primary/40 hover:shadow-2xs transition-all">
-            <CardContent className="p-3.5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                  <Network className="h-3.5 w-3.5" />
-                </div>
+    <ul
+      className={cn(
+        'divide-y divide-border overflow-hidden rounded-lg border border-border bg-card',
+        className
+      )}
+    >
+      {policies.map(policy => {
+        const steps = policy._count?.steps;
+        const serviceCount = policy.services?.length ?? 0;
+        return (
+          <li key={policy.id}>
+            <Link
+              href={`/policies/${policy.id}`}
+              className="group flex min-h-12 items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-hidden"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground transition-colors group-hover:text-foreground"
+                >
+                  <Network className="h-4 w-4" />
+                </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-xs text-foreground truncate group-hover:text-primary transition-colors">
+                  <p className="truncate text-sm font-medium text-foreground group-hover:underline">
                     {policy.name}
                   </p>
-                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
-                    {policy._count?.steps !== undefined && (
-                      <span>{policy._count.steps} escalation steps</span>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                    {steps !== undefined && (
+                      <span>
+                        {steps} escalation {steps === 1 ? 'step' : 'steps'}
+                      </span>
                     )}
-                    {policy.services && policy.services.length > 0 && (
-                      <span>· {policy.services.length} services</span>
+                    {steps !== undefined && serviceCount > 0 && <span aria-hidden="true">·</span>}
+                    {serviceCount > 0 && (
+                      <span>
+                        {serviceCount} {serviceCount === 1 ? 'service' : 'services'}
+                      </span>
                     )}
-                  </div>
+                  </p>
                 </div>
               </div>
 
-              <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground/60 group-hover:text-primary transition-colors shrink-0" />
-            </CardContent>
-          </Card>
-        </Link>
-      ))}
-    </div>
+              <ChevronRight
+                className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                aria-hidden="true"
+              />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

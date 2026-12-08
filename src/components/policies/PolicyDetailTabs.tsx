@@ -2,7 +2,7 @@
 
 import { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { Layers, Server, Activity, Settings, Lightbulb } from 'lucide-react';
+import { Layers, Server, Activity, Settings, Lightbulb, GitBranch } from 'lucide-react';
 
 export type PolicyDetailTab =
   'steps' | 'services' | 'insights' | 'activity' | 'settings' | 'dependencies';
@@ -50,7 +50,7 @@ export default function PolicyDetailTabs({
       count: serviceCount,
     },
     ...(dependencies
-      ? [{ id: 'dependencies', label: 'Dependencies', icon: <Layers className="h-4 w-4" /> }]
+      ? [{ id: 'dependencies', label: 'Dependencies', icon: <GitBranch className="h-4 w-4" /> }]
       : []),
     ...(showInsights
       ? [

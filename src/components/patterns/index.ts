@@ -37,8 +37,11 @@ export {
   DetailPageSkeleton,
   SettingsPageSkeleton,
   DashboardPageSkeleton,
+  DashboardCockpitSkeleton,
+  IncidentDetailSkeleton,
   LogPageSkeleton,
 } from './Skeletons';
+export { default as GraphSkeleton } from '../service-graph/GraphSkeleton';
 export { toneClasses, type ToneKey } from './status-tone';
 export {
   DirectoryHeader,

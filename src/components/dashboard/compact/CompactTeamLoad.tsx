@@ -112,18 +112,23 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
                 </span>
               </div>
               {/* Count badge */}
-              <div
-                className={cn(
-                  'min-w-5 rounded-full border px-2 py-0.5 text-center text-2xs font-semibold tabular-nums',
-                  loadTone.soft
+              <div className="flex items-center gap-1.5">
+                {assignee.count >= 5 && (
+                  <span className="text-[10px] font-medium text-status-critical">Overloaded</span>
                 )}
-                aria-label={`${assignee.count} incidents`}
-              >
-                {assignee.count}
+                <div
+                  className={cn(
+                    'min-w-5 rounded-full border px-2 py-0.5 text-center text-2xs font-semibold tabular-nums',
+                    loadTone.soft
+                  )}
+                  aria-label={`${assignee.count} incidents`}
+                >
+                  {assignee.count}
+                </div>
               </div>
             </div>
             {/* Relative workload bar with threshold tone */}
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted/80">
               <div
                 className={cn(
                   'h-full rounded-full transition-[width] duration-200',

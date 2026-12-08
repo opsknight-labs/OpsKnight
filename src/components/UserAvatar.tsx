@@ -2,6 +2,7 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/shadcn/avatar';
 import { useUserAvatarSafe } from '@/hooks/useUserAvatar';
+import { resolveUserAvatarUrl } from '@/lib/avatar';
 import { cn } from '@/lib/utils';
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
@@ -103,8 +104,9 @@ export default function UserAvatar({
   fallbackClassName,
   'aria-hidden': ariaHidden,
 }: UserAvatarProps) {
-  const contextAvatarUrl = useUserAvatarSafe(userId, gender, name, directAvatarUrl);
-  const avatarUrl = directAvatarUrl || contextAvatarUrl;
+  const resolvedDirectAvatar = resolveUserAvatarUrl(directAvatarUrl, name, userId || name);
+  const contextAvatarUrl = useUserAvatarSafe(userId, gender, name, resolvedDirectAvatar);
+  const avatarUrl = resolvedDirectAvatar || contextAvatarUrl;
   const sizeConfig = SIZE_CLASSES.get(size) ?? { container: 'h-10 w-10', text: 'text-xs' };
   const palette = getAvatarPalette(name || userId);
 

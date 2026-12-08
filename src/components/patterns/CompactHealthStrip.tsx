@@ -2,13 +2,7 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  ChevronDown,
-  Settings2,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, Settings2 } from 'lucide-react';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { toneClasses, type ToneKey } from '@/components/patterns/status-tone';
 import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
@@ -96,7 +90,7 @@ export default function CompactHealthStrip({
           </h3>
           <span
             className={cn(
-              'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
+              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
               badgeTone.soft
             )}
           >
@@ -130,7 +124,7 @@ export default function CompactHealthStrip({
                 </>
               );
               const chipClass =
-                'inline-flex max-w-full items-center gap-1.5 rounded border border-border/80 bg-muted/30 px-2 py-0.5 text-xs transition-colors';
+                'inline-flex max-w-full items-center gap-1.5 rounded-md border border-border/80 bg-muted/30 px-2 py-0.5 text-xs transition-colors';
               return finding.href ? (
                 <Link
                   key={finding.id}

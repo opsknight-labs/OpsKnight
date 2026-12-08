@@ -1,6 +1,6 @@
-import { Crown } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
-import { Badge } from '@/components/ui/shadcn/badge';
+import { toneClasses } from '@/components/patterns';
 import { cn } from '@/lib/utils';
 
 type TeamLeadBadgeProps = {
@@ -15,19 +15,20 @@ type TeamLeadBadgeProps = {
   size?: 'sm' | 'md';
 };
 
+/** Lead avatar + name pill, or an elevated "No lead" indicator when unassigned. */
 export default function TeamLeadBadge({ lead, className, size = 'sm' }: TeamLeadBadgeProps) {
   if (!lead) {
     return (
-      <Badge
-        variant="outline"
-        size="xs"
+      <span
         className={cn(
-          'text-2xs font-medium text-muted-foreground/70 border-dashed bg-muted/20 shrink-0',
+          'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-semibold',
+          toneClasses('elevated').soft,
           className
         )}
       >
+        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
         No lead
-      </Badge>
+      </span>
     );
   }
 
@@ -36,8 +37,8 @@ export default function TeamLeadBadge({ lead, className, size = 'sm' }: TeamLead
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/30 py-0.5 pl-0.5 pr-2 shrink-0 shadow-2xs',
-        isSmall ? 'text-2xs' : 'text-xs',
+        'inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 py-0.5 pl-0.5 pr-2.5 shrink-0',
+        isSmall ? 'text-xs' : 'text-xs',
         className
       )}
     >
@@ -48,15 +49,12 @@ export default function TeamLeadBadge({ lead, className, size = 'sm' }: TeamLead
         gender={lead.gender}
         size="xs"
         aria-hidden
-        className={cn(isSmall ? 'h-5 w-5' : 'h-6 w-6', 'ring-1 ring-primary/20 shrink-0')}
+        className={cn(isSmall ? 'h-5 w-5' : 'h-6 w-6', 'shrink-0')}
       />
-      <span className="font-semibold text-foreground truncate max-w-[100px] sm:max-w-[130px]">
+      <span className="truncate font-medium text-foreground max-w-[140px] sm:max-w-[180px]">
         {lead.name}
       </span>
-      <span className="flex items-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 rounded ring-1 ring-inset ring-primary/20 shrink-0">
-        <Crown className="h-2.5 w-2.5" />
-        Lead
-      </span>
+      <span className="shrink-0 text-[11px] text-muted-foreground">· Lead</span>
     </div>
   );
 }

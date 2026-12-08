@@ -24,10 +24,14 @@ import {
 } from '@/components/ui/shadcn/sheet';
 import { Clock, Plus } from 'lucide-react';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
+import { toneClasses } from '@/components/patterns';
+import { cn } from '@/lib/utils';
 import PolicyTargetCombobox from '@/components/policies/PolicyTargetCombobox';
 import EscalationConditionsEditor, {
   type EditableEscalationCondition,
 } from '@/components/policies/EscalationConditionsEditor';
+
+const DELAY_PRESETS = [0, 5, 10, 15, 30] as const;
 
 type PolicyStepCreateFormProps = {
   policyId: string;
@@ -56,11 +60,15 @@ export default function PolicyStepCreateForm({
   const [targetType, setTargetType] = useState<'USER' | 'TEAM' | 'SCHEDULE'>('USER');
   const [conditions, setConditions] = useState<EditableEscalationCondition[]>([]);
   const [targetId, setTargetId] = useState('');
+  const [delayMinutes, setDelayMinutes] = useState(0);
+  const [notifyOnlyTeamLead, setNotifyOnlyTeamLead] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     formData.set('conditions', JSON.stringify(conditions));
+    formData.set('delayMinutes', String(delayMinutes));
+    formData.set('notifyOnlyTeamLead', notifyOnlyTeamLead ? 'true' : 'false');
     startTransition(async () => {
       try {
         const result = await addStep(policyId, formData);
@@ -83,6 +91,8 @@ export default function PolicyStepCreateForm({
     if (next) {
       setTargetType('USER');
       setTargetId('');
+      setDelayMinutes(0);
+      setNotifyOnlyTeamLead(false);
       setConditions([]);
     }
   };
@@ -90,7 +100,7 @@ export default function PolicyStepCreateForm({
   return (
     <Sheet open={showForm} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
-        <Button type="button" size="sm" className="h-9 gap-1.5">
+        <Button type="button" size="sm" className="h-8 gap-1.5 text-xs">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           Add Escalation Step
         </Button>
@@ -112,38 +122,45 @@ export default function PolicyStepCreateForm({
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-            <div className="space-y-2">
-              <Label>Target Type</Label>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Target Type</Label>
               <Select
                 name="targetType"
                 value={targetType}
                 onValueChange={(val: 'USER' | 'TEAM' | 'SCHEDULE') => {
                   setTargetType(val);
                   setTargetId('');
+                  if (val !== 'TEAM') setNotifyOnlyTeamLead(false);
                 }}
                 disabled={isPending}
               >
-                <SelectTrigger className="bg-card">
+                <SelectTrigger className="h-9 bg-card text-xs">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="USER">User</SelectItem>
-                  <SelectItem value="TEAM">Team</SelectItem>
-                  <SelectItem value="SCHEDULE">Schedule (On-Call)</SelectItem>
+                  <SelectItem value="USER" className="text-xs">
+                    Specific User
+                  </SelectItem>
+                  <SelectItem value="TEAM" className="text-xs">
+                    Team
+                  </SelectItem>
+                  <SelectItem value="SCHEDULE" className="text-xs">
+                    On-Call Schedule
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                {targetType === 'USER' && 'Notify a specific user'}
-                {targetType === 'TEAM' && 'Notify all members of a team'}
-                {targetType === 'SCHEDULE' && 'Notify the user currently on-call'}
+                {targetType === 'USER' && 'Page an individual responder'}
+                {targetType === 'TEAM' && 'Page members of an operational team'}
+                {targetType === 'SCHEDULE' && 'Page the responder currently on call'}
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label className="text-xs font-semibold">
-                {targetType === 'USER' && 'Assignee User (Searchable)'}
-                {targetType === 'TEAM' && 'Target Team (Searchable)'}
-                {targetType === 'SCHEDULE' && 'Target On-Call Schedule (Searchable)'}
+                {targetType === 'USER' && 'Responder'}
+                {targetType === 'TEAM' && 'Team'}
+                {targetType === 'SCHEDULE' && 'On-Call Schedule'}
               </Label>
 
               {targetType === 'USER' && (
@@ -158,14 +175,30 @@ export default function PolicyStepCreateForm({
               )}
 
               {targetType === 'TEAM' && (
-                <PolicyTargetCombobox
-                  targetType="TEAM"
-                  name="targetTeamId"
-                  onSelect={setTargetId}
-                  teams={teams}
-                  disabled={isPending}
-                  required
-                />
+                <div className="space-y-2.5">
+                  <PolicyTargetCombobox
+                    targetType="TEAM"
+                    name="targetTeamId"
+                    onSelect={setTargetId}
+                    teams={teams}
+                    disabled={isPending}
+                    required
+                  />
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <Checkbox
+                      id="create-notifyOnlyTeamLead"
+                      checked={notifyOnlyTeamLead}
+                      onCheckedChange={checked => setNotifyOnlyTeamLead(Boolean(checked))}
+                      disabled={isPending}
+                    />
+                    <label
+                      htmlFor="create-notifyOnlyTeamLead"
+                      className="cursor-pointer text-xs text-muted-foreground"
+                    >
+                      Only notify the team lead instead of all team members
+                    </label>
+                  </div>
+                </div>
               )}
 
               {targetType === 'SCHEDULE' && (
@@ -178,27 +211,45 @@ export default function PolicyStepCreateForm({
                     disabled={isPending}
                     required
                   />
-                  <p className="text-xs text-amber-700 dark:text-amber-300">
-                    Schedule timezone is authoritative. Changing it can shift coverage.
+                  <p className={cn('text-xs', toneClasses('elevated').text)}>
+                    Schedule timezone controls shift handoff timing.
                   </p>
                 </div>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label>Delay (minutes)</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Wait Time (Minutes)</Label>
+                <span className="text-xs font-semibold text-primary">
+                  {delayMinutes === 0 ? 'Immediately' : `+${delayMinutes}m wait`}
+                </span>
+              </div>
               <Input
                 name="delayMinutes"
                 type="number"
                 min="0"
-                defaultValue="0"
+                value={delayMinutes}
+                onChange={e => setDelayMinutes(Math.max(0, parseInt(e.target.value, 10) || 0))}
                 required
                 disabled={isPending}
-                className="bg-card"
+                className="h-9 bg-card text-xs tabular-nums"
               />
-              <p className="text-xs text-muted-foreground">
-                Wait time before this step is executed. Use 0 for immediate.
-              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {DELAY_PRESETS.map(preset => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant={delayMinutes === preset ? 'default' : 'outline'}
+                    onClick={() => setDelayMinutes(preset)}
+                    disabled={isPending}
+                    className="h-7 rounded-md px-2.5 text-xs"
+                  >
+                    {preset === 0 ? '0m (Immediate)' : `${preset}m`}
+                  </Button>
+                ))}
+              </div>
             </div>
 
             <EscalationConditionsEditor
@@ -208,7 +259,7 @@ export default function PolicyStepCreateForm({
             />
 
             <div className="space-y-2">
-              <Label>Notification Channels</Label>
+              <Label className="text-xs font-semibold">Notification Channels</Label>
               <input type="hidden" name="notificationChannelsSubmitted" value="true" />
               <div className="grid grid-cols-2 gap-2 text-xs">
                 {[
@@ -218,7 +269,7 @@ export default function PolicyStepCreateForm({
                   ['PUSH', 'Push'],
                   ['WHATSAPP', 'WhatsApp'],
                 ].map(([value, label]) => (
-                  <label key={value} className="flex min-h-9 items-center gap-2">
+                  <label key={value} className="flex min-h-8 items-center gap-2">
                     <Checkbox name="notificationChannels" value={value} defaultChecked />
                     {label}
                   </label>
@@ -230,7 +281,7 @@ export default function PolicyStepCreateForm({
             </div>
           </div>
 
-          <SheetFooter className="border-t border-border bg-card px-6 py-4 flex-row gap-2">
+          <SheetFooter className="flex-row gap-2 border-t border-border bg-card px-6 py-4">
             <Button
               type="button"
               variant="outline"

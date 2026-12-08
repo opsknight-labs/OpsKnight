@@ -49,11 +49,8 @@ import { pageHeaderActionClass, pageHeaderBadgeClass } from '@/components/patter
 import { Button } from '@/components/ui/shadcn/button';
 import DetailTabs from '@/components/ui/DetailTabs';
 import BusinessServiceFollowButton from '@/components/service/BusinessServiceFollowButton';
-import HealthBadge, {
-  CRITICALITY_HINT,
-  CRITICALITY_LABEL,
-  LIFECYCLE_LABEL,
-} from '@/components/business-service/HealthBadge';
+import HealthBadge, { LIFECYCLE_LABEL } from '@/components/business-service/HealthBadge';
+import TierBadge from '@/components/business-service/TierBadge';
 import HealthUnavailable from '@/components/business-service/HealthUnavailable';
 import ImpactTimeline from '@/components/business-service/ImpactTimeline';
 import CustomerImpactPanel from '@/components/business-service/CustomerImpactPanel';
@@ -844,11 +841,7 @@ export default async function BusinessServiceOverviewPage({
             ) : (
               <span className={pageHeaderBadgeClass}>Health unavailable</span>
             )}
-            {item.criticality && (
-              <span className={pageHeaderBadgeClass} title={CRITICALITY_HINT[item.criticality]}>
-                {CRITICALITY_LABEL[item.criticality]} · {CRITICALITY_HINT[item.criticality]}
-              </span>
-            )}
+            {item.criticality && <TierBadge tier={item.criticality} size="sm" showHint />}
             {item.lifecycle !== 'ACTIVE' && (
               <span className={pageHeaderBadgeClass}>{LIFECYCLE_LABEL[item.lifecycle]}</span>
             )}

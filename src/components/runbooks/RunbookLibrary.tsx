@@ -59,7 +59,13 @@ function tagsValidationMessage(tags: string[]): string {
   return '';
 }
 
-export function CreateRunbookDialog({ teams = [] }: { teams?: RunbookTeamOption[] }) {
+export function CreateRunbookDialog({
+  teams = [],
+  triggerClassName,
+}: {
+  teams?: RunbookTeamOption[];
+  triggerClassName?: string;
+}) {
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [customSlug, setCustomSlug] = useState(false);
@@ -72,7 +78,7 @@ export function CreateRunbookDialog({ teams = [] }: { teams?: RunbookTeamOption[
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button className="gap-1.5 bg-zinc-100 text-zinc-950 hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100 font-semibold shadow-2xs">
+        <Button className={triggerClassName ?? 'gap-1.5 font-semibold shadow-2xs'}>
           <Plus className="h-4 w-4" />
           <span>New Runbook</span>
         </Button>

@@ -276,7 +276,7 @@ export default function Sidebar({
           <Badge
             variant="outline"
             size="xs"
-            className="shrink-0 border-amber-400/40 bg-amber-400/10 text-amber-300"
+            className="shrink-0 rounded-md px-1.5 py-0 text-[10px] font-medium uppercase tracking-wide border-amber-400/25 bg-amber-400/10 text-amber-200/90"
           >
             {item.releaseStage}
           </Badge>
@@ -332,7 +332,7 @@ export default function Sidebar({
               <Badge
                 variant="outline"
                 size="xs"
-                className="border-amber-400/40 bg-amber-400/10 text-amber-300"
+                className="rounded-md px-1.5 py-0 text-[10px] font-medium uppercase tracking-wide border-amber-400/25 bg-amber-400/10 text-amber-200/90"
               >
                 {item.releaseStage}
               </Badge>

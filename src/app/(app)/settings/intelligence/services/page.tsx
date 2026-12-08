@@ -4,6 +4,7 @@ import { IntelligenceGroupHeader } from '@/components/settings/layout/Intelligen
 import { SectionPane, SectionTabWorkspace } from '@/components/settings/layout/SectionTabWorkspace';
 import DependenciesChangesSections from '../_sections/DependenciesChangesSections';
 import { ClearOverrideButton, ServicePolicyForm } from '@/components/settings/ServicePolicyForms';
+import { NoiseModeBadge } from '@/components/service/ServiceIntelligenceBadges';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
@@ -183,13 +184,15 @@ export default async function IntelligenceServicesPage({
                             {row.serviceName}
                           </span>
                         </span>
-                        <span className="flex flex-wrap gap-1.5 sm:gap-2">
+                        <span className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                           <Badge variant={row.effectiveMode === 'OFF' ? 'secondary' : 'default'}>
                             {`Suggestions: ${policyModeWord(row.effectiveMode)}`}
                           </Badge>
-                          <Badge variant="outline">
-                            {`Noise controls: ${noiseModeWord(noiseModeFor(row.serviceId))}`}
-                          </Badge>
+                          <NoiseModeBadge
+                            mode={noiseModeFor(row.serviceId)}
+                            label={`Noise controls: ${noiseModeWord(noiseModeFor(row.serviceId))}`}
+                            showOff
+                          />
                           <Badge variant="outline">{policySourceWord(row.source)}</Badge>
                         </span>
                       </summary>

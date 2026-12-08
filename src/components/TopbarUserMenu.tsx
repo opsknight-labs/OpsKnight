@@ -60,7 +60,7 @@ export default function TopbarUserMenu({
         <Button
           variant="ghost"
           aria-label={name ? `${name} account menu` : 'Account menu'}
-          className="group h-8 rounded-full lg:rounded-lg pl-1 pr-1.5 lg:pl-1.5 lg:pr-2 gap-1.5 border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/[0.22] data-[state=open]:bg-white/[0.12] data-[state=open]:border-white/[0.26] text-zinc-200 hover:text-white transition-colors focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 cursor-pointer"
+          className="group h-8 rounded-lg px-1 sm:px-1.5 lg:px-2 gap-1 sm:gap-1.5 border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/[0.22] data-[state=open]:bg-white/[0.12] data-[state=open]:border-white/[0.26] text-zinc-200 hover:text-white transition-colors focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 cursor-pointer"
         >
           <Avatar className="h-6 w-6 shrink-0 rounded-full border border-white/[0.14]">
             <AvatarImage
@@ -191,7 +191,7 @@ export default function TopbarUserMenu({
         <DropdownMenuSeparator className="my-1" />
         <DropdownMenuItem
           onClick={() => router.push('/auth/signout')}
-          className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 focus:bg-rose-500/10 focus:text-rose-600 dark:focus:text-rose-400 cursor-pointer"
+          className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
         >
           <LogOut className="h-3.5 w-3.5 shrink-0" />
           <span className="flex-1">Sign Out</span>

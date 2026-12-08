@@ -63,13 +63,11 @@ const NotificationList = memo(function NotificationList({
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-        <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex items-center justify-center mb-3">
-          <CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-status-ok-border/40 bg-status-ok-soft">
+          <CheckCircle2 className="h-6 w-6 text-status-ok" aria-hidden="true" />
         </div>
-        <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 mb-0.5">
-          {emptyMessage}
-        </p>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{emptySub}</p>
+        <p className="mb-0.5 text-sm font-semibold text-foreground">{emptyMessage}</p>
+        <p className="text-xs text-muted-foreground">{emptySub}</p>
       </div>
     );
   }
@@ -85,124 +83,114 @@ const NotificationList = memo(function NotificationList({
           <div
             key={notification.id}
             className={cn(
-              'group relative flex items-start gap-3 p-3 rounded-xl border text-left transition-all duration-150 shadow-2xs cursor-pointer',
+              'group relative flex items-stretch rounded-xl border border-border bg-card border-l-[3px] text-left transition-all duration-150 shadow-2xs hover:bg-muted/40',
               notification.unread
                 ? isIncident
-                  ? 'bg-white dark:bg-zinc-900 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/60 border-rose-200 dark:border-rose-900/40 border-l-[3.5px] border-l-rose-500 hover:border-rose-300 dark:hover:border-rose-800/60 hover:shadow-2xs'
+                  ? 'border-l-status-critical'
                   : isService
-                    ? 'bg-white dark:bg-zinc-900 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/60 border-blue-200 dark:border-blue-900/40 border-l-[3.5px] border-l-blue-500 hover:border-blue-300 dark:hover:border-blue-800/60 hover:shadow-2xs'
-                    : 'bg-white dark:bg-zinc-900 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/60 border-purple-200 dark:border-purple-900/40 border-l-[3.5px] border-l-purple-500 hover:border-purple-300 dark:hover:border-purple-800/60 hover:shadow-2xs'
-                : 'bg-white/80 dark:bg-zinc-900/60 hover:bg-white dark:hover:bg-zinc-800/80 border-zinc-200/80 dark:border-zinc-800/80 border-l-[3.5px] border-l-zinc-300 dark:border-l-zinc-700 opacity-85 hover:opacity-100'
+                    ? 'border-l-status-info'
+                    : isSchedule
+                      ? 'border-l-status-shift'
+                      : 'border-l-status-elevated'
+                : 'border-l-border opacity-85 hover:opacity-100'
             )}
-            onClick={() => onNavigate(notification)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ' ') onNavigate(notification);
-            }}
           >
-            {/* Type Icon */}
-            <div className="mt-0.5 shrink-0">
-              {isIncident && (
-                <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shadow-2xs">
-                  <AlertTriangle className="h-4 w-4" />
-                </div>
-              )}
-              {isService && (
-                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 flex items-center justify-center shadow-2xs">
-                  <Server className="h-4 w-4" />
-                </div>
-              )}
-              {isSchedule && (
-                <div className="w-8 h-8 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-900/50 text-purple-600 dark:text-purple-400 flex items-center justify-center shadow-2xs">
-                  <CalendarClock className="h-4 w-4" />
-                </div>
-              )}
-              {notification.type === 'system' && (
-                <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shadow-2xs">
-                  <ClipboardCheck className="h-4 w-4" />
-                </div>
-              )}
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className={cn(
-                      'text-[9px] font-mono font-bold tracking-wider uppercase px-1.5 py-0.5 rounded border leading-none shrink-0',
-                      isIncident
-                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-400 dark:border-rose-500/30'
-                        : isService
-                          ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-400 dark:border-blue-500/30'
-                          : 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-400 dark:border-purple-500/30'
-                    )}
-                  >
-                    {isIncident
-                      ? 'Incident'
-                      : isService
-                        ? 'Service'
-                        : isSchedule
-                          ? 'Shift'
-                          : 'System'}
-                  </span>
-                  <p
-                    className={cn(
-                      'text-xs font-semibold leading-snug truncate',
-                      notification.unread
-                        ? 'text-zinc-900 dark:text-zinc-100'
-                        : 'text-zinc-700 dark:text-zinc-300'
-                    )}
-                  >
-                    {notification.title}
-                  </p>
-                </div>
-                {notification.unread && (
-                  <span className="relative flex h-2 w-2 shrink-0">
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
-                  </span>
+            <button
+              type="button"
+              onClick={() => onNavigate(notification)}
+              className="flex flex-1 min-w-0 items-start gap-3 p-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xl cursor-pointer"
+            >
+              {/* Type Icon */}
+              <div className="mt-0.5 shrink-0">
+                {isIncident && (
+                  <div className="w-8 h-8 rounded-lg bg-status-critical-soft border border-status-critical-border/25 text-status-critical-deep dark:bg-status-critical/12 dark:text-rose-300 flex items-center justify-center shadow-2xs">
+                    <AlertTriangle className="h-4 w-4" />
+                  </div>
+                )}
+                {isService && (
+                  <div className="w-8 h-8 rounded-lg bg-status-info-soft border border-status-info-border/25 text-status-info-deep dark:bg-status-info/12 dark:text-blue-300 flex items-center justify-center shadow-2xs">
+                    <Server className="h-4 w-4" />
+                  </div>
+                )}
+                {isSchedule && (
+                  <div className="w-8 h-8 rounded-lg bg-status-shift-soft border border-status-shift-border/25 text-status-shift-deep dark:bg-status-shift/12 dark:text-violet-300 flex items-center justify-center shadow-2xs">
+                    <CalendarClock className="h-4 w-4" />
+                  </div>
+                )}
+                {notification.type === 'system' && (
+                  <div className="w-8 h-8 rounded-lg bg-status-elevated-soft border border-status-elevated-border/30 text-status-elevated-deep dark:bg-status-elevated/12 dark:text-amber-300 flex items-center justify-center shadow-2xs">
+                    <ClipboardCheck className="h-4 w-4" />
+                  </div>
                 )}
               </div>
-              <p
-                className={cn(
-                  'text-xs line-clamp-2 leading-relaxed',
-                  notification.unread
-                    ? 'text-zinc-600 dark:text-zinc-400'
-                    : 'text-zinc-500 dark:text-zinc-500'
-                )}
-              >
-                {notification.message}
-              </p>
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[10.5px] text-zinc-400 dark:text-zinc-500 font-mono">
-                  {notification.time}
-                </span>
-                {(notification.incidentId || notification.href) && (
-                  <span
-                    className={cn(
-                      'text-[11px] font-medium inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform',
-                      isIncident
-                        ? 'text-rose-600 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-300'
-                        : isService
-                          ? 'text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300'
-                          : 'text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300'
-                    )}
-                  >
-                    {notification.incidentId ? 'View incident' : 'Open'}{' '}
-                    <ArrowRight className="h-3 w-3" />
-                  </span>
-                )}
-              </div>
-            </div>
 
-            {/* Inline Mark As Read on Hover */}
+              {/* Content */}
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={cn(
+                        'text-2xs font-mono font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded-md border leading-none shrink-0',
+                        isIncident
+                          ? 'bg-status-critical-soft text-status-critical-deep border-status-critical-border/25 dark:bg-status-critical/15 dark:text-rose-300 dark:border-status-critical/30'
+                          : isService
+                            ? 'bg-status-info-soft text-status-info-deep border-status-info-border/25 dark:bg-status-info/15 dark:text-blue-300 dark:border-status-info/30'
+                            : 'bg-status-shift-soft text-status-shift-deep border-status-shift-border/25 dark:bg-status-shift/15 dark:text-violet-300 dark:border-status-shift/30'
+                      )}
+                    >
+                      {isIncident
+                        ? 'Incident'
+                        : isService
+                          ? 'Service'
+                          : isSchedule
+                            ? 'Shift'
+                            : 'System'}
+                    </span>
+                    <p
+                      className={cn(
+                        'text-xs font-semibold leading-snug truncate',
+                        notification.unread ? 'text-foreground' : 'text-muted-foreground'
+                      )}
+                    >
+                      {notification.title}
+                    </p>
+                  </div>
+                  {notification.unread && (
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-status-critical" />
+                    </span>
+                  )}
+                </div>
+                <p
+                  className={cn(
+                    'text-xs line-clamp-2 leading-relaxed',
+                    notification.unread ? 'text-muted-foreground' : 'text-muted-foreground/80'
+                  )}
+                >
+                  {notification.message}
+                </p>
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[10.5px] text-muted-foreground font-mono">
+                    {notification.time}
+                  </span>
+                  {(notification.incidentId || notification.href) && (
+                    <span className="text-[11px] font-medium inline-flex items-center gap-0.5 text-primary group-hover:translate-x-0.5 transition-transform">
+                      {notification.incidentId ? 'View incident' : 'Open'}{' '}
+                      <ArrowRight className="h-3 w-3" />
+                    </span>
+                  )}
+                </div>
+              </div>
+            </button>
+
+            {/* Inline Mark As Read (always reachable via touch or keyboard focus) */}
             {notification.unread && (
               <button
                 type="button"
+                aria-label={`Mark ${notification.title} as read`}
                 title="Mark as read"
                 onClick={e => onMarkAsRead(notification.id, e)}
-                className="opacity-0 group-hover:opacity-100 absolute top-2.5 right-2.5 p-1 rounded-md bg-white hover:bg-zinc-100 dark:bg-zinc-800 dark:hover:bg-zinc-700 border border-zinc-200 dark:border-zinc-700 shadow-2xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white transition-all duration-150 cursor-pointer"
+                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 absolute top-2.5 right-2.5 p-1.5 rounded-md bg-card hover:bg-muted border border-border shadow-2xs text-muted-foreground hover:text-foreground transition-all duration-150 cursor-pointer"
               >
                 <Check className="h-3.5 w-3.5" />
               </button>
@@ -411,31 +399,47 @@ export default function TopbarNotifications() {
     [notifications]
   );
 
+  const badgeText = unreadCount > 99 ? '99+' : String(unreadCount);
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
-          className="relative h-8 w-8 rounded-lg border border-transparent text-zinc-400 hover:border-white/[0.1] hover:bg-white/[0.08] hover:text-zinc-100 transition-colors cursor-pointer"
-        >
-          <Bell className="h-4 w-4" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-4 h-4 px-1 rounded-full text-[10px] font-semibold leading-none bg-rose-600 text-white ring-2 ring-[#09090b] shadow-2xs tabular-nums select-none pointer-events-none">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
+          size={unreadCount > 0 ? 'sm' : 'icon'}
+          aria-label={unreadCount > 0 ? `Notifications (${badgeText} unread)` : 'Notifications'}
+          title={unreadCount > 0 ? `${badgeText} unread notifications` : 'Notifications'}
+          className={cn(
+            'relative h-8 rounded-lg border transition-colors cursor-pointer',
+            unreadCount > 0
+              ? 'w-8 min-[480px]:w-auto min-[480px]:gap-1.5 px-0 min-[480px]:px-2 border-white/[0.1] bg-white/[0.04] text-zinc-200 hover:border-white/[0.18] hover:bg-white/[0.09] hover:text-white'
+              : 'w-8 border-transparent text-zinc-400 hover:border-white/[0.1] hover:bg-white/[0.08] hover:text-zinc-100'
           )}
-          <span className="sr-only">Notifications</span>
+        >
+          <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {unreadCount > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="hidden min-[480px]:inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-semibold leading-none text-white tabular-nums select-none"
+              >
+                {badgeText}
+              </span>
+              <span
+                aria-hidden="true"
+                className="min-[480px]:hidden pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-[#09090b]"
+              />
+            </>
+          )}
         </Button>
       </SheetTrigger>
-      <SheetContent className="w-full sm:max-w-md flex flex-col p-0 bg-zinc-50 dark:bg-zinc-950 text-foreground border-l border-zinc-200 dark:border-zinc-800 shadow-2xl [&>button]:z-50 [&>button]:cursor-pointer [&>button]:text-zinc-400 hover:[&>button]:text-white [&>button]:top-4 [&>button]:right-4.5 [&>button]:rounded-md [&>button]:p-1.5 hover:[&>button]:bg-white/10 [&>button]:transition-colors overflow-hidden">
-        <div className="relative px-5 pt-4 pb-3 bg-linear-to-b from-[#18181b] via-[#121216] to-[#09090b] text-white border-b border-zinc-800/80 shadow-2xs">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.06),transparent_60%)] pointer-events-none" />
+      <SheetContent className="w-full sm:max-w-md flex flex-col p-0 bg-background text-foreground border-l border-border shadow-2xl [&>button]:z-50 [&>button]:cursor-pointer [&>button]:text-zinc-400 hover:[&>button]:text-white [&>button]:top-4 [&>button]:right-4.5 [&>button]:rounded-md [&>button]:p-1.5 hover:[&>button]:bg-white/10 [&>button]:transition-colors overflow-hidden">
+        <div className="ok-inverse-surface relative px-5 pt-4 pb-3 bg-primary text-primary-foreground border-b border-zinc-800/80 shadow-2xs">
           <SheetHeader className="p-0 space-y-0 text-left">
             {/* Top row: Bell Icon + Title + Live badge. Leaves right side completely clear for X button */}
             <div className="flex items-center justify-between pr-12">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-white/10 border border-zinc-700/60 shadow-2xs backdrop-blur-md shrink-0">
+                <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-white/10 border border-zinc-700/60 shadow-2xs shrink-0">
                   <Bell className="h-4 w-4 text-white" />
                 </div>
                 <div className="flex items-center gap-2 min-w-0">
@@ -488,45 +492,42 @@ export default function TopbarNotifications() {
           </SheetHeader>
         </div>
 
-        <Tabs
-          defaultValue="all"
-          className="flex-1 flex flex-col overflow-hidden bg-zinc-50/50 dark:bg-zinc-950"
-        >
-          <div className="px-4 py-2.5 bg-white dark:bg-zinc-900 border-b border-zinc-200/80 dark:border-zinc-800/80">
-            <TabsList className="w-full grid grid-cols-4 h-8 p-0.5 bg-zinc-100 dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg">
+        <Tabs defaultValue="all" className="flex flex-1 flex-col overflow-hidden bg-background">
+          <div className="border-b border-border bg-card px-4 py-2.5">
+            <TabsList className="grid h-8 w-full grid-cols-4 rounded-lg border border-border/80 bg-muted p-0.5">
               <TabsTrigger
                 value="all"
-                className="text-[11px] font-semibold py-1 text-zinc-600 dark:text-zinc-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-900 dark:data-[state=active]:text-white data-[state=active]:shadow-2xs transition-all"
+                className="py-1 text-[11px] font-semibold text-muted-foreground transition-all data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
               >
                 All
               </TabsTrigger>
               <TabsTrigger
                 value="unread"
-                className="text-[11px] font-semibold py-1 gap-1 text-zinc-600 dark:text-zinc-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-900 dark:data-[state=active]:text-white data-[state=active]:shadow-2xs transition-all"
+                className="gap-1 py-1 text-[11px] font-semibold text-muted-foreground transition-all data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
               >
                 Unread
                 {unreadCount > 0 && (
-                  <span className="inline-flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/30 text-[10px] font-bold">
-                    {unreadCount > 99 ? '99+' : unreadCount}
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-status-critical-border/40 bg-status-critical-soft px-1 text-[10px] font-bold tabular-nums text-status-critical">
+                    {badgeText}
                   </span>
                 )}
               </TabsTrigger>
               <TabsTrigger
                 value="incident"
-                className="text-[11px] font-semibold py-1 text-zinc-600 dark:text-zinc-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-900 dark:data-[state=active]:text-white data-[state=active]:shadow-2xs transition-all"
+                className="py-1 text-[11px] font-semibold text-muted-foreground transition-all data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
               >
                 Incidents
               </TabsTrigger>
               <TabsTrigger
                 value="schedule"
-                className="text-[11px] font-semibold py-1 text-zinc-600 dark:text-zinc-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-zinc-900 dark:data-[state=active]:text-white data-[state=active]:shadow-2xs transition-all"
+                className="py-1 text-[11px] font-semibold text-muted-foreground transition-all data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-2xs"
               >
                 Shifts
               </TabsTrigger>
             </TabsList>
           </div>
 
-          <div className="flex-1 overflow-y-auto bg-zinc-50/50 dark:bg-zinc-950">
+          <div className="flex-1 overflow-y-auto bg-background">
             {loading ? (
               <TableRowsSkeleton
                 rows={4}
@@ -576,30 +577,30 @@ export default function TopbarNotifications() {
           </div>
         </Tabs>
 
-        <div className="p-3 border-t border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-between gap-2 shadow-2xs">
+        <div className="flex items-center justify-between gap-2 border-t border-border bg-card p-3 shadow-2xs">
           <Button
             variant="ghost"
             size="sm"
-            className="flex-1 justify-start text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 h-8 cursor-pointer"
+            className="h-8 flex-1 justify-start text-xs text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
             onClick={() => {
               setOpen(false);
               router.push('/settings/notifications/history');
             }}
           >
-            <Archive className="mr-1.5 h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400" />
+            <Archive className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
             History Log
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            className="text-xs text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 h-8 px-2.5 cursor-pointer"
+            className="h-8 px-2.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
             onClick={() => {
               setOpen(false);
               router.push('/settings/profile?tab=notifications');
             }}
             title="Notification Preferences"
           >
-            <Settings2 className="h-3.5 w-3.5 mr-1 text-zinc-500 dark:text-zinc-400" />
+            <Settings2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
             Preferences
           </Button>
         </div>

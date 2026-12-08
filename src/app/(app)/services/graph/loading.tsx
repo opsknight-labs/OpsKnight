@@ -1,5 +1,9 @@
-import { DetailPageSkeleton } from '@/components/patterns';
+import { GraphSkeleton } from '@/components/patterns';
 
 export default function ServiceGraphLoading() {
-  return <DetailPageSkeleton label="Loading service dependency graph" stats={3} tabs={2} />;
+  return (
+    <div className="page-bleed">
+      <GraphSkeleton label="Loading service graph" />
+    </div>
+  );
 }

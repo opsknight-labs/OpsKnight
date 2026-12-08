@@ -853,9 +853,10 @@ function ServicesTableView({
 
                 {/* Service Name */}
                 <td className="py-2.5 px-3.5 font-semibold text-foreground">
-                  <div
+                  <button
+                    type="button"
                     onClick={() => handleToggleService(!isSelected)}
-                    className="flex items-center gap-2 cursor-pointer select-none inline-flex"
+                    className="inline-flex items-center gap-2 rounded-xs text-left cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     title={isSelected ? 'Click to deselect' : 'Click to select and configure'}
                   >
                     <span className="hover:text-primary transition-colors">{service.name}</span>
@@ -865,7 +866,7 @@ function ServicesTableView({
                         Active
                       </Badge>
                     )}
-                  </div>
+                  </button>
                 </td>
 
                 {/* Region Badge */}
@@ -924,14 +925,7 @@ function ServicesTableView({
                       />
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleService(true)}
-                      className="text-muted-foreground/40 hover:text-foreground text-xs cursor-pointer px-1 py-0.5"
-                      title="Click to configure order"
-                    >
-                      -
-                    </button>
+                    <span className="px-1 text-xs text-muted-foreground/50">—</span>
                   )}
                 </td>
 
@@ -966,14 +960,7 @@ function ServicesTableView({
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleService(true)}
-                      className="text-xs text-muted-foreground/50 hover:text-primary transition-colors italic hover:not-italic cursor-pointer"
-                      title="Click to select and include on status page"
-                    >
-                      Excluded (click to configure)
-                    </button>
+                    <span className="text-xs text-muted-foreground/60">Excluded</span>
                   )}
                 </td>
               </tr>

@@ -18,7 +18,7 @@ import { getOidcConfig } from '@/lib/oidc-config';
 import { requiresOidcEmailVerifiedClaim } from '@/lib/oidc-provider';
 import { resolveOidcIdentityForSignIn } from '@/lib/oidc-identity-resolution';
 import { v4 as uuidv4 } from 'uuid';
-import { getDefaultAvatar } from '@/lib/avatar';
+import { getDefaultAvatar, resolveUserAvatarUrl } from '@/lib/avatar';
 import {
   SESSION_TOKEN_COOKIE_NAME,
   CALLBACK_URL_COOKIE_NAME,
@@ -987,9 +987,10 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               (token as AugmentedJWT).tokenVersion ?? 0;
             session.user.name = (token.name as string) || session.user.name;
             session.user.email = (token.email as string) || session.user.email;
-            session.user.avatarUrl = token.avatarUrl;
+            const resolvedAvatar = resolveUserAvatarUrl(token.avatarUrl, token.name, token.sub);
+            session.user.avatarUrl = resolvedAvatar;
             session.user.gender = token.gender;
-            session.user.image = token.avatarUrl || getDefaultAvatar(token.name, token.sub);
+            session.user.image = resolvedAvatar || getDefaultAvatar(token.name, token.sub);
             session.user.sessionId = sessionJti;
           }
           session.sessionId = sessionJti;

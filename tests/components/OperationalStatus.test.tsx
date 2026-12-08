@@ -191,4 +191,23 @@ describe('OperationalStatus', () => {
     fireEvent.click(screen.getByRole('link', { name: /High/i }));
     expect(screen.queryByText(/Active counts exclude/i)).toBeNull();
   });
+
+  it('keeps compact count on medium screens and shows detailed H/M/L breakdown at xl+', () => {
+    render(
+      <OperationalStatus
+        tone="danger"
+        label="Critical Alert"
+        detail="526 critical incidents active"
+        criticalCount={526}
+        mediumCount={17}
+        lowCount={45}
+      />
+    );
+
+    const [compactCount, detailedCount] = screen.getAllByText('526');
+    expect(compactCount.className).toContain('xl:hidden');
+    expect(detailedCount.parentElement?.parentElement?.className).toContain(
+      'hidden xl:inline-flex'
+    );
+  });
 });

@@ -19,7 +19,7 @@ import { formatCountdown, type LiveIncident } from '@/lib/dashboard/live-inciden
  * keeps its room whether the panel sits beside the rail or spans the page.
  */
 export const LIVE_ROW_GRID =
-  '[@container(min-width:40rem)]:grid-cols-[5.75rem_minmax(0,1fr)_7.5rem_minmax(0,7rem)_7.75rem] [@container(min-width:50rem)]:grid-cols-[5.75rem_minmax(0,1fr)_7.5rem_6.75rem_minmax(0,8.25rem)_8.25rem]';
+  '[@container(min-width:40rem)]:grid-cols-[5.75rem_minmax(0,1fr)_7.5rem_minmax(0,7rem)_7.75rem] [@container(min-width:50rem)]:grid-cols-[5.75rem_minmax(0,1fr)_7.5rem_8.75rem_minmax(0,7.75rem)_8rem]';
 export const LIVE_ROW_GRID_TV = 'md:grid-cols-[6.5em_minmax(0,1fr)_7.5em_9.5em_minmax(0,10em)]';
 
 const HOUR = 3_600_000;
@@ -83,7 +83,7 @@ export function SlaChip({
       <span
         className={cn(
           textSize,
-          'whitespace-nowrap font-mono font-medium tabular-nums',
+          'max-w-full truncate whitespace-nowrap font-mono font-medium tabular-nums',
           toneClasses('critical').text
         )}
         data-testid="live-sla-chip"
@@ -420,7 +420,10 @@ export const LiveIncidentRow = memo(function LiveIncidentRow({
           )}
         </span>
         <span
-          className={cn('hidden min-w-0', tv ? 'md:block' : '[@container(min-width:50rem)]:block')}
+          className={cn(
+            'hidden min-w-0 overflow-hidden',
+            tv ? 'md:block' : '[@container(min-width:50rem)]:block'
+          )}
         >
           <SlaChip incident={incident} now={now} size={tv ? 'tv' : 'sm'} />
         </span>

@@ -527,7 +527,7 @@ export default function PostmortemDetailView({
                 <div
                   key={item.id}
                   className={cn(
-                    'p-3.5 bg-card rounded-lg border-2 border-l-4 shadow-2xs transition-all',
+                    'p-3.5 bg-card rounded-lg border border-border border-l-[3px] shadow-2xs transition-colors',
                     statusCfg.border
                   )}
                 >

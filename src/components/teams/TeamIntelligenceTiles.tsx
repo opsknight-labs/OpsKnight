@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils';
 function Tile({
   id,
   icon,
+  iconClass,
   title,
   period,
   children,
@@ -28,6 +29,7 @@ function Tile({
 }: {
   id: string;
   icon: ReactNode;
+  iconClass?: string;
   title: string;
   period: string;
   children: ReactNode;
@@ -38,16 +40,19 @@ function Tile({
     <section
       aria-labelledby={`${id}-title`}
       data-testid={id}
-      className="min-w-0 space-y-3 rounded-xl border border-border/70 bg-card p-4 shadow-2xs"
+      className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs"
     >
-      <header className="flex items-center gap-2">
+      <header className="flex items-center gap-2.5">
         <span
           aria-hidden="true"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-status-shift/15 text-status-shift"
+          className={cn(
+            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md border',
+            iconClass ?? 'border-border/80 bg-muted/40 text-muted-foreground'
+          )}
         >
           {icon}
         </span>
-        <h3 id={`${id}-title`} className="text-sm font-semibold">
+        <h3 id={`${id}-title`} className="text-sm font-semibold text-foreground">
           {title}
         </h3>
         <span className="ml-auto text-2xs text-muted-foreground">{period}</span>
@@ -56,7 +61,7 @@ function Tile({
       {href && linkLabel && (
         <Link
           href={href}
-          className="inline-flex min-h-11 items-center text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+          className="inline-flex min-h-9 items-center text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           {linkLabel}
         </Link>
@@ -90,6 +95,7 @@ function AiUsage({ tile, canManage }: { tile: TeamAiUsageTile; canManage: boolea
     <Tile
       id="team-ai-usage"
       icon={<Sparkles className="h-3.5 w-3.5" />}
+      iconClass="border-status-shift/25 bg-status-shift/10 text-status-shift"
       title="AI usage"
       period="today (UTC)"
       href={canManage ? '/settings/intelligence/evaluation#ai-spend' : undefined}

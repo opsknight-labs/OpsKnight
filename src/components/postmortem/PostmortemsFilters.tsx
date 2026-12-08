@@ -204,39 +204,6 @@ export default function PostmortemsFilters({
       onClearAll={handleReset}
       filters={
         <>
-          <FilterField label="Status" htmlFor="postmortem-filter-status">
-            <Select
-              value={currentStatus || 'ALL'}
-              onValueChange={val => updateParam('status', val)}
-            >
-              <SelectTrigger id="postmortem-filter-status" className="h-9 w-[145px] text-sm">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Statuses</SelectItem>
-                <SelectItem value="PUBLISHED">Published</SelectItem>
-                {canViewDrafts && <SelectItem value="DRAFT">Drafts</SelectItem>}
-                {canViewDrafts && <SelectItem value="ARCHIVED">Archived</SelectItem>}
-              </SelectContent>
-            </Select>
-          </FilterField>
-
-          <FilterField label="Visibility" htmlFor="postmortem-filter-visibility">
-            <Select
-              value={currentVisibility || 'ALL'}
-              onValueChange={val => updateParam('visibility', val)}
-            >
-              <SelectTrigger id="postmortem-filter-visibility" className="h-9 w-[145px] text-sm">
-                <SelectValue placeholder="Visibility" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All Visibility</SelectItem>
-                <SelectItem value="PUBLIC">Public</SelectItem>
-                <SelectItem value="PRIVATE">Private</SelectItem>
-              </SelectContent>
-            </Select>
-          </FilterField>
-
           {services.length > 0 && (
             <FilterField label="Service" htmlFor="postmortem-filter-service">
               <Select

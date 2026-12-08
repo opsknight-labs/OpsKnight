@@ -16,12 +16,12 @@ export type BadgeSize = 'xs' | 'sm' | 'md';
 
 /** Shared pill geometry for StatusBadge and SeverityBadge. */
 export const BADGE_BASE_CLASS =
-  'inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-full border font-semibold leading-none';
+  'inline-flex max-w-full shrink-0 items-center whitespace-nowrap rounded-full border font-semibold leading-none tracking-[-0.005em] transition-colors';
 
 export const BADGE_SIZE_CLASS: Record<BadgeSize, string> = {
-  xs: 'h-5 gap-1 px-1.5 text-2xs [&_svg]:h-3 [&_svg]:w-3',
-  sm: 'h-6 gap-1 px-2 text-2xs [&_svg]:h-3.5 [&_svg]:w-3.5',
-  md: 'h-7 gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5',
+  xs: 'h-5 gap-1 px-2 text-2xs [&_svg]:h-3 [&_svg]:w-3',
+  sm: 'h-5.5 gap-1.5 px-2 text-[11px] [&_svg]:h-3 [&_svg]:w-3',
+  md: 'h-6.5 gap-1.5 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5',
 };
 
 export function badgeSizeClass(size: BadgeSize): string {

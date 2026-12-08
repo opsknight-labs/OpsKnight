@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Eye } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import {
   DirectoryHeader,
   DirectoryTable,
@@ -178,24 +178,12 @@ const buildColumns = (timeZone: string): readonly DirectoryColumn<AlertListRow>[
 ];
 
 /** Phone row: summary as a 44 px target, then service, severity, time, decision and the incident link. */
-function mobileRow(row: AlertListRow, timeZone: string, onInspect: (row: AlertListRow) => void) {
+function mobileRow(row: AlertListRow, timeZone: string) {
   return (
     <div className="min-w-0 space-y-1">
-      <div className="flex items-start justify-between gap-2">
-        <Link href={`/alerts/${encodeURIComponent(row.id)}`} className={listLinkClass}>
-          {row.summary}
-        </Link>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onInspect(row)}
-          aria-label={`Inspect alert ${row.summary}`}
-          className="h-11 w-11 shrink-0 p-0 text-muted-foreground hover:text-foreground"
-        >
-          <Eye className="h-4 w-4" aria-hidden="true" />
-        </Button>
-      </div>
+      <Link href={`/alerts/${encodeURIComponent(row.id)}`} className={listLinkClass}>
+        {row.summary}
+      </Link>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="wrap-break-word">{row.serviceName}</span>
         <SeverityChip severity={row.severity} />
@@ -250,20 +238,8 @@ export default function AlertsTable({
           hiddenColumns={columns.hidden}
           label="Alerts, newest first"
           onInspect={setInspected}
-          rowActions={row => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setInspected(row)}
-              aria-label={`Inspect alert ${row.summary}`}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Inspect</span>
-            </Button>
-          )}
-          mobileRow={row => mobileRow(row, timeZone, setInspected)}
+          inspectLabel={row => `Inspect alert ${row.summary}`}
+          mobileRow={row => mobileRow(row, timeZone)}
         />
       )}
       {footer}

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import prisma from '@/lib/prisma';
+import { loadEnabledStatusPages } from '@/lib/app-shell-context';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
 import { getCoverageGapSummary } from '@/lib/dashboard/live-incidents';
 import { readStatusPageSnapshot } from '@/lib/status-pages/snapshot';
@@ -206,9 +207,7 @@ const SEVERITY_RANK: Record<StatusPageSeverity, number> = {
 
 /** Worst enabled status page, from the published snapshot (one primary-key read per page, max 10). */
 async function getWorstStatusPage(isAdmin: boolean): Promise<WorkspaceHealth['statusPage']> {
-  const pages = await prisma.statusPage
-    .findMany({ where: { enabled: true }, select: { id: true, name: true }, take: 10 })
-    .catch(() => []);
+  const pages = (await loadEnabledStatusPages().catch(() => [])).slice(0, 10);
   const snapshots = await Promise.all(
     pages.map(async page => ({
       name: page.name,

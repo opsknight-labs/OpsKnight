@@ -518,9 +518,7 @@ export default function LiveIncidentsPanel({
           data-testid="live-window-note"
           title="Headline counters are read from the database. Filtered totals, facet counts and SLA signals are derived from the newest incidents plus older critical, unowned, escalating and SLA-imminent ones, so they can be incomplete."
         >
-          Working window of {snapshot.workingSet.toLocaleString()} · counters{' '}
-          {snapshot.accuracy?.counters ?? 'window'} · filtered{' '}
-          {snapshot.accuracy?.filtered ?? 'window'} · SLA {snapshot.accuracy?.sla ?? 'window'}
+          Showing newest {snapshot.workingSet.toLocaleString()} active incidents
         </span>
       )}
       {snapshot && snapshot.accuracy?.trend === 'capped' && (
@@ -573,7 +571,7 @@ export default function LiveIncidentsPanel({
                   : `${total.toLocaleString()} of ${(snapshot?.summary.active ?? total).toLocaleString()}`}
               </Badge>
             </div>
-            <div className="ml-auto flex min-w-0 flex-1 basis-full flex-wrap items-center justify-start gap-1.5 sm:min-w-[520px] sm:justify-end sm:basis-[540px] sm:flex-nowrap">
+            <div className="ml-auto flex min-w-0 flex-1 basis-full flex-wrap items-center justify-start gap-1.5 sm:basis-auto sm:justify-end sm:flex-nowrap">
               <LiveToolbar services={services} teams={teams} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>

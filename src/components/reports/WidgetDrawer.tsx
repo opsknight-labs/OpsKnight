@@ -187,7 +187,7 @@ export default function WidgetDrawer({
           <SheetDescription>
             {draft
               ? entry?.description
-              : `${visible.length - 1} metrics from incidents, on-call, SLOs, business services, AIOps, Squire, runbooks and status pages.`}
+              : `${visible.length - 1} metrics from incidents, on-call, SLOs, business services, alerts, automated insights, runbooks and status pages.`}
           </SheetDescription>
         </SheetHeader>
 

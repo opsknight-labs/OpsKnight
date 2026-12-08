@@ -2,7 +2,7 @@
 
 import { type ReactNode } from 'react';
 import DetailTabs, { DetailTabContent } from '@/components/ui/DetailTabs';
-import { LayoutDashboard, Users, Shield, AlertTriangle, Activity, Settings2 } from 'lucide-react';
+import { LayoutDashboard, Users, Server, AlertTriangle, Activity, Settings2 } from 'lucide-react';
 
 export type TeamDetailTab =
   'overview' | 'members' | 'services' | 'incidents' | 'activity' | 'settings';
@@ -47,7 +47,7 @@ export default function TeamDetailTabs({
     {
       id: 'services',
       label: 'Services',
-      icon: <Shield className="h-3.5 w-3.5" />,
+      icon: <Server className="h-3.5 w-3.5" />,
       count: serviceCount > 0 ? serviceCount : undefined,
     },
     {

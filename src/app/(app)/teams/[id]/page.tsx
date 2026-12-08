@@ -13,9 +13,15 @@ import {
   getCurrentUser,
   getUserPermissions,
 } from '@/lib/rbac';
+import { activeIncidentStatuses } from '@/lib/incident-status';
+import { getActiveOnCallShifts } from '@/lib/oncall-shifts';
 import { formatDateTime, getUserTimeZone } from '@/lib/timezone';
+import { PageHeader } from '@/components/patterns';
+import { pageHeaderActionClass, pageHeaderBadgeClass } from '@/components/patterns/PageHeader';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import StatusBadge from '@/components/incident/StatusBadge';
 import EmptyState from '@/components/ui/EmptyState';
+import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
 import {
   addTeamMember,
@@ -27,41 +33,36 @@ import {
   updateTeamMemberNotifications,
   updateTeamMemberRole,
 } from '../actions';
-import TeamLeadBadge from '@/components/teams/TeamLeadBadge';
-import TeamAvatarStack from '@/components/teams/TeamAvatarStack';
 import TeamOwnedServicesGrid from '@/components/teams/TeamOwnedServicesGrid';
 import TeamActivityTimeline from '@/components/teams/TeamActivityTimeline';
 import TeamMemberRosterTable from '@/components/teams/TeamMemberRosterTable';
 import TeamMemberAddModal from '@/components/teams/TeamMemberAddModal';
 import TeamAssignServicesModal from '@/components/teams/TeamAssignServicesModal';
-import TeamLinkedPolicies from '@/components/teams/TeamLinkedPolicies';
 import TeamDetailTabs from '@/components/teams/TeamDetailTabs';
 import TeamIntelligenceTilesSection from '@/components/teams/TeamIntelligenceTilesSection';
 import TeamHealthBanner from '@/components/teams/TeamHealthBanner';
 import { explainTeamAction } from '../helper-actions';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
-import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
+import TeamOverviewWorkspace from '@/components/teams/TeamOverviewWorkspace';
+import type {
+  TeamOverviewEscalationStep,
+  TeamOverviewPolicy,
+  TeamOverviewService,
+} from '@/components/teams/team-overview-types';
+import { cn } from '@/lib/utils';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/shadcn/card';
-import { Badge } from '@/components/ui/shadcn/badge';
-import {
-  Users,
-  Shield,
-  UserCheck,
-  CheckCircle2,
-  Crown,
   Activity,
   AlertTriangle,
   ArrowUpRight,
+  CheckCircle2,
   Clock,
-  Network,
+  Flame,
+  Server,
+  Settings,
   Settings2,
+  UserCheck,
+  Users,
 } from 'lucide-react';
 import EditTeamForm from './EditTeamForm';
 import DeleteTeamCard from './DeleteTeamCard';
@@ -76,6 +77,10 @@ type TeamDetailPageProps = {
   params: Promise<{ id: string }>;
   searchParams?: Promise<{ tab?: string }>;
 };
+
+function plural(count: number, word: string, pluralWord = `${word}s`) {
+  return `${count} ${count === 1 ? word : pluralWord}`;
+}
 
 export default async function TeamDetailPage({ params, searchParams }: TeamDetailPageProps) {
   await requirePageAccess('/teams/[id]');
@@ -92,6 +97,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
     notFound();
   }
 
+  const activeStatuses = activeIncidentStatuses();
   const [team, permissions, activeIncidentsCount] = await Promise.all([
     prisma.team.findUnique({
       where: { id },
@@ -129,11 +135,32 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
             name: true,
             description: true,
             status: true,
+            slaTier: true,
             policy: {
               select: {
                 id: true,
                 name: true,
+                steps: {
+                  orderBy: { stepOrder: 'asc' },
+                  select: {
+                    id: true,
+                    stepOrder: true,
+                    delayMinutes: true,
+                    targetType: true,
+                    notifyOnlyTeamLead: true,
+                    targetUser: { select: { id: true, name: true } },
+                    targetTeam: { select: { id: true, name: true } },
+                    targetSchedule: { select: { id: true, name: true } },
+                  },
+                },
                 _count: { select: { steps: true } },
+              },
+            },
+            _count: {
+              select: {
+                incidents: {
+                  where: { status: { in: activeStatuses } },
+                },
               },
             },
           },
@@ -160,6 +187,8 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   }
 
   const ownerCount = team.members.filter(m => m.role === 'OWNER').length;
+  const adminCount = team.members.filter(m => m.role === 'ADMIN').length;
+  const memberOnlyCount = team.members.length - ownerCount - adminCount;
   // The server keeps at least one ACTIVE owner, so the roster's guard counts only active ones.
   const activeOwnerCount = team.members.filter(
     m => m.role === 'OWNER' && m.user.status === 'ACTIVE'
@@ -186,7 +215,30 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const userTimeZone = getUserTimeZone(viewer);
   const canManageAi = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
 
-  const [users, allServices, auditLogs, teamIncidents] = await Promise.all([
+  const now = new Date();
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const scheduleIds = Array.from(
+    new Set(
+      team.services
+        .flatMap(service => service.policy?.steps.map(step => step.targetSchedule?.id) ?? [])
+        .filter((scheduleId): scheduleId is string => Boolean(scheduleId))
+    )
+  );
+  const teamIncidentReadFilter = {
+    AND: [incidentReadWhere(actor), { service: { teamId: id } }],
+  };
+
+  const [
+    users,
+    allServices,
+    auditLogs,
+    teamIncidents,
+    activeOverviewIncidents,
+    activeIncidentBreakdown,
+    unassignedActiveCount,
+    resolvedLast7dCount,
+    activeOnCallShifts,
+  ] = await Promise.all([
     canManageMembers
       ? prisma.user.findMany({
           // Exclude members in the query, so the first page is never all current members.
@@ -225,7 +277,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
       : Promise.resolve([]),
     activeTab === 'incidents'
       ? prisma.incident.findMany({
-          where: { AND: [incidentReadWhere(actor), { service: { teamId: id } }] },
+          where: teamIncidentReadFilter,
           orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
           take: 25,
           select: {
@@ -239,371 +291,457 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
           },
         })
       : Promise.resolve([]),
+    activeTab === 'overview'
+      ? prisma.incident.findMany({
+          where: { ...teamIncidentReadFilter, status: { in: activeStatuses } },
+          orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+          take: 25,
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            urgency: true,
+            createdAt: true,
+            service: { select: { id: true, name: true } },
+            assignee: { select: { id: true, name: true, avatarUrl: true, gender: true } },
+          },
+        })
+      : Promise.resolve([]),
+    activeTab === 'overview'
+      ? prisma.incident.groupBy({
+          by: ['status', 'urgency'],
+          where: { ...teamIncidentReadFilter, status: { in: activeStatuses } },
+          _count: { _all: true },
+        })
+      : Promise.resolve([]),
+    activeTab === 'overview'
+      ? prisma.incident.count({
+          where: { ...teamIncidentReadFilter, status: { in: activeStatuses }, assigneeId: null },
+        })
+      : Promise.resolve(0),
+    activeTab === 'overview'
+      ? prisma.incident.count({
+          where: {
+            ...teamIncidentReadFilter,
+            status: 'RESOLVED',
+            resolvedAt: { gte: sevenDaysAgo },
+          },
+        })
+      : Promise.resolve(0),
+    activeTab === 'overview' && scheduleIds.length > 0
+      ? getActiveOnCallShifts(now, { where: { id: { in: scheduleIds } } }).catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const existingMemberUserIds = new Set(team.members.map(m => m.userId));
   const availableUsers = users.filter(u => !existingMemberUserIds.has(u.id));
-
-  // Available services not currently on this team
   const availableServicesToAssign = allServices.filter(s => s.teamId !== team.id);
+  const liveScheduleIds = new Set(activeOnCallShifts.map(shift => shift.scheduleId));
+  const memberUserById = new Map(team.members.map(member => [member.user.id, member.user]));
 
-  // Extract unique linked escalation policies
-  const policyMap = new Map<string, { id: string; name: string; _count: { steps: number } }>();
+  // Extract unique linked escalation policies with their ordered steps and covered services.
+  const policyMap = new Map<string, TeamOverviewPolicy>();
   team.services.forEach(s => {
-    if (s.policy) {
-      policyMap.set(s.policy.id, s.policy);
+    if (!s.policy) return;
+    const existing = policyMap.get(s.policy.id);
+    if (existing) {
+      existing.services.push({ id: s.id, name: s.name });
+      return;
     }
+
+    const mappedSteps: TeamOverviewEscalationStep[] = s.policy.steps.map(step => {
+      let targetLabel = 'Unassigned target';
+      if (step.targetType === 'SCHEDULE') {
+        targetLabel = step.targetSchedule?.name || 'On-call schedule';
+      } else if (step.targetType === 'TEAM') {
+        const teamLabel = step.targetTeam?.name || team.name;
+        targetLabel = step.notifyOnlyTeamLead ? `${teamLabel} Lead` : teamLabel;
+      } else if (step.targetType === 'USER') {
+        targetLabel = step.targetUser?.name || 'Direct user';
+      }
+
+      return {
+        id: step.id,
+        stepOrder: step.stepOrder,
+        delayMinutes: step.delayMinutes,
+        targetType: step.targetType,
+        targetLabel,
+        hasLiveShift: Boolean(
+          step.targetSchedule?.id && liveScheduleIds.has(step.targetSchedule.id)
+        ),
+      };
+    });
+
+    policyMap.set(s.policy.id, {
+      id: s.policy.id,
+      name: s.policy.name,
+      services: [{ id: s.id, name: s.name }],
+      steps: mappedSteps,
+    });
   });
   const linkedPolicies = Array.from(policyMap.values());
 
+  const ownedServices = team.services.map(service => ({
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    status: service.status,
+    policy: service.policy ? { id: service.policy.id, name: service.policy.name } : null,
+    openIncidentCount: service._count.incidents,
+  }));
+
+  const overviewServices: TeamOverviewService[] = team.services.map(service => ({
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    status: service.status,
+    slaTier: service.slaTier,
+    policy: service.policy ? { id: service.policy.id, name: service.policy.name } : null,
+    openIncidentCount: service._count.incidents,
+  }));
+
+  const incidentMetrics = activeIncidentBreakdown.reduce(
+    (acc, group) => {
+      const count = group._count._all;
+      acc.activeCount += count;
+      if (group.status === 'OPEN') acc.openCount += count;
+      if (group.status === 'ACKNOWLEDGED') acc.acknowledgedCount += count;
+      if (group.urgency === 'HIGH') acc.highUrgencyCount += count;
+      else if (group.urgency === 'MEDIUM') acc.mediumUrgencyCount += count;
+      else acc.lowUrgencyCount += count;
+      return acc;
+    },
+    {
+      activeCount: 0,
+      openCount: 0,
+      acknowledgedCount: 0,
+      highUrgencyCount: 0,
+      mediumUrgencyCount: 0,
+      lowUrgencyCount: 0,
+      unassignedCount: unassignedActiveCount,
+      resolvedLast7dCount,
+    }
+  );
+
+  const statusRank = (status: string) => (status === 'OPEN' ? 0 : 1);
+  const urgencyRank = (urgency: string) => {
+    switch (urgency) {
+      case 'HIGH':
+        return 0;
+      case 'MEDIUM':
+        return 1;
+      case 'LOW':
+      default:
+        return 2;
+    }
+  };
+
+  const overviewIncidents = [...activeOverviewIncidents]
+    .sort((a, b) => {
+      const statusDiff = statusRank(a.status) - statusRank(b.status);
+      if (statusDiff !== 0) return statusDiff;
+      const urgencyDiff = urgencyRank(a.urgency) - urgencyRank(b.urgency);
+      if (urgencyDiff !== 0) return urgencyDiff;
+      return b.createdAt.getTime() - a.createdAt.getTime();
+    })
+    .slice(0, 6)
+    .map(incident => ({
+      id: incident.id,
+      title: incident.title,
+      status: incident.status,
+      urgency: incident.urgency,
+      createdAtLabel: formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' }),
+      service: incident.service,
+      assignee: incident.assignee,
+    }));
+
+  const overviewOnCallShifts = activeOnCallShifts.map(shift => ({
+    id: shift.id,
+    userId: shift.userId,
+    userName: shift.user.name || 'Responder',
+    avatarUrl: shift.user.avatarUrl,
+    gender: shift.user.gender,
+    scheduleId: shift.scheduleId,
+    scheduleName: shift.schedule.name,
+    untilLabel: formatDateTime(shift.end, userTimeZone, { format: 'short' }),
+  }));
+
+  const overviewActivity = auditLogs.slice(0, 5).map(log => {
+    const actorMember = log.actor?.id ? memberUserById.get(log.actor.id) : undefined;
+    return {
+      id: log.id,
+      action: log.action,
+      createdAtLabel: formatDateTime(log.createdAt, userTimeZone, { format: 'relative' }),
+      actorId: log.actor?.id ?? null,
+      actorName: log.actor?.name || 'System',
+      actorAvatarUrl: actorMember?.avatarUrl ?? null,
+      actorGender: actorMember?.gender ?? null,
+    };
+  });
+
+  const unprotectedServicesCount = team.services.filter(service => !service.policy).length;
+  const readinessGaps = [
+    !team.teamLead &&
+      canUpdateTeam && {
+        key: 'lead',
+        label: 'No team lead assigned',
+        cta: 'Assign lead',
+        href: `/teams/${id}?tab=settings`,
+      },
+    team._count.members === 0 &&
+      canManageMembers && {
+        key: 'members',
+        label: 'No responders on roster',
+        cta: 'Add members',
+        href: `/teams/${id}?tab=members`,
+      },
+    team._count.services === 0 &&
+      canUpdateTeam && {
+        key: 'services',
+        label: 'No services owned yet',
+        cta: 'Assign services',
+        href: `/teams/${id}?tab=services`,
+      },
+    unprotectedServicesCount > 0 &&
+      canUpdateTeam && {
+        key: 'policy',
+        label: `${plural(unprotectedServicesCount, 'service')} without escalation policy`,
+        cta: 'Review services',
+        href: `/teams/${id}?tab=services`,
+      },
+  ].filter(Boolean) as Array<{ key: string; label: string; cta: string; href: string }>;
+
   // --- TAB 1: OVERVIEW ---
   const overview = (
-    <div className="space-y-6">
-      {/* 2-Column Hero: Left = Team Ownership & Lead, Right = Member Roster Snapshot */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Left: Team Lead & Mission */}
-        <Card className="overflow-hidden border-border/70 shadow-2xs">
-          <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-                  <Crown className="h-4 w-4" />
-                </div>
-                <CardTitle className="text-sm font-semibold">Team Leadership</CardTitle>
-              </div>
-              <TeamLeadBadge lead={team.teamLead} />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 space-y-3">
-            <div>
-              <p className="text-xs font-semibold text-foreground">Mission &amp; Scope</p>
-              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                {team.description || 'No description provided for this team.'}
-              </p>
-            </div>
-
-            <div className="pt-2 border-t flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Team Lead role:</span>
-              <span className="text-foreground font-medium">
-                {team.teamLead ? 'Direct escalation recipient' : 'Unassigned'}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Right: Member Snapshot & Quick Add */}
-        <Card className="overflow-hidden border-border/70 shadow-2xs">
-          <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-                  <Users className="h-4 w-4" />
-                </div>
-                <CardTitle className="text-sm font-semibold">
-                  Member Roster ({team._count.members})
-                </CardTitle>
-              </div>
-              <TeamMemberAddModal
-                teamId={team.id}
-                availableUsers={availableUsers}
-                canManageMembers={canManageMembers}
-                canAssignOwnerAdmin={canAssignOwnerAdmin}
-                addMember={addTeamMember}
-              />
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-muted-foreground font-medium">Responders:</span>
-              <TeamAvatarStack members={team.members} maxVisible={6} size="md" />
-            </div>
-
-            <div className="pt-2 border-t flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Owners / Admins:</span>
-              <span className="text-foreground font-semibold">
-                {ownerCount} Owner{ownerCount === 1 ? '' : 's'} ·{' '}
-                {team.members.filter(m => m.role === 'ADMIN').length} Admin
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Operational readiness check & on-demand AI summary */}
-      <TeamHealthBanner
-        teamId={team.id}
-        teamName={team.name}
-        hasTeamLead={Boolean(team.teamLeadId)}
-        memberCount={team.members.length}
-        services={team.services.map(service => ({
-          id: service.id,
-          name: service.name,
-          escalationPolicyId: service.policy?.id ?? null,
-        }))}
-        helpersOn={helpersOn}
-        squireEnabled={Boolean(aiStatus?.squireEnabled)}
-        assistantName={aiStatus?.squireName ?? 'Squire'}
-        canManageAi={canManageAi}
-        explainAction={explainTeamAction.bind(null, team.id)}
-      />
-
-      {/* Intelligence: AI usage vs budget and noise load. Renders nothing when silent. */}
-      <Suspense fallback={null}>
-        <TeamIntelligenceTilesSection teamId={id} />
-      </Suspense>
-
-      {/* Linked Escalation Policies & Blast Radius */}
-      <Card className="overflow-hidden border-border/70 shadow-2xs">
-        <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-                <Network className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-sm font-semibold">Linked Escalation Policies</CardTitle>
-                <CardDescription className="text-[11px]">
-                  Policies routing incidents across this team&apos;s services
-                </CardDescription>
-              </div>
-            </div>
-            <Badge variant="outline" size="xs">
-              {linkedPolicies.length} {linkedPolicies.length === 1 ? 'policy' : 'policies'}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4">
-          <TeamLinkedPolicies policies={linkedPolicies} />
-        </CardContent>
-      </Card>
-
-      {/* Owned Services Grid */}
-      <Card className="overflow-hidden border-border/70 shadow-2xs">
-        <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-                <Shield className="h-4 w-4" />
-              </div>
-              <div>
-                <CardTitle className="text-sm font-semibold">Owned Services</CardTitle>
-                <CardDescription className="text-[11px]">
-                  Microservices and infrastructure supported by this team
-                </CardDescription>
-              </div>
-            </div>
-            <Badge variant="outline" size="xs">
-              {team._count.services} {team._count.services === 1 ? 'service' : 'services'}
-            </Badge>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4">
-          <TeamOwnedServicesGrid
-            services={team.services}
+    <TeamOverviewWorkspace
+      teamId={team.id}
+      teamName={team.name}
+      teamDescription={team.description}
+      createdAtLabel={formatDateTime(team.createdAt, userTimeZone, { format: 'date' })}
+      teamLead={team.teamLead}
+      memberCount={team._count.members}
+      ownerCount={ownerCount}
+      adminCount={adminCount}
+      memberOnlyCount={memberOnlyCount}
+      members={team.members}
+      services={overviewServices}
+      policies={linkedPolicies}
+      activeIncidents={overviewIncidents}
+      incidentMetrics={incidentMetrics}
+      onCallShifts={overviewOnCallShifts}
+      recentActivity={overviewActivity}
+      readinessGaps={readinessGaps}
+      canUpdateTeam={canUpdateTeam}
+      addMemberModal={
+        <TeamMemberAddModal
+          teamId={team.id}
+          availableUsers={availableUsers}
+          canManageMembers={canManageMembers}
+          canAssignOwnerAdmin={canAssignOwnerAdmin}
+          addMember={addTeamMember}
+        />
+      }
+      assignServicesModal={
+        canUpdateTeam ? (
+          <TeamAssignServicesModal
             teamId={team.id}
+            teamName={team.name}
+            availableServices={availableServicesToAssign}
             canManage={canUpdateTeam}
+            assignServicesAction={assignServicesToTeam}
           />
-        </CardContent>
-      </Card>
-
-      {/* Recent Activity Timeline Preview */}
-      <Card className="overflow-hidden border-border/70 shadow-2xs">
-        <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-              <Activity className="h-4 w-4" />
-            </div>
-            <CardTitle className="text-sm font-semibold">Recent Team Activity</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4">
-          <TeamActivityTimeline logs={auditLogs.slice(0, 5)} />
-        </CardContent>
-      </Card>
-    </div>
+        ) : undefined
+      }
+      intelligenceSection={
+        <div className="space-y-4">
+          <TeamHealthBanner
+            teamId={team.id}
+            teamName={team.name}
+            hasTeamLead={Boolean(team.teamLeadId)}
+            memberCount={team.members.length}
+            services={team.services.map(service => ({
+              id: service.id,
+              name: service.name,
+              escalationPolicyId: service.policy?.id ?? null,
+            }))}
+            helpersOn={helpersOn}
+            squireEnabled={Boolean(aiStatus?.squireEnabled)}
+            assistantName={aiStatus?.squireName ?? 'Squire'}
+            canManageAi={canManageAi}
+            explainAction={explainTeamAction.bind(null, team.id)}
+          />
+          <Suspense fallback={null}>
+            <TeamIntelligenceTilesSection teamId={id} />
+          </Suspense>
+        </div>
+      }
+    />
   );
 
   // --- TAB 2: MEMBERS ---
   const membersTab = (
-    <Card className="overflow-hidden border-border/70 shadow-2xs">
-      <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-sm font-semibold">Team Members &amp; Roles</CardTitle>
-            <CardDescription className="text-xs">
-              Configure member permissions, team lead role, and incident alert subscriptions
-            </CardDescription>
-          </div>
-          <TeamMemberAddModal
-            teamId={team.id}
-            availableUsers={availableUsers}
-            canManageMembers={canManageMembers}
-            canAssignOwnerAdmin={canAssignOwnerAdmin}
-            addMember={addTeamMember}
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="p-4">
-        <TeamMemberRosterTable
-          members={team.members}
+    <SettingsSection
+      title="Members & roles"
+      description="Configure roster roles, team lead assignment, and incident alert delivery."
+      icon={<Users className="h-4 w-4" />}
+      badge={
+        <Badge variant="secondary" size="xs" className="tabular-nums">
+          {team._count.members}
+        </Badge>
+      }
+      action={
+        <TeamMemberAddModal
           teamId={team.id}
-          currentTeamLeadId={team.teamLeadId}
-          ownerCount={activeOwnerCount}
+          availableUsers={availableUsers}
           canManageMembers={canManageMembers}
-          canManageNotifications={canManageNotifications}
           canAssignOwnerAdmin={canAssignOwnerAdmin}
-          updateMemberRole={updateTeamMemberRole}
-          updateMemberNotifications={updateTeamMemberNotifications}
-          removeMember={removeTeamMember}
-          designateTeamLeadAction={designateTeamLead}
+          addMember={addTeamMember}
         />
-      </CardContent>
-    </Card>
+      }
+      contentClassName="py-4 md:py-5"
+    >
+      <TeamMemberRosterTable
+        members={team.members}
+        teamId={team.id}
+        currentTeamLeadId={team.teamLeadId}
+        ownerCount={activeOwnerCount}
+        canManageMembers={canManageMembers}
+        canManageNotifications={canManageNotifications}
+        canAssignOwnerAdmin={canAssignOwnerAdmin}
+        updateMemberRole={updateTeamMemberRole}
+        updateMemberNotifications={updateTeamMemberNotifications}
+        removeMember={removeTeamMember}
+        designateTeamLeadAction={designateTeamLead}
+      />
+    </SettingsSection>
   );
 
   // --- TAB 3: SERVICES ---
   const servicesTab = (
-    <Card className="overflow-hidden border-border/70 shadow-2xs">
-      <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-sm font-semibold">Owned Services Matrix</CardTitle>
-            <CardDescription className="text-xs">
-              Services assigned to this team for triage, maintenance, and incident alerting
-            </CardDescription>
-          </div>
-          {canUpdateTeam && (
-            <TeamAssignServicesModal
-              teamId={team.id}
-              teamName={team.name}
-              availableServices={availableServicesToAssign}
-              canManage={canUpdateTeam}
-              assignServicesAction={assignServicesToTeam}
-            />
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="p-4">
-        <TeamOwnedServicesGrid
-          services={team.services}
-          teamId={team.id}
-          canManage={canUpdateTeam}
-        />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      title="Owned services"
+      description="Services assigned to this team for on-call routing, maintenance, and alerts."
+      icon={<Server className="h-4 w-4" />}
+      badge={
+        <Badge variant="secondary" size="xs" className="tabular-nums">
+          {team._count.services}
+        </Badge>
+      }
+      action={
+        canUpdateTeam ? (
+          <TeamAssignServicesModal
+            teamId={team.id}
+            teamName={team.name}
+            availableServices={availableServicesToAssign}
+            canManage={canUpdateTeam}
+            assignServicesAction={assignServicesToTeam}
+          />
+        ) : undefined
+      }
+      contentClassName="py-4 md:py-5"
+    >
+      <TeamOwnedServicesGrid services={ownedServices} teamId={team.id} canManage={canUpdateTeam} />
+    </SettingsSection>
   );
 
   // --- TAB 4: INCIDENTS ---
   const incidentsTab = (
-    <Card className="overflow-hidden border-border/70 shadow-2xs">
-      <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle className="text-sm font-semibold">Team Incidents</CardTitle>
-            <CardDescription className="text-xs">
-              Active and recent incidents across services owned by {team.name}
-            </CardDescription>
-          </div>
-          <Button asChild variant="outline" size="sm" className="gap-1.5">
-            <Link href={`/incidents?teamId=${team.id}`}>
-              Open in Incidents
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="p-0">
-        {teamIncidents.length > 0 ? (
-          <ul className="divide-y divide-border">
-            {teamIncidents.map(incident => (
-              <li key={incident.id}>
-                <Link
-                  href={`/incidents/${incident.id}`}
-                  className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden sm:px-5"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{incident.title}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      <span>{incident.service.name}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        {formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' })}
-                      </span>
-                      {incident.assignee && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>{incident.assignee.name}</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <StatusBadge status={incident.status} size="xs" showDot />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="p-6">
-            <EmptyState
-              icon={<CheckCircle2 className="h-8 w-8 text-status-ok" />}
-              title="No active or recent team incidents"
-              description="Incidents triggered on this team's owned services will appear here."
-            />
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <SettingsSection
+      title="Team incidents"
+      description={`Active and recent incidents across services owned by ${team.name}.`}
+      icon={<AlertTriangle className="h-4 w-4" />}
+      badge={
+        activeIncidentsCount > 0 ? (
+          <Badge variant="danger" size="xs" className="tabular-nums">
+            {activeIncidentsCount} active
+          </Badge>
+        ) : undefined
+      }
+      action={
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <Link href={`/incidents?teamId=${team.id}`}>
+            Open in Incidents
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </Button>
+      }
+      contentClassName={teamIncidents.length > 0 ? 'p-0 md:px-0' : 'py-6'}
+    >
+      {teamIncidents.length > 0 ? (
+        <ul className="divide-y divide-border">
+          {teamIncidents.map(incident => (
+            <li key={incident.id}>
+              <Link
+                href={`/incidents/${incident.id}`}
+                className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-hidden sm:px-6"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">{incident.title}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>{incident.service.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" aria-hidden="true" />
+                      {formatDateTime(incident.createdAt, userTimeZone, { format: 'relative' })}
+                    </span>
+                    {incident.assignee && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{incident.assignee.name}</span>
+                      </>
+                    )}
+                  </p>
+                </div>
+                <StatusBadge status={incident.status} size="xs" showDot />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={<CheckCircle2 className="h-8 w-8 text-status-ok" />}
+          title="No active or recent team incidents"
+          description="Incidents triggered on this team's owned services will appear here."
+        />
+      )}
+    </SettingsSection>
   );
 
   // --- TAB 5: ACTIVITY ---
   const activityTab = (
-    <Card className="overflow-hidden border-border/70 shadow-2xs">
-      <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-            <Activity className="h-4 w-4" />
-          </div>
-          <div>
-            <CardTitle className="text-sm font-semibold">Team Audit Trail</CardTitle>
-            <CardDescription className="text-xs">
-              Complete history of membership, leadership, and configuration updates
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="p-4">
-        <TeamActivityTimeline logs={auditLogs} />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      title="Team Audit Trail"
+      description="History of membership, leadership, and service ownership updates."
+      icon={<Activity className="h-4 w-4" />}
+      badge={
+        auditLogs.length > 0 ? (
+          <Badge variant="secondary" size="xs" className="tabular-nums">
+            {auditLogs.length}
+          </Badge>
+        ) : undefined
+      }
+      contentClassName={auditLogs.length > 0 ? 'p-0 md:px-0' : 'py-6'}
+    >
+      <TeamActivityTimeline logs={auditLogs} />
+    </SettingsSection>
   );
 
-  // --- TAB 5: SETTINGS ---
+  // --- TAB 6: SETTINGS ---
   const settingsTab = (
     <div className="space-y-6">
-      <Card className="overflow-hidden border-border/70 shadow-2xs">
-        <CardHeader className="border-b bg-muted/20 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary ring-1 ring-inset ring-primary/20">
-              <Settings2 className="h-4 w-4" />
-            </div>
-            <div>
-              <CardTitle className="text-sm font-semibold">Team Details</CardTitle>
-              <CardDescription className="text-xs">
-                Update team name, mission description, and team lead assignment
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-4 sm:p-5">
-          <EditTeamForm
-            team={team}
-            members={team.members}
-            canUpdate={canUpdateTeam}
-            updateTeamAction={updateTeam}
-          />
-        </CardContent>
-      </Card>
+      <SettingsSection
+        title="Team details"
+        description="Update team name, description, and team lead assignment."
+        icon={<Settings2 className="h-4 w-4" />}
+        contentClassName="py-4 md:py-5"
+      >
+        <EditTeamForm
+          team={team}
+          members={team.members}
+          canUpdate={canUpdateTeam}
+          updateTeamAction={updateTeam}
+        />
+      </SettingsSection>
 
       {canDeleteTeam && (
         <DeleteTeamCard teamId={team.id} teamName={team.name} deleteTeamAction={deleteTeam} />
@@ -613,68 +751,95 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
 
   return (
     <div className="w-full space-y-6">
-      {/* Header with Breadcrumbs & Hero Banner */}
-      <DetailHeroBanner
-        breadcrumb={{
-          label: 'Teams',
-          href: '/teams',
-          current: team.name,
-        }}
-        tag="Team Workspace"
-        badges={
-          team.teamLead ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-foreground/20 py-0.5 pl-0.5 pr-2 text-2xs font-bold text-primary-foreground">
-              <UserAvatar
-                userId={team.teamLead.id}
-                avatarUrl={team.teamLead.avatarUrl}
-                name={team.teamLead.name}
-                gender={team.teamLead.gender}
-                size="xs"
-                className="h-5 w-5"
-                aria-hidden
-              />
-              Lead: {team.teamLead.name}
-            </span>
-          ) : undefined
-        }
+      <PageHeader
+        breadcrumbs={[{ label: 'Teams', href: '/teams' }, { label: team.name }]}
+        eyebrow="Team"
         title={team.name}
-        icon={
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
-            <Users className="h-5 w-5" aria-hidden="true" />
-          </div>
+        icon={Users}
+        description={team.description || undefined}
+        badges={
+          <>
+            {team.teamLead ? (
+              <span className={pageHeaderBadgeClass}>
+                <UserAvatar
+                  userId={team.teamLead.id}
+                  avatarUrl={team.teamLead.avatarUrl}
+                  name={team.teamLead.name}
+                  gender={team.teamLead.gender}
+                  size="xs"
+                  className="h-4 w-4"
+                  aria-hidden
+                />
+                Lead: {team.teamLead.name}
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  pageHeaderBadgeClass,
+                  'border-amber-500/35 bg-amber-500/15 text-amber-200'
+                )}
+              >
+                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                No lead assigned
+              </span>
+            )}
+            <span className={pageHeaderBadgeClass}>
+              {plural(linkedPolicies.length, 'policy', 'policies')}
+            </span>
+          </>
         }
-        subtitle={
-          <p className="max-w-2xl text-sm leading-relaxed text-primary-foreground/85">
-            {team.description || 'No mission description defined.'}
-          </p>
+        secondaryActions={
+          <>
+            {activeIncidentsCount > 0 && (
+              <Button asChild size="sm" className={cn('gap-1.5', pageHeaderActionClass)}>
+                <Link href={`/incidents?teamId=${team.id}`}>
+                  <Flame className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                  <span>{activeIncidentsCount} active incidents</span>
+                </Link>
+              </Button>
+            )}
+            {canUpdateTeam && (
+              <Button
+                asChild
+                variant="outline"
+                size="icon"
+                className={cn('h-9 w-9', pageHeaderActionClass)}
+              >
+                <Link href={`/teams/${id}?tab=settings`} scroll={false} aria-label="Team settings">
+                  <Settings className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+          </>
         }
         stats={[
           {
             label: 'Members',
             value: team._count.members,
+            href: `/teams/${id}?tab=members`,
             icon: <UserCheck className="h-3.5 w-3.5" />,
           },
           {
             label: 'Services',
             value: team._count.services,
-            icon: <Shield className="h-3.5 w-3.5" />,
+            href: `/teams/${id}?tab=services`,
+            icon: <Server className="h-3.5 w-3.5" />,
           },
           {
             label: 'Incidents',
-            value: `${activeIncidentsCount} Active`,
-            href: `/incidents?teamId=${team.id}`,
+            value: activeIncidentsCount > 0 ? `${activeIncidentsCount} active` : 'All quiet',
+            href: `/teams/${id}?tab=incidents`,
             icon:
               activeIncidentsCount > 0 ? (
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-200" />
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-300" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-100" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
               ),
-            valueClassName: activeIncidentsCount > 0 ? 'text-amber-200' : 'text-emerald-100',
+            valueClassName: activeIncidentsCount > 0 ? 'text-amber-300' : 'text-emerald-300',
           },
         ]}
       />
 
-      {/* Controlled Tabs */}
       <TeamDetailTabs
         defaultTab={query?.tab}
         overview={overview}
