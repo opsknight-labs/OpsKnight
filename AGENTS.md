@@ -12,6 +12,7 @@
   - Releases: a PR from `develop` into `main` (merge commit, not squash), then tag `vX.Y.0`.
   - Patches for the live release: branch `hotfix/<name>` from `main`, PR into `main`, tag `vX.Y.Z`, then PR `main` back into `develop`.
   - The `Release source` check rejects any other PR into `main`. Full release, hotfix and image-channel details: [`docs/RELEASING.md`](docs/RELEASING.md).
+- **No AI Attribution**: Never add AI or bot attribution to commits or pull requests: no `Co-authored-by:` trailer for an AI tool or bot (Claude, Cursor, Copilot, Codex, Gemini and the like) and no "Generated with …" line. GitHub lists every co-author as a repository contributor.
 - **Feature Branches Only**: All changes must be developed on a dedicated, descriptive branch:
   - Features: `feat/<feature-name>`
   - Bug fixes: `fix/<bug-name>`

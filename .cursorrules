@@ -6,7 +6,7 @@ You are pair programming on OpsKnight, an open-source incident management, on-ca
 Always adhere to the standards documented in `AGENTS.md`.
 
 ## Core Directives
-1. **Never Merge to Main Directly**: Always write changes on feature branches (`feat/...`, `fix/...`). Never auto-merge or run `gh pr merge`.
+1. **Never Merge to Main Directly**: Always write changes on feature branches (`feat/...`, `fix/...`). Never auto-merge or run `gh pr merge`. Never add AI or bot attribution (a `Co-authored-by:` trailer or a "Generated with …" line) to commits or pull requests.
 2. **Framework & Architecture**:
    - Next.js 15 App Router (`src/app/`).
    - Server Components by default; add `'use client'` only when client-side state is strictly necessary.
