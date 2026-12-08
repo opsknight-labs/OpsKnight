@@ -99,20 +99,6 @@ export default async function IncidentsPage({
   );
 
   const userTeamIds = [...actor.teamIds];
-  const accessContext = await resolveAccessContext(actor);
-
-  const [allTeams, allServices] = await Promise.all([
-    prisma.team.findMany({
-      where: teamReadWhere(actor),
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-    prisma.service.findMany({
-      where: serviceReadWhere(actor),
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    }),
-  ]);
 
   const where = buildIncidentWhere({
     filter: currentFilter,
@@ -172,27 +158,8 @@ export default async function IncidentsPage({
   if (currentTeamId !== 'all') {
     mineWhere.teamId = currentTeamId === 'mine' ? { in: userTeamIds } : currentTeamId;
   }
-  const [statusCounts, mineCount] = await Promise.all([
-    // Single groupBy query for all status counts
-    prisma.incident.groupBy({
-      by: ['status'],
-      where: effectiveBaseWhere,
-      _count: { _all: true },
-    }),
-    // Separate query for "mine" since it has additional assigneeId filter
-    prisma.incident.count({ where: { AND: [incidentReadWhere(actor), mineWhere] } }),
-  ]);
 
-  // Aggregate status counts from groupBy result
-  const statusCountMap = new Map(statusCounts.map(s => [s.status, s._count._all]));
-  const activeCount = (statusCountMap.get('OPEN') || 0) + (statusCountMap.get('ACKNOWLEDGED') || 0);
-  const resolvedCount = statusCountMap.get('RESOLVED') || 0;
-  const snoozedCount = statusCountMap.get('SNOOZED') || 0;
-  const suppressedCount = statusCountMap.get('SUPPRESSED') || 0;
-
-  // Count, page of incidents and the assignee list are independent, so fetch them in
-  // parallel (this runs on every search/filter change). The page is fetched for the
-  // requested page up front and refetched only when it turns out to be out of range.
+  // Filter options, stats, page of incidents, and assignee list are independent, so run them in one batch.
   const listQuery = (skip: number, take: number) =>
     prisma.incident.findMany({
       where: effectiveWhere,
@@ -206,7 +173,37 @@ export default async function IncidentsPage({
     page: requestedPage,
     pageSize: ITEMS_PER_PAGE,
   });
-  const [totalCount, requestedIncidents, users, aiStatus] = await Promise.all([
+
+  const [
+    accessContext,
+    allTeams,
+    allServices,
+    statusCounts,
+    mineCount,
+    totalCount,
+    requestedIncidents,
+    users,
+    aiStatus,
+  ] = await Promise.all([
+    resolveAccessContext(actor),
+    prisma.team.findMany({
+      where: teamReadWhere(actor),
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+    prisma.service.findMany({
+      where: serviceReadWhere(actor),
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    }),
+    // Single groupBy query for all status counts
+    prisma.incident.groupBy({
+      by: ['status'],
+      where: effectiveBaseWhere,
+      _count: { _all: true },
+    }),
+    // Separate query for "mine" since it has additional assigneeId filter
+    prisma.incident.count({ where: { AND: [incidentReadWhere(actor), mineWhere] } }),
     prisma.incident.count({ where: effectiveWhere }),
     listQuery(requested.skip, requested.take),
     canCreateIncident
@@ -216,10 +213,19 @@ export default async function IncidentsPage({
           },
           select: { id: true, name: true, email: true, avatarUrl: true, gender: true },
           orderBy: { name: 'asc' },
+          take: 250,
         })
       : Promise.resolve([]),
     getAiPublicStatus().catch(() => null),
   ]);
+
+  // Aggregate status counts from groupBy result
+  const statusCountMap = new Map(statusCounts.map(s => [s.status, s._count._all]));
+  const activeCount = (statusCountMap.get('OPEN') || 0) + (statusCountMap.get('ACKNOWLEDGED') || 0);
+  const resolvedCount = statusCountMap.get('RESOLVED') || 0;
+  const snoozedCount = statusCountMap.get('SNOOZED') || 0;
+  const suppressedCount = statusCountMap.get('SUPPRESSED') || 0;
+
   const pagination = calculatePaginationBounds({
     totalItems: totalCount,
     page: requestedPage,
@@ -345,7 +351,11 @@ export default async function IncidentsPage({
               <AskSquireQuestion
                 surface="hero"
                 assistantName={aiStatus.squireName}
-                label={activeCount > 0 ? `Triage with ${aiStatus.squireName}` : `Ask ${aiStatus.squireName}`}
+                label={
+                  activeCount > 0
+                    ? `Triage with ${aiStatus.squireName}`
+                    : `Ask ${aiStatus.squireName}`
+                }
                 question={queueSquireQuestion}
                 subject="incident queue"
                 className="h-9"

@@ -1,5 +1,5 @@
-import PageLoadingSkeleton from '@/components/ui/PageLoadingSkeleton';
+import { IncidentDetailSkeleton } from '@/components/patterns';
 
 export default function IncidentDetailLoading() {
-  return <PageLoadingSkeleton type="detail" />;
+  return <IncidentDetailSkeleton label="Loading incident" />;
 }

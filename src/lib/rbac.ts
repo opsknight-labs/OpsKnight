@@ -19,6 +19,7 @@ import {
   AUTHORIZATION_ACTIONS,
   authorize,
   type AuthorizationAction,
+  type AuthorizationActor,
 } from '@/lib/authorization-policy';
 import { effectiveAccessSelect, resolveEffectiveAccess } from '@/lib/access/effective';
 import { getAccessControlSettings } from '@/lib/access/settings';
@@ -50,8 +51,8 @@ function appError(
   return new AppError({ code, userMessage, details });
 }
 
-/** Deduplicated per server render: page guards, permission checks and loaders share one lookup. */
-export const getCurrentUser = cache(async function getCurrentUser() {
+/** Deduplicated per server render: resolves session, user profile, effective access and actor in one lookup. */
+const loadCurrentUserWithActor = cache(async function loadCurrentUserWithActor() {
   const session = await getServerSession(await getAuthOptions());
   if (!session?.user?.id && !session?.user?.email) {
     throw appError('AUTHENTICATION_REQUIRED', 'Unauthorized');
@@ -78,19 +79,20 @@ export const getCurrentUser = cache(async function getCurrentUser() {
       voiceNotificationsEnabled: true,
       pushNotificationsEnabled: true,
       whatsappNotificationsEnabled: true,
+      teamMemberships: { select: { teamId: true } },
       ...effectiveAccessSelect(),
     },
   });
   if (!record) {
     throw appError('AUTHENTICATION_REQUIRED', 'User not found');
   }
-  const { customRole, accessGrants, ...stored } = record;
+  const { customRole, accessGrants, teamMemberships, ...stored } = record;
   const access = isAppRole(stored.role)
     ? resolveEffectiveAccess({ role: stored.role, customRole, accessGrants }, settings)
     : null;
   // `role` is the effective role (base role raised by any active temporary grant) so every
   // existing role check honours just-in-time access; `baseRole` is the assigned role.
-  const user = {
+  const baseUser = {
     ...stored,
     role: (access?.role ?? stored.role) as Role,
     baseRole: stored.role,
@@ -98,6 +100,10 @@ export const getCurrentUser = cache(async function getCurrentUser() {
     customRoleName: access?.customRole?.name ?? null,
     elevatedIncidentIds: access?.elevatedIncidentIds ?? [],
   };
+  const user: Omit<typeof baseUser, 'teamMemberships'> =
+    teamMemberships !== undefined
+      ? ({ ...baseUser, teamMemberships } as typeof baseUser)
+      : baseUser;
   if (user.status === 'DISABLED') {
     throw appError('USER_DISABLED', 'Unauthorized. User is inactive or disabled.', {
       userId: user.id,
@@ -129,18 +135,36 @@ export const getCurrentUser = cache(async function getCurrentUser() {
     })();
   }
 
+  const actor: AuthorizationActor | null = isAppRole(stored.role)
+    ? {
+        id: stored.id,
+        role: (access?.role ?? stored.role) as AuthorizationActor['role'],
+        status: stored.status as AuthorizationActor['status'],
+        teamIds: (teamMemberships ?? []).map(m => m.teamId),
+        ...(access ? { capabilities: access.capabilities } : {}),
+        ...(access && access.elevatedIncidentIds.length > 0
+          ? { elevatedIncidentIds: access.elevatedIncidentIds }
+          : {}),
+      }
+    : null;
+
+  return { user, actor };
+});
+
+/** Deduplicated per server render: page guards, permission checks and loaders share one lookup. */
+export const getCurrentUser = cache(async function getCurrentUser() {
+  const { user } = await loadCurrentUserWithActor();
   return user;
 });
 
 export { capabilitiesOf };
 
 /**
- * Deduplicated per server render: a page made of several independently loading server components (the
- * incident page and its intelligence cards, for example) resolves the session and actor once.
+ * Deduplicated per server render: shares the cached user/membership lookup so pages with several
+ * independently loading server components avoid a second user query.
  */
 export const getCurrentAuthorizationActor = cache(async function getCurrentAuthorizationActor() {
-  const user = await getCurrentUser();
-  const actor = await resolveUserActor(user.id);
+  const { user, actor } = await loadCurrentUserWithActor();
   if (!actor || !isAppRole(user.role) || actor.status !== 'ACTIVE') {
     throw appError('AUTHORIZATION_DENIED', 'Unauthorized. Invalid application role.');
   }

@@ -1,15 +1,7 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  ReactNode,
-  useMemo,
-} from 'react';
-import { getDefaultAvatar } from '@/lib/avatar';
+import { createContext, useContext, useState, useCallback, ReactNode, useMemo } from 'react';
+import { getDefaultAvatar, resolveUserAvatarUrl } from '@/lib/avatar';
 
 // Maximum number of avatar entries to cache (LRU eviction beyond this)
 const MAX_CACHE_SIZE = 500;
@@ -19,6 +11,7 @@ type AvatarCacheEntry = {
   gender: string | null;
   name: string | null;
   lastAccessed: number; // Timestamp for LRU tracking
+  sourcePropAvatar?: string | null;
 };
 
 type UserAvatarContextType = {
@@ -74,18 +67,8 @@ export function UserAvatarProvider({
     const cache = new Map<string, AvatarCacheEntry>();
     const now = Date.now();
 
-    // Initialize with current user if provided
-    if (currentUserId) {
-      cache.set(currentUserId, {
-        avatarUrl: currentUserAvatar,
-        gender: currentUserGender,
-        name: currentUserName,
-        lastAccessed: now,
-      });
-    }
-
     // Initialize with any provided initial users (limit to MAX_CACHE_SIZE)
-    const usersToCache = initialUsers.slice(0, MAX_CACHE_SIZE - (currentUserId ? 1 : 0));
+    const usersToCache = initialUsers.slice(0, MAX_CACHE_SIZE);
     usersToCache.forEach(user => {
       cache.set(user.id, {
         avatarUrl: user.avatarUrl ?? null,
@@ -97,30 +80,6 @@ export function UserAvatarProvider({
 
     return cache;
   });
-
-  // Keep cache synced with current user props when they change
-  useEffect(() => {
-    if (!currentUserId) return;
-    setAvatarCache(prev => {
-      const existing = prev.get(currentUserId);
-      if (
-        existing &&
-        existing.avatarUrl === currentUserAvatar &&
-        existing.gender === currentUserGender &&
-        existing.name === currentUserName
-      ) {
-        return prev;
-      }
-      const newCache = new Map(prev);
-      newCache.set(currentUserId, {
-        avatarUrl: currentUserAvatar,
-        gender: currentUserGender,
-        name: currentUserName,
-        lastAccessed: Date.now(),
-      });
-      return newCache;
-    });
-  }, [currentUserId, currentUserAvatar, currentUserGender, currentUserName]);
 
   // Helper to evict LRU entries when cache exceeds max size
   const evictLRU = useCallback(
@@ -134,9 +93,9 @@ export function UserAvatarProvider({
 
       // Remove oldest entries until we're under the limit
       const toRemove = cache.size - MAX_CACHE_SIZE;
-      for (let i = 0; i < toRemove && i < entries.length; i++) {
-        cache.delete(entries[i][0]);
-      }
+      entries.slice(0, toRemove).forEach(([id]) => {
+        cache.delete(id);
+      });
 
       return cache;
     },
@@ -152,19 +111,27 @@ export function UserAvatarProvider({
       avatarUrlProp?: string | null
     ): string => {
       const cached = avatarCache.get(userId);
-      const effectiveAvatarUrl = avatarUrlProp || cached?.avatarUrl;
+      const isCurrentUser = Boolean(currentUserId && userId === currentUserId);
+      const useCurrentProps =
+        isCurrentUser && (!cached || cached.sourcePropAvatar !== currentUserAvatar);
+      const effectiveName =
+        (useCurrentProps ? currentUserName : cached?.name) || _fallbackName || 'User';
+      const candidateUrl =
+        avatarUrlProp || (useCurrentProps ? currentUserAvatar : cached?.avatarUrl);
+      const effectiveAvatarUrl = resolveUserAvatarUrl(
+        candidateUrl,
+        effectiveName,
+        userId || 'user'
+      );
 
       if (effectiveAvatarUrl) {
         return effectiveAvatarUrl;
       }
 
-      // Use cached name if available, otherwise use provided fallback
-      const effectiveName = cached?.name || _fallbackName || 'User';
-
-      // Generate default avatar using consistent name for initials and userId for color
+      // Generate default knight avatar using consistent name for initials and userId for color
       return getDefaultAvatar(effectiveName, userId || 'user');
     },
-    [avatarCache]
+    [avatarCache, currentUserAvatar, currentUserId, currentUserName]
   );
 
   // Update a user's avatar in the cache
@@ -178,11 +145,14 @@ export function UserAvatarProvider({
           gender: existing?.gender ?? null,
           name: existing?.name ?? null,
           lastAccessed: Date.now(),
+          ...(currentUserId && userId === currentUserId
+            ? { sourcePropAvatar: currentUserAvatar }
+            : {}),
         });
         return evictLRU(newCache, currentUserId);
       });
     },
-    [evictLRU, currentUserId]
+    [evictLRU, currentUserId, currentUserAvatar]
   );
 
   // Invalidate (remove) a user's avatar from cache to force refetch
@@ -235,14 +205,15 @@ export function UserAvatarProvider({
         const existing = newCache.get(currentUserId);
         newCache.set(currentUserId, {
           avatarUrl: avatarUrl,
-          gender: gender !== undefined ? gender : (existing?.gender ?? null),
-          name: name !== undefined ? name : (existing?.name ?? null),
+          gender: gender !== undefined ? gender : (existing?.gender ?? currentUserGender ?? null),
+          name: name !== undefined ? name : (existing?.name ?? currentUserName ?? null),
           lastAccessed: Date.now(),
+          sourcePropAvatar: currentUserAvatar,
         });
         return newCache;
       });
     },
-    [currentUserId]
+    [currentUserId, currentUserAvatar, currentUserGender, currentUserName]
   );
 
   const value = useMemo(
@@ -274,7 +245,13 @@ export function useUserAvatarContextSafe() {
   if (!context) {
     return {
       currentUserId: null,
-      getAvatar: (userId: string, gender?: string | null, fallbackName?: string | null) =>
+      getAvatar: (
+        userId: string,
+        gender?: string | null,
+        fallbackName?: string | null,
+        avatarUrlProp?: string | null
+      ) =>
+        resolveUserAvatarUrl(avatarUrlProp, fallbackName || userId || gender || 'User', userId) ||
         getDefaultAvatar(fallbackName || userId || gender || 'User', userId),
       updateAvatar: () => {},
       invalidateAvatar: () => {},

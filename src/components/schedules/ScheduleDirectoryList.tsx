@@ -375,20 +375,22 @@ export default function ScheduleDirectoryList({
       {needsSetupCount > 0 && currentStatus !== 'needs-setup' ? (
         <div
           className={cn(
-            'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm',
+            'flex flex-col gap-2.5 rounded-lg border px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between',
             toneClasses('elevated').soft
           )}
         >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {needsSetupCount === 1
-              ? '1 schedule needs setup: it has no responders.'
-              : `${needsSetupCount} schedules need setup: they have no responders.`}
-          </span>
+          <div className="flex items-start gap-2.5 sm:items-center">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" aria-hidden="true" />
+            <span>
+              {needsSetupCount === 1
+                ? '1 schedule needs setup: it has no responders.'
+                : `${needsSetupCount} schedules need setup: they have no responders.`}
+            </span>
+          </div>
           <Button
             variant="outline"
             size="sm"
-            className="h-7 bg-background text-xs"
+            className="h-7 self-start bg-background text-xs sm:self-auto"
             onClick={() => updateFilters({ status: 'needs-setup' })}
           >
             Show schedules needing setup
@@ -397,17 +399,24 @@ export default function ScheduleDirectoryList({
       ) : gappedNow.length > 0 && currentStatus !== 'needs-setup' ? (
         <div
           className={cn(
-            'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-2 text-sm',
+            'flex flex-col gap-2.5 rounded-lg border px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between',
             toneClasses('elevated').soft
           )}
         >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            {gappedNow.length === 1
-              ? `Coverage gap right now on “${gappedNow[0].name}”.`
-              : `${gappedNow.length} schedules currently have no active on-call responder.`}
-          </span>
-          <Button asChild variant="outline" size="sm" className="h-7 bg-background text-xs">
+          <div className="flex items-start gap-2.5 sm:items-center">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" aria-hidden="true" />
+            <span>
+              {gappedNow.length === 1
+                ? `Coverage gap right now on “${gappedNow[0].name}”.`
+                : `${gappedNow.length} schedules currently have no active on-call responder.`}
+            </span>
+          </div>
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-7 self-start bg-background text-xs sm:self-auto"
+          >
             <Link href={`/schedules/${gappedNow[0].id}?tab=overrides`}>Inspect coverage</Link>
           </Button>
         </div>

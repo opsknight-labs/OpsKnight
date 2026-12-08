@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles } from 'lucide-react';
-import { toneClasses } from '@/components/patterns/status-tone';
+import { NoiseModeBadge } from '@/components/service/ServiceIntelligenceBadges';
 import { cn } from '@/lib/utils';
 import DeltaBadge from '@/components/analytics/DeltaBadge';
 import MetricInfo from '@/components/analytics/MetricInfo';
@@ -149,7 +149,7 @@ function NoiseStatus({
   const state =
     n.modes.on > 0
       ? {
-          tone: 'ok' as const,
+          mode: 'ON' as const,
           label: 'Noise controls on',
           detail:
             n.pagesAvoided > 0
@@ -158,26 +158,17 @@ function NoiseStatus({
         }
       : n.modes.shadow > 0
         ? {
-            tone: 'info' as const,
+            mode: 'SHADOW' as const,
             label: 'Watch-only mode',
             detail:
               n.shadowWouldAvoid > 0
                 ? `Would have held back ${count(n.shadowWouldAvoid, 'page')}`
                 : 'Recording only: nothing held back',
           }
-        : { tone: 'neutral' as const, label: 'Noise controls off', detail: 'Not reducing pages' };
-  const tone = toneClasses(state.tone);
+        : { mode: 'OFF' as const, label: 'Noise controls off', detail: 'Not reducing pages' };
   return (
     <div className="flex min-w-0 flex-col items-start gap-1.5 border-t pt-3 sm:shrink-0 sm:items-end sm:border-0 sm:pt-0">
-      <span
-        className={cn(
-          'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
-          tone.soft
-        )}
-      >
-        <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', tone.solid)} />
-        {state.label}
-      </span>
+      <NoiseModeBadge mode={state.mode} label={state.label} showOff />
       <span className="text-xs text-muted-foreground sm:text-right">{state.detail}</span>
       {canManage && (
         <Link

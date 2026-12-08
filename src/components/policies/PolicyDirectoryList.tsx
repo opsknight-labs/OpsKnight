@@ -130,12 +130,12 @@ const POLICY_COLUMNS: DirectoryColumn<PolicyDirectoryItem>[] = [
     id: 'services',
     hideable: true,
     header: 'Services',
-    className: 'hidden w-36 md:table-cell',
+    className: 'hidden w-48 md:table-cell',
     cell: policy =>
       policy.serviceCount === 0 ? (
         <span className="text-xs text-muted-foreground">Unassigned</span>
       ) : (
-        <div className="max-w-36 text-xs" title={policy.services.map(s => s.name).join(', ')}>
+        <div className="max-w-48 text-xs" title={policy.services.map(s => s.name).join(', ')}>
           <span className="font-medium text-foreground tabular-nums">{policy.serviceCount}</span>
           <Link
             href={`/services/${policy.services[0].id}`}

@@ -130,7 +130,7 @@ export function OperationsView({
             </p>
           </div>
           <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs h-7">
-            <Link href="/settings/retention-policy">
+            <Link href="/settings/system?section=retention">
               <span>Configure Retention</span>
               <ArrowRight className="h-3 w-3" />
             </Link>

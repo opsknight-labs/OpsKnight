@@ -1,15 +1,26 @@
 'use client';
 
+import { useSyncExternalStore } from 'react';
 import { Button, FormField, Switch } from '@/components/ui';
+import { Button as ShadcnButton } from '@/components/ui/shadcn/button';
 import { formatDateTime } from '@/lib/timezone';
 import StatusPageSectionCard from '@/components/status-page/StatusPageSectionCard';
 import { cn } from '@/lib/utils';
-import { RefreshCw, Rss, Key } from 'lucide-react';
+import { Download, Key, RefreshCw, Rss } from 'lucide-react';
 import { toneClasses } from '@/components/patterns';
-import type React from 'react';
 import type { StatusPageConfigState } from './useStatusPageConfigState';
 
+const subscribeNoop = () => () => {};
+function useClientOrigin() {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => window.location.origin,
+    () => ''
+  );
+}
+
 export default function AdvancedSection({ ctx }: { ctx: StatusPageConfigState }) {
+  const origin = useClientOrigin();
   const {
     formData,
     setFormData,
@@ -343,106 +354,36 @@ export default function AdvancedSection({ ctx }: { ctx: StatusPageConfigState })
             >
               Download the latest uptime export directly from the status API.
             </div>
-            <div
-              style={{
-                display: 'flex',
-                gap: 'var(--spacing-2)',
-                flexWrap: 'wrap',
-              }}
-            >
-              <a
-                href={`/api/status/uptime-export?format=csv&statusPageId=${statusPage.id}`}
-                className="glass-button"
-                style={{ padding: '0.5rem 1rem', textDecoration: 'none' }}
-              >
-                Download CSV
-              </a>
-              <a
-                href={`/api/status/uptime-export?format=pdf&statusPageId=${statusPage.id}`}
-                className="glass-button"
-                style={{ padding: '0.5rem 1rem', textDecoration: 'none' }}
-              >
-                Download PDF
-              </a>
+            <div className="flex flex-wrap gap-2">
+              <ShadcnButton asChild variant="outline" size="sm">
+                <a href={`/api/status/uptime-export?format=csv&statusPageId=${statusPage.id}`}>
+                  <Download className="h-4 w-4" aria-hidden />
+                  Download CSV
+                </a>
+              </ShadcnButton>
+              <ShadcnButton asChild variant="outline" size="sm">
+                <a href={`/api/status/uptime-export?format=pdf&statusPageId=${statusPage.id}`}>
+                  <Download className="h-4 w-4" aria-hidden />
+                  Download PDF
+                </a>
+              </ShadcnButton>
             </div>
           </div>
         )}
 
-        <div
-          style={{
-            marginTop: 'var(--spacing-5)',
-            borderTop: '1px solid hsl(var(--ui-border))',
-            paddingTop: 'var(--spacing-4)',
-          }}
-        >
-          <h4
-            style={{
-              fontSize: 'var(--font-size-sm)',
-              fontWeight: '600',
-              marginBottom: 'var(--spacing-3)',
-            }}
-          >
-            API & Feed URLs
-          </h4>
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 'var(--spacing-3)',
-            }}
-          >
-            <div
-              style={{
-                padding: 'var(--spacing-3)',
-                background: 'hsl(var(--ui-muted))',
-                border: '1px solid hsl(var(--ui-border))',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 'var(--font-size-xs)',
-                  color: 'var(--text-muted)',
-                  marginBottom: 'var(--spacing-1)',
-                }}
-              >
-                JSON API
-              </div>
-              <code
-                style={{
-                  fontSize: 'var(--font-size-sm)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {typeof window !== 'undefined' ? window.location.origin : ''}
-                /api/status
+        <div className="mt-5 border-t border-border pt-4">
+          <h4 className="mb-3 text-sm font-semibold text-foreground">API & Feed URLs</h4>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-md border border-border bg-muted/40 p-3">
+              <div className="mb-1 text-xs text-muted-foreground">JSON API</div>
+              <code className="break-all font-mono text-xs text-foreground">
+                {origin}/api/status
               </code>
             </div>
-            <div
-              style={{
-                padding: 'var(--spacing-3)',
-                background: 'hsl(var(--ui-muted))',
-                border: '1px solid hsl(var(--ui-border))',
-                borderRadius: 'var(--radius-md)',
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 'var(--font-size-xs)',
-                  color: 'var(--text-muted)',
-                  marginBottom: 'var(--spacing-1)',
-                }}
-              >
-                RSS Feed
-              </div>
-              <code
-                style={{
-                  fontSize: 'var(--font-size-sm)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                {typeof window !== 'undefined' ? window.location.origin : ''}
-                /api/status/rss
+            <div className="rounded-md border border-border bg-muted/40 p-3">
+              <div className="mb-1 text-xs text-muted-foreground">RSS Feed</div>
+              <code className="break-all font-mono text-xs text-foreground">
+                {origin}/api/status/rss
               </code>
             </div>
           </div>

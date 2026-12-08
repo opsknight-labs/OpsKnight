@@ -53,6 +53,7 @@ type SortableEscalationStepItemProps = {
   schedules?: Array<{ id: string; name: string }>;
   stat?: PolicyStepStat;
   suggestedDelayMinutes?: number;
+  cumulativeMinutes?: number;
 };
 
 export default function SortableEscalationStepItem(props: SortableEscalationStepItemProps) {
@@ -72,7 +73,7 @@ export default function SortableEscalationStepItem(props: SortableEscalationStep
     <div
       ref={setNodeRef}
       style={style}
-      className={props.canManage ? 'group/sortable relative pl-8' : 'relative'}
+      className={props.canManage ? 'group/sortable relative pl-7' : 'relative'}
     >
       {/* Drag Handle */}
       {props.canManage && (
@@ -81,7 +82,7 @@ export default function SortableEscalationStepItem(props: SortableEscalationStep
           {...attributes}
           {...listeners}
           aria-label={`Reorder step ${props.step.stepOrder + 1}`}
-          className="absolute left-0 top-1/2 -translate-y-1/2 rounded p-2 cursor-grab active:cursor-grabbing text-muted-foreground/60 hover:text-foreground transition-colors opacity-70 sm:opacity-0 sm:group-hover/sortable:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute left-0 top-5 rounded p-1.5 cursor-grab active:cursor-grabbing text-muted-foreground/60 hover:text-foreground transition-colors opacity-70 sm:opacity-0 sm:group-hover/sortable:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <GripVertical className="h-4 w-4" aria-hidden="true" />
         </button>

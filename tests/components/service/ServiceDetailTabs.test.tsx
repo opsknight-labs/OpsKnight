@@ -45,7 +45,8 @@ describe('ServiceDetailTabs', () => {
     const automationTab = screen.getByRole('tab', { name: /Automation/i });
 
     expect(runbooksTab).toHaveTextContent('4');
-    expect(automationTab).toHaveTextContent('Beta');
+    expect(automationTab).toHaveTextContent('Automation');
+    expect(automationTab).not.toHaveTextContent('Beta');
 
     selectTab(/Runbooks/i);
     expect(pushMock).toHaveBeenCalledWith('/services/svc-1?tab=runbooks', { scroll: false });

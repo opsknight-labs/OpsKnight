@@ -2,9 +2,28 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/shadcn/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/shadcn/dialog';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
+import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import { ShieldAlert, Plus, Unlock, RotateCcw, Loader2, AlertCircle } from 'lucide-react';
 import { SettingsSelect } from '@/components/settings/form-kit';
 import { notify } from '@/lib/toast';
@@ -290,12 +309,22 @@ export default function RetentionHoldsPanel() {
           </thead>
           <tbody className="divide-y divide-border/40">
             {loading && holds.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
-                  <Loader2 className="h-5 w-5 animate-spin mx-auto mb-2" />
-                  Loading retention holds...
-                </td>
-              </tr>
+              Array.from({ length: 4 }).map((_, idx) => (
+                <tr key={idx}>
+                  <td colSpan={7} className="px-3 py-3">
+                    {idx === 0 && <span className="sr-only">Loading retention holds</span>}
+                    <div aria-hidden="true" className="grid grid-cols-7 items-center gap-3">
+                      <Skeleton className="h-4 w-24" />
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-4 w-16" />
+                      <Skeleton className="h-4 w-20" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                      <Skeleton className="ml-auto h-7 w-16" />
+                    </div>
+                  </td>
+                </tr>
+              ))
             ) : holds.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
@@ -387,183 +416,193 @@ export default function RetentionHoldsPanel() {
       </div>
 
       {/* Create Modal */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 animate-in fade-in-50">
-          <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3">
-              <h4 className="text-base font-semibold text-foreground">Create Retention Hold</h4>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="text-muted-foreground hover:text-foreground text-sm"
-              >
-                ✕
-              </button>
+      <Dialog
+        open={createOpen}
+        onOpenChange={open => {
+          if (!creating) setCreateOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Retention Hold</DialogTitle>
+            <DialogDescription>
+              Protect user, incident, or privacy records from automated retention cleanup.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateHold} className="space-y-4 text-xs">
+            <div className="space-y-1.5">
+              <Label htmlFor="scopeType">Scope Type</Label>
+              <SettingsSelect
+                id="scopeType"
+                value={createScopeType}
+                onValueChange={next => setCreateScopeType(next as typeof createScopeType)}
+                className="h-9 text-xs"
+                options={[
+                  { value: 'USER', label: 'User' },
+                  { value: 'INCIDENT', label: 'Incident' },
+                  { value: 'PRIVACY_REQUEST', label: 'Privacy Request' },
+                ]}
+              />
             </div>
 
-            <form onSubmit={handleCreateHold} className="space-y-4 text-xs">
-              <div className="space-y-1.5">
-                <Label htmlFor="scopeType">Scope Type</Label>
-                <SettingsSelect
-                  id="scopeType"
-                  value={createScopeType}
-                  onValueChange={next => setCreateScopeType(next as typeof createScopeType)}
-                  className="h-9 text-xs"
-                  options={[
-                    { value: 'USER', label: 'User' },
-                    { value: 'INCIDENT', label: 'Incident' },
-                    { value: 'PRIVACY_REQUEST', label: 'Privacy Request' },
-                  ]}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="scopeId">Resource ID</Label>
-                <Input
-                  id="scopeId"
-                  placeholder={
-                    createScopeType === 'USER'
-                      ? 'usr_...'
-                      : createScopeType === 'INCIDENT'
-                        ? 'inc_...'
-                        : 'prv_...'
-                  }
-                  value={createScopeId}
-                  onChange={e => setCreateScopeId(e.target.value)}
-                  className="text-xs"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="reason">Reason (Compliance Evidence)</Label>
-                <textarea
-                  id="reason"
-                  rows={3}
-                  placeholder="e.g. Legal investigation or pending litigation..."
-                  value={createReason}
-                  onChange={e => setCreateReason(e.target.value)}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="reference">External Reference (Optional)</Label>
-                <Input
-                  id="reference"
-                  placeholder="LEGAL-431, AUDIT-2026-Q3..."
-                  value={createReference}
-                  onChange={e => setCreateReference(e.target.value)}
-                  className="text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="expiresAt">Expires At (Optional)</Label>
-                <Input
-                  id="expiresAt"
-                  type="datetime-local"
-                  value={createExpiresAt}
-                  onChange={e => setCreateExpiresAt(e.target.value)}
-                  className="text-xs"
-                />
-                <p className="text-2xs text-muted-foreground">
-                  Leave blank for hold to remain active indefinitely until explicitly released.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/50">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCreateOpen(false)}
-                  disabled={creating}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" disabled={creating}>
-                  {creating && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-                  Create Hold
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Release Confirmation Dialog */}
-      {releaseOpen && selectedHold && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 animate-in fade-in-50">
-          <div className="w-full max-w-md rounded-lg border border-border bg-card p-6 shadow-xl space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-full border-status-elevated-border/30 bg-status-elevated-soft dark:border-status-elevated/35 dark:bg-status-elevated/15 text-status-elevated-deep dark:text-amber-300 shrink-0 mt-0.5">
-                <AlertCircle className="h-5 w-5" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-base font-semibold text-foreground">Release retention hold?</h4>
-                <p className="text-xs text-muted-foreground">
-                  Releasing this hold will allow the resource to be cleaned up if it meets the
-                  configured retention thresholds.
-                </p>
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="scopeId">Resource ID</Label>
+              <Input
+                id="scopeId"
+                placeholder={
+                  createScopeType === 'USER'
+                    ? 'usr_...'
+                    : createScopeType === 'INCIDENT'
+                      ? 'inc_...'
+                      : 'prv_...'
+                }
+                value={createScopeId}
+                onChange={e => setCreateScopeId(e.target.value)}
+                className="text-xs"
+                required
+              />
             </div>
 
-            <div className="bg-muted/40 rounded-lg p-3 space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Scope:</span>
-                <span className="font-mono font-medium">{selectedHold.scopeType}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Resource ID:</span>
-                <span className="font-mono font-medium">{selectedHold.scopeId}</span>
-              </div>
-              {selectedHold.externalReference && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Reference:</span>
-                  <span className="font-medium">{selectedHold.externalReference}</span>
-                </div>
-              )}
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Created:</span>
-                <span>{new Date(selectedHold.createdAt).toLocaleDateString()}</span>
-              </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="reason">Reason (Compliance Evidence)</Label>
+              <Textarea
+                id="reason"
+                rows={3}
+                placeholder="e.g. Legal investigation or pending litigation..."
+                value={createReason}
+                onChange={e => setCreateReason(e.target.value)}
+                className="text-xs"
+                required
+              />
             </div>
 
-            <p className="text-2xs text-muted-foreground">
-              After release, this resource may become eligible for the organization&apos;s
-              configured retention cleanup. The hold record itself is preserved as compliance
-              evidence.
-            </p>
+            <div className="space-y-1.5">
+              <Label htmlFor="reference">External Reference (Optional)</Label>
+              <Input
+                id="reference"
+                placeholder="LEGAL-431, AUDIT-2026-Q3..."
+                value={createReference}
+                onChange={e => setCreateReference(e.target.value)}
+                className="text-xs"
+              />
+            </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/50">
+            <div className="space-y-1.5">
+              <Label htmlFor="expiresAt">Expires At (Optional)</Label>
+              <Input
+                id="expiresAt"
+                type="datetime-local"
+                value={createExpiresAt}
+                onChange={e => setCreateExpiresAt(e.target.value)}
+                className="text-xs"
+              />
+              <p className="text-2xs text-muted-foreground">
+                Leave blank for hold to remain active indefinitely until explicitly released.
+              </p>
+            </div>
+
+            <DialogFooter className="border-t border-border/50 pt-3">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setReleaseOpen(false);
-                  setSelectedHold(null);
-                }}
-                disabled={releasing}
+                onClick={() => setCreateOpen(false)}
+                disabled={creating}
               >
                 Cancel
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={handleReleaseHold}
-                disabled={releasing}
-              >
-                {releasing && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-                Release Hold
+              <Button type="submit" size="sm" disabled={creating}>
+                {creating && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Create Hold
               </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Release Confirmation Dialog */}
+      <AlertDialog
+        open={releaseOpen && Boolean(selectedHold)}
+        onOpenChange={open => {
+          if (!open && !releasing) {
+            setReleaseOpen(false);
+            setSelectedHold(null);
+          }
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-md">
+          {selectedHold && (
+            <>
+              <AlertDialogHeader>
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 shrink-0 rounded-full border border-status-elevated-border/30 bg-status-elevated-soft p-2 text-status-elevated-deep dark:border-status-elevated/35 dark:bg-status-elevated/15 dark:text-amber-300">
+                    <AlertCircle className="h-5 w-5" aria-hidden />
+                  </div>
+                  <div className="space-y-1 text-left">
+                    <AlertDialogTitle className="text-base">
+                      Release retention hold?
+                    </AlertDialogTitle>
+                    <AlertDialogDescription className="text-xs">
+                      Releasing this hold will allow the resource to be cleaned up if it meets the
+                      configured retention thresholds.
+                    </AlertDialogDescription>
+                  </div>
+                </div>
+              </AlertDialogHeader>
+
+              <div className="space-y-1.5 rounded-lg bg-muted/40 p-3 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Scope:</span>
+                  <span className="font-mono font-medium">{selectedHold.scopeType}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Resource ID:</span>
+                  <span className="font-mono font-medium break-all">{selectedHold.scopeId}</span>
+                </div>
+                {selectedHold.externalReference && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-muted-foreground">Reference:</span>
+                    <span className="font-medium">{selectedHold.externalReference}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Created:</span>
+                  <span>{new Date(selectedHold.createdAt).toLocaleDateString()}</span>
+                </div>
+              </div>
+
+              <p className="text-2xs text-muted-foreground">
+                After release, this resource may become eligible for the organization&apos;s
+                configured retention cleanup. The hold record itself is preserved as compliance
+                evidence.
+              </p>
+
+              <AlertDialogFooter className="border-t border-border/50 pt-3">
+                <AlertDialogCancel
+                  disabled={releasing}
+                  onClick={() => {
+                    setReleaseOpen(false);
+                    setSelectedHold(null);
+                  }}
+                >
+                  Cancel
+                </AlertDialogCancel>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleReleaseHold}
+                  disabled={releasing}
+                >
+                  {releasing && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  Release Hold
+                </Button>
+              </AlertDialogFooter>
+            </>
+          )}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

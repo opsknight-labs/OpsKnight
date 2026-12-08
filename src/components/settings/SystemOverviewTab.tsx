@@ -294,9 +294,9 @@ export default function SystemOverviewTab({ metrics, subsystems, onNavigateTab }
           </Link>
 
           {/* Integrations */}
-          <button
-            onClick={() => handleTabClick('app-url')}
-            className="group flex flex-col justify-between text-left rounded-lg border border-border bg-background p-3 transition-colors hover:border-ink-300 hover:bg-muted/40 cursor-pointer"
+          <Link
+            href="/settings/integrations"
+            className="group flex flex-col justify-between text-left rounded-lg border border-border bg-background p-3 transition-colors hover:border-ink-300 hover:bg-muted/40"
           >
             <div className="flex items-center justify-between text-muted-foreground group-hover:text-primary transition-colors">
               <Radio className="h-3.5 w-3.5 text-muted-foreground" />
@@ -310,7 +310,7 @@ export default function SystemOverviewTab({ metrics, subsystems, onNavigateTab }
               </p>
               <p className="text-2xs text-muted-foreground">Integrations</p>
             </div>
-          </button>
+          </Link>
 
           {/* Automation Rules */}
           <button
@@ -413,7 +413,7 @@ export default function SystemOverviewTab({ metrics, subsystems, onNavigateTab }
             <div className="rounded-lg bg-muted/50 px-2.5 py-1.5 border border-border flex items-center justify-between text-2xs">
               <span className="text-muted-foreground">Provider:</span>
               <span className="font-semibold text-foreground uppercase">
-                {subsystems.ssoProviderType || 'Azure OIDC'}
+                {subsystems.ssoProviderType || 'Not configured'}
               </span>
             </div>
           </div>

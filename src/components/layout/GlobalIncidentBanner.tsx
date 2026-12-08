@@ -153,7 +153,7 @@ export default function GlobalIncidentBanner() {
 
             <Link
               href={`/incidents/${currentIncident.id}`}
-              className="min-w-0 max-w-[240px] sm:max-w-[360px] md:max-w-[480px] font-medium text-white hover:underline transition-colors"
+              className="min-w-0 flex-1 font-medium text-white hover:underline transition-colors"
             >
               <TruncatedText text={currentIncident.title} side="bottom" />
             </Link>
@@ -187,7 +187,7 @@ export default function GlobalIncidentBanner() {
               <button
                 type="button"
                 onClick={prevIncident}
-                className="h-5.5 w-5.5 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer"
+                className="h-8 w-8 sm:h-6 sm:w-6 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer"
                 aria-label="Previous critical incident"
               >
                 <ChevronLeft size={13} className="shrink-0 stroke-[2.5]" />
@@ -198,7 +198,7 @@ export default function GlobalIncidentBanner() {
               <button
                 type="button"
                 onClick={nextIncident}
-                className="h-5.5 w-5.5 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer"
+                className="h-8 w-8 sm:h-6 sm:w-6 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer"
                 aria-label="Next critical incident"
               >
                 <ChevronRight size={13} className="shrink-0 stroke-[2.5]" />
@@ -223,7 +223,7 @@ export default function GlobalIncidentBanner() {
             type="button"
             onClick={dismissBanner}
             className={cn(
-              'inline-flex items-center justify-center h-7 w-7 rounded-md shrink-0 transition-all cursor-pointer shadow-2xs border',
+              'inline-flex items-center justify-center h-9 w-9 sm:h-7 sm:w-7 rounded-md shrink-0 transition-all cursor-pointer shadow-2xs border',
               'bg-white/15 hover:bg-white/25 active:bg-white/30 text-white border-white/30 hover:border-white/50 focus:outline-hidden focus:ring-2 focus:ring-white/60'
             )}
             title="Dismiss banner (auto-dismisses in 12s, reopens if a new P1 or high-urgency incident occurs)"

@@ -70,4 +70,10 @@ describe('QuickActions', () => {
     fireEvent(window, new CustomEvent('openQuickCreate'));
     expect(screen.getByText('New Incident')).toBeInTheDocument();
   });
+
+  it('keeps the Create text label hidden below md breakpoint so compact topbars stay clear', () => {
+    render(<QuickActions />);
+    const label = screen.getByText('Create');
+    expect(label.className).toContain('hidden md:inline');
+  });
 });

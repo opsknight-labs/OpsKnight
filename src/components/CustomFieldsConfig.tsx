@@ -28,7 +28,7 @@ import { Card, CardContent } from '@/components/ui/shadcn/card';
 import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { EmptyState } from '@/components/settings/feedback/EmptyState';
-import ConfirmDialog from '@/components/settings/ConfirmDialog';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   FileText,
   Plus,
@@ -959,11 +959,11 @@ export default function CustomFieldsConfig({
       {/* Delete Confirmation Modal */}
       {deleteId && (
         <ConfirmDialog
-          open={true}
+          isOpen={true}
           title="Delete Custom Field?"
           message="Are you sure you want to delete this custom field? All historical values stored across existing incidents will be permanently removed."
-          confirmLabel="Delete Field"
-          cancelLabel="Cancel"
+          confirmText="Delete Field"
+          cancelText="Cancel"
           variant="danger"
           onConfirm={() => handleDelete(deleteId)}
           onCancel={() => setDeleteId(null)}

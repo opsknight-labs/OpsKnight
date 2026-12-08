@@ -59,8 +59,8 @@ export function extractInitials(nameOrIdentifier: string | null | undefined): st
 }
 
 /**
- * Bundled avatars a person gets until they pick their own: the friendly, professional knights and Squires
- * (no villains). Kept in step with public/avatars; tests check every file exists.
+ * Bundled knight avatars a person gets until they pick their own (friendly, professional knights
+ * — no villains or Squires). Kept in step with public/avatars/knight; tests check every file exists.
  */
 export const AUTO_AVATAR_FILES = [
   'knight/sentinel',
@@ -82,20 +82,14 @@ export const AUTO_AVATAR_FILES = [
   'knight/huntress',
   'knight/ice-queen',
   'knight/shield-maiden',
-  'squire/squire',
-  'squire/cheer',
-  'squire/scout',
-  'squire/thinker',
-  'squire/victor',
-  'squire/lady-squire',
-  'squire/lady-aurora',
 ] as const;
 
 /** Marks an avatar as assigned automatically, so an identity provider's photo may replace it and a pick may not. */
 const AUTO_MARKER = '?auto=1';
+const AUTO_SQUIRE_PATTERN = /^\/avatars\/squire\/[\w-]+\.svg\?auto=1$/i;
 
 /**
- * The avatar a person gets before choosing one: a knight or Squire picked from a hash of `seed`, so the same
+ * The avatar a person gets before choosing one: a knight picked from a hash of `seed`, so the same
  * person always gets the same one. Falls back to the first entry; never throws.
  */
 export const getDefaultAvatar = (
@@ -111,6 +105,22 @@ export const getDefaultAvatar = (
   const file = AUTO_AVATAR_FILES.at(hash % AUTO_AVATAR_FILES.length) ?? AUTO_AVATAR_FILES[0];
   return `/avatars/${file}.svg${AUTO_MARKER}`;
 };
+
+/**
+ * Upgrades any previously auto-assigned Squire avatar (`?auto=1`) to a deterministic Knight
+ * avatar while preserving deliberate manual Squire picks.
+ */
+export function resolveUserAvatarUrl(
+  url: string | null | undefined,
+  nameOrIdentifier?: string | null,
+  seed?: string | null
+): string | null {
+  if (!url) return null;
+  if (AUTO_SQUIRE_PATTERN.test(url)) {
+    return getDefaultAvatar(nameOrIdentifier, seed);
+  }
+  return url;
+}
 
 /**
  * Checks if an avatar URL is one of our default system-generated ones.

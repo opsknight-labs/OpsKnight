@@ -1,3 +1,6 @@
+import { Boxes, Server, X } from 'lucide-react';
+import TierBadge from '@/components/business-service/TierBadge';
+import { Button } from '@/components/ui/shadcn/button';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
 import { GRAPH_STATUS_META } from './GraphHealthBadge';
@@ -35,10 +38,12 @@ export default function GraphLegend({
   grouped,
   by = 'team',
   canEdit,
+  onClose,
 }: {
   grouped: boolean;
   by?: 'team' | 'tier';
   canEdit: boolean;
+  onClose?: () => void;
 }) {
   const item = 'inline-flex items-center gap-1.5';
   const heading =
@@ -48,24 +53,42 @@ export default function GraphLegend({
       aria-label="Legend"
       className="grid grid-cols-1 gap-x-5 gap-y-1.5 text-xs text-muted-foreground sm:grid-cols-2"
     >
+      <div className="col-span-full mb-0.5 flex items-center justify-between gap-2 border-b border-border/70 pb-1.5">
+        <span className="text-xs font-semibold text-foreground">Map legend</span>
+        {onClose && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6 rounded-md"
+            aria-label="Close legend"
+            onClick={onClose}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        )}
+      </div>
       <h3 className={heading}>Nodes</h3>
       <span className={item}>
         <span
-          className="h-3 w-5 rounded-sm border border-l-4 border-l-ink-400 bg-card"
+          className="inline-flex h-5 w-6 items-center justify-center rounded-sm border border-l-[3px] border-l-ink-400 bg-card text-muted-foreground"
           aria-hidden="true"
-        />
+        >
+          <Boxes className="h-3 w-3" />
+        </span>
         Business service
       </span>
       <span className={item}>
         <span
-          className="h-3 w-5 rounded-md border border-l-4 border-l-ink-400 bg-card"
+          className="inline-flex h-5 w-6 items-center justify-center rounded-md border border-l-[3px] border-l-ink-400 bg-card text-muted-foreground"
           aria-hidden="true"
-        />
+        >
+          <Server className="h-3 w-3" />
+        </span>
         Technical service
       </span>
       <span className={item}>
-        <span className={cn(chip, 'border-foreground bg-foreground text-background')}>Tier 0</span>
-        Most critical tier, heavier frame
+        <TierBadge tier="TIER_0" size="xs" />
+        Most critical tier, emphasised frame
       </span>
       <span className={item}>
         <span className={cn(chip, toneClasses('critical').soft)}>SPOF</span>

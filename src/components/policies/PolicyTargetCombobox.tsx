@@ -14,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/
 import { Check, ChevronsUpDown, Users, Calendar, Search } from 'lucide-react';
 import UserAvatar from '@/components/UserAvatar';
 import { cn } from '@/lib/utils';
-import TruncatedText from '@/components/patterns/TruncatedText';
+import { TruncatedText, toneClasses } from '@/components/patterns';
 
 export type UserTargetOption = {
   id: string;
@@ -84,7 +84,7 @@ export default function PolicyTargetCombobox({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'w-full justify-between h-9 text-xs font-normal bg-card border-ink-200 hover:border-primary/50 hover:bg-ink-50/50',
+              'h-9 w-full justify-between border-border bg-card text-xs font-normal hover:border-primary/50 hover:bg-muted/50',
               !currentValue && 'text-muted-foreground',
               className
             )}
@@ -94,6 +94,7 @@ export default function PolicyTargetCombobox({
                 <div className="flex min-w-0 items-center gap-2">
                   <UserAvatar
                     userId={selectedUser.id}
+                    avatarUrl={selectedUser.avatarUrl}
                     name={selectedUser.name}
                     gender={selectedUser.gender}
                     size="xs"
@@ -108,14 +109,19 @@ export default function PolicyTargetCombobox({
                 </div>
               ) : (
                 <span className="text-muted-foreground flex items-center gap-1.5">
-                  <Search className="h-3.5 w-3.5 opacity-50" /> Select a user...
+                  <Search className="h-3.5 w-3.5 opacity-50" /> Select a responder...
                 </span>
               ))}
 
             {targetType === 'TEAM' &&
               (selectedTeam ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="w-5 h-5 rounded-md bg-purple-50 flex items-center justify-center text-purple-600 shrink-0 border border-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/30">
+                  <div
+                    className={cn(
+                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border',
+                      toneClasses('info').soft
+                    )}
+                  >
                     <Users className="h-3 w-3" />
                   </div>
                   <TruncatedText text={selectedTeam.name} className="font-medium" />
@@ -129,7 +135,12 @@ export default function PolicyTargetCombobox({
             {targetType === 'SCHEDULE' &&
               (selectedSchedule ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="w-5 h-5 rounded-md bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30">
+                  <div
+                    className={cn(
+                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border',
+                      toneClasses('ok').soft
+                    )}
+                  >
                     <Calendar className="h-3 w-3" />
                   </div>
                   <TruncatedText text={selectedSchedule.name} className="font-medium" />
@@ -177,6 +188,7 @@ export default function PolicyTargetCombobox({
                       <div className="flex min-w-0 flex-1 items-center gap-2">
                         <UserAvatar
                           userId={user.id}
+                          avatarUrl={user.avatarUrl}
                           name={user.name}
                           gender={user.gender}
                           size="xs"

@@ -271,9 +271,14 @@ export async function listInsightsInbox(
     const byType = new Map<OpsInsightScopeType, string[]>();
     for (const row of page)
       byType.set(row.scopeType, [...(byType.get(row.scopeType) ?? []), row.scopeId]);
-    const names = new Map<OpsInsightScopeType, Map<string, string>>();
-    for (const [type, ids] of byType)
-      names.set(type, await readableOpsInsightScopes(actor, type, ids, client));
+    const names = new Map<OpsInsightScopeType, Map<string, string>>(
+      await Promise.all(
+        [...byType.entries()].map(
+          async ([type, ids]) =>
+            [type, await readableOpsInsightScopes(actor, type, ids, client)] as const
+        )
+      )
+    );
 
     for (const row of page) {
       cursor = row.id;
@@ -319,9 +324,14 @@ export const countInsightsInboxBadge = cache(
     const byType = new Map<OpsInsightScopeType, string[]>();
     for (const row of rows)
       byType.set(row.scopeType, [...(byType.get(row.scopeType) ?? []), row.scopeId]);
+    const readableByType = await Promise.all(
+      [...byType.entries()].map(async ([type, ids]) => ({
+        ids,
+        readable: await readableOpsInsightScopes(actor, type, [...new Set(ids)], prisma),
+      }))
+    );
     let count = 0;
-    for (const [type, ids] of byType) {
-      const readable = await readableOpsInsightScopes(actor, type, [...new Set(ids)], prisma);
+    for (const { ids, readable } of readableByType) {
       count += ids.filter(id => readable.has(id)).length;
       if (count > OPS_INSIGHT_BADGE_CAP) break;
     }

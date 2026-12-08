@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { History, Loader2, ShieldAlert, Undo2, GitCompareArrows } from 'lucide-react';
+import { History, Loader2, ShieldAlert, Undo2, GitCompareArrows, X } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
@@ -203,9 +203,12 @@ export default function GraphInsightsPanel({
     <section
       aria-label="Graph insights"
       // The tab buttons float on their own; the card only appears once a tab is open.
-      className={cn('space-y-3', tab && 'rounded-lg border bg-card p-3 shadow-md')}
+      className={cn(
+        'space-y-3',
+        tab && 'rounded-xl border border-border/85 bg-card/95 p-3 shadow-lg backdrop-blur-md'
+      )}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           aria-pressed={tab === 'time'}
@@ -241,6 +244,17 @@ export default function GraphInsightsPanel({
         </button>
         {loading && (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Loading" />
+        )}
+        {tab && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="ml-auto h-7 w-7 rounded-md"
+            aria-label="Close insights"
+            onClick={() => setTab(null)}
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
         )}
       </div>
       {error && <InlineNotice tone="warning">{error}</InlineNotice>}

@@ -111,6 +111,27 @@ describe('service graph layout', () => {
     expect(result.positions.n0).toEqual({ x: 110, y: 55 });
     expect(result.groups[0]).toMatchObject({ id: 'group:t0', x: 100, y: 50 });
     expect(Object.keys(gridLayout(estate(7, 1, false)).positions)).toHaveLength(7);
+
+    const groupedGrid = gridLayout(
+      {
+        nodes: [
+          { id: 'n1', width: 236, height: 78, group: 'team-a' },
+          { id: 'n2', width: 236, height: 78, group: null },
+          { id: 'n3', width: 236, height: 78, group: 'team-b' },
+        ],
+        edges: [],
+        grouped: true,
+      },
+      5
+    );
+    expect(groupedGrid.groups.map(g => g.id)).toEqual([
+      'group:team-a',
+      'group:team-b',
+      'group:__ungrouped__',
+    ]);
+    const teamAGroup = groupedGrid.groups[0];
+    expect(groupedGrid.positions.n1.x).toBeGreaterThanOrEqual(teamAGroup.x);
+    expect(groupedGrid.positions.n1.y).toBeGreaterThanOrEqual(teamAGroup.y);
   });
 });
 

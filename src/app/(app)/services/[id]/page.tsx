@@ -69,6 +69,11 @@ import PageHeader, {
 import EmptyState from '@/components/ui/EmptyState';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import ServiceDetailTabs from '@/components/service/ServiceDetailTabs';
+import {
+  NoiseModeBadge,
+  type NoiseControlBadgeMode,
+} from '@/components/service/ServiceIntelligenceBadges';
+import { GLOBAL_NOISE_SCOPE_KEY, noiseScopeKey } from '@/lib/intelligence/noise-controls/contract';
 import { resolveServiceIntelligenceAccess } from '@/lib/intelligence/surfaces/service-intelligence';
 import ServiceIntelligenceTab, {
   ServiceIntelligenceTabSkeleton,
@@ -330,6 +335,23 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     });
   const intelligenceAccessPromise = resolveServiceIntelligenceAccess(actor, id).catch(() => null);
   const aiStatusPromise = getAiPublicStatus().catch(() => null);
+  const serviceNoiseModePromise: Promise<NoiseControlBadgeMode | null> = hasCapability(
+    actor.role,
+    CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ
+  )
+    ? prisma.noiseControlPolicy
+        .findMany({
+          where: { scopeKey: { in: [GLOBAL_NOISE_SCOPE_KEY, noiseScopeKey(id)] } },
+          take: 2,
+          select: { scopeKey: true, mode: true },
+        })
+        .then(rows => {
+          const byKey = new Map(rows.map(row => [row.scopeKey, row.mode]));
+          const mode = byKey.get(noiseScopeKey(id)) ?? byKey.get(GLOBAL_NOISE_SCOPE_KEY) ?? 'OFF';
+          return mode === 'ON' || mode === 'SHADOW' ? mode : 'OFF';
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
   // Off the Maintenance tab only the active window matters (header badge and tab label).
   const maintenancePromise = onMaintenanceTab
     ? Promise.all([
@@ -449,9 +471,10 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   }
 
   // Intelligence tab: offered only when AI is enabled and intelligence readers have data to view.
-  const [intelligenceAccess, aiPublicStatus] = await Promise.all([
+  const [intelligenceAccess, aiPublicStatus, serviceNoiseMode] = await Promise.all([
     intelligenceAccessPromise,
     aiStatusPromise,
+    serviceNoiseModePromise,
   ]);
   const aiEnabled = Boolean(aiPublicStatus?.aiEnabled);
   // A stale ?tab=intelligence link would otherwise select Overview without loading its content.
@@ -2273,6 +2296,20 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
                 In maintenance until {activeMaintenance.endsLabel}
               </Badge>
             )}
+
+            {aiEnabled &&
+              (serviceNoiseMode === 'ON' || serviceNoiseMode === 'SHADOW') &&
+              (intelligenceAccess?.visible ? (
+                <Link
+                  href={`/services/${id}?tab=intelligence#service-noise`}
+                  scroll={false}
+                  className="rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950 hover:brightness-110 transition-all"
+                >
+                  <NoiseModeBadge mode={serviceNoiseMode} />
+                </Link>
+              ) : (
+                <NoiseModeBadge mode={serviceNoiseMode} />
+              ))}
 
             {service.team && (
               <span className={pageHeaderBadgeClass}>

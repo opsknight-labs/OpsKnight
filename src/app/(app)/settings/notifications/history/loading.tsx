@@ -6,7 +6,7 @@ export default function NotificationHistoryLoading() {
       label="Loading delivery history"
       variant="table"
       rows={8}
-      statsCount={4}
+      statsCount={0}
     />
   );
 }

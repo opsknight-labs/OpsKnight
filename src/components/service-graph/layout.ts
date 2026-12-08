@@ -150,11 +150,73 @@ export async function runLayout(elk: ElkLike, request: LayoutRequest): Promise<L
   return fromElkGraph(await elk.layout(toElkGraph(request)));
 }
 
-/** A plain grid, used while the worker runs and where workers are unavailable. */
-export function gridLayout(request: LayoutRequest, columns = 6): LayoutResult {
+/** A clean grid (or clustered team/tier grid when grouped), used while the worker runs or when there are no edges. */
+export function gridLayout(request: LayoutRequest, columns = 5): LayoutResult {
   const positions: LayoutResult['positions'] = {};
-  request.nodes.forEach((node, index) => {
-    positions[node.id] = { x: (index % columns) * 240, y: Math.floor(index / columns) * 96 };
-  });
-  return { positions, groups: [], routes: {} };
+  if (request.nodes.length === 0) return { positions, groups: [], routes: {} };
+
+  const maxW = Math.max(...request.nodes.map(n => n.width), 236);
+  const maxH = Math.max(...request.nodes.map(n => n.height), 78);
+  const stepX = maxW + 28;
+  const stepY = maxH + 26;
+
+  if (!request.grouped) {
+    const cols = Math.max(1, Math.min(columns, request.nodes.length));
+    request.nodes.forEach((node, index) => {
+      positions[node.id] = { x: (index % cols) * stepX, y: Math.floor(index / cols) * stepY };
+    });
+    return { positions, groups: [], routes: {} };
+  }
+
+  const byGroup = new Map<string, LayoutNodeInput[]>();
+  for (const node of request.nodes) {
+    const key = node.group ?? UNGROUPED;
+    const list = byGroup.get(key);
+    if (list) list.push(node);
+    else byGroup.set(key, [node]);
+  }
+  const entries = [...byGroup.entries()].sort(([a], [b]) =>
+    a === UNGROUPED ? 1 : b === UNGROUPED ? -1 : 0
+  );
+
+  const groups: LayoutGroup[] = [];
+  const sidePad = 18;
+  const topPad = 42;
+  const bottomPad = 18;
+  const groupGap = 28;
+  const maxRowWidth = Math.max(stepX * columns, 1180);
+
+  let cursorX = 0;
+  let cursorY = 0;
+  let rowHeight = 0;
+
+  for (const [groupKey, nodes] of entries) {
+    const localMaxW = Math.max(...nodes.map(n => n.width), 204);
+    const localMaxH = Math.max(...nodes.map(n => n.height), 64);
+    const localStepX = localMaxW + 20;
+    const localStepY = localMaxH + 18;
+    const gCols = Math.min(3, Math.max(1, Math.ceil(Math.sqrt(nodes.length))));
+    const gRows = Math.ceil(nodes.length / gCols);
+    const width = sidePad * 2 + gCols * localMaxW + Math.max(0, gCols - 1) * 20;
+    const height = topPad + bottomPad + gRows * localMaxH + Math.max(0, gRows - 1) * 18;
+
+    if (cursorX > 0 && cursorX + width > maxRowWidth) {
+      cursorX = 0;
+      cursorY += rowHeight + groupGap;
+      rowHeight = 0;
+    }
+
+    groups.push({ id: `${GROUP_PREFIX}${groupKey}`, x: cursorX, y: cursorY, width, height });
+    nodes.forEach((node, idx) => {
+      positions[node.id] = {
+        x: cursorX + sidePad + (idx % gCols) * localStepX,
+        y: cursorY + topPad + Math.floor(idx / gCols) * localStepY,
+      };
+    });
+
+    cursorX += width + groupGap;
+    rowHeight = Math.max(rowHeight, height);
+  }
+
+  return { positions, groups, routes: {} };
 }

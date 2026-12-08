@@ -86,14 +86,18 @@ export default function EscalationStepEditModal({
 
   const [targetType, setTargetType] = useState<'USER' | 'TEAM' | 'SCHEDULE'>(step.targetType);
   const [targetUserId, setTargetUserId] = useState<string>(
-    step.targetUserId || step.targetUser?.id || users[0]?.id || ''
+    step.targetUserId || step.targetUser?.id || ''
   );
   const [targetTeamId, setTargetTeamId] = useState<string>(
-    step.targetTeamId || step.targetTeam?.id || teams[0]?.id || ''
+    step.targetTeamId || step.targetTeam?.id || ''
   );
   const [targetScheduleId, setTargetScheduleId] = useState<string>(
-    step.targetScheduleId || step.targetSchedule?.id || schedules[0]?.id || ''
+    step.targetScheduleId || step.targetSchedule?.id || ''
   );
+  const hasSelectedTarget =
+    (targetType === 'USER' && Boolean(targetUserId)) ||
+    (targetType === 'TEAM' && Boolean(targetTeamId)) ||
+    (targetType === 'SCHEDULE' && Boolean(targetScheduleId));
   const [delayMinutes, setDelayMinutes] = useState<number>(step.delayMinutes);
   const [notifyOnlyTeamLead, setNotifyOnlyTeamLead] = useState<boolean>(step.notifyOnlyTeamLead);
   const [notificationChannels, setNotificationChannels] = useState<string[]>(
@@ -196,9 +200,9 @@ export default function EscalationStepEditModal({
             {/* Target Selector */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">
-                {targetType === 'USER' && 'Assignee User (Searchable)'}
-                {targetType === 'TEAM' && 'Target Team (Searchable)'}
-                {targetType === 'SCHEDULE' && 'Target On-Call Schedule (Searchable)'}
+                {targetType === 'USER' && 'Responder'}
+                {targetType === 'TEAM' && 'Team'}
+                {targetType === 'SCHEDULE' && 'On-Call Schedule'}
               </Label>
 
               {targetType === 'USER' && (
@@ -275,7 +279,9 @@ export default function EscalationStepEditModal({
                       ? 'Voice Call'
                       : value === 'WHATSAPP'
                         ? 'WhatsApp'
-                        : value[0] + value.slice(1).toLowerCase()}
+                        : value === 'SMS'
+                          ? 'SMS'
+                          : value[0] + value.slice(1).toLowerCase()}
                   </label>
                 ))}
               </div>
@@ -346,7 +352,7 @@ export default function EscalationStepEditModal({
             <Button
               type="submit"
               size="sm"
-              disabled={isPending}
+              disabled={isPending || !hasSelectedTarget}
               className="h-9 text-xs font-medium"
             >
               {isPending ? 'Saving...' : 'Save Step Changes'}

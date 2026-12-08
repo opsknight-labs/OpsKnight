@@ -229,7 +229,7 @@ export default function OperationalStatus({
             <span
               aria-hidden="true"
               className={cn(
-                'inline-flex lg:hidden items-center border-l border-white/[0.1] pl-2 ml-0.5 text-[11px] font-mono font-semibold tabular-nums',
+                'inline-flex xl:hidden items-center border-l border-white/[0.1] pl-2 ml-0.5 text-[11px] font-mono font-semibold tabular-nums',
                 calmHeader
                   ? 'text-zinc-300'
                   : currentTone === 'danger'
@@ -244,7 +244,7 @@ export default function OperationalStatus({
           )}
           <span
             aria-hidden="true"
-            className="hidden lg:inline-flex items-center gap-1.5 border-l border-white/[0.1] pl-2 ml-0.5 text-[11px] font-mono tabular-nums text-zinc-400"
+            className="hidden xl:inline-flex items-center gap-1.5 border-l border-white/[0.1] pl-2 ml-0.5 text-[11px] font-mono tabular-nums text-zinc-400"
           >
             <span>
               H{' '}

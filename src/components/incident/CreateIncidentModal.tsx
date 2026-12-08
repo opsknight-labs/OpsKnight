@@ -566,7 +566,7 @@ function CreateIncidentModalContent({
       setServiceOpen(true);
     } else if (errors.title && !errors.serviceId) {
       toast.warning(errors.title.message || 'Please enter an incident title.', {
-        description: 'The incident title must be at least 5 characters long.',
+        description: 'Enter a clear, concise title describing what is failing.',
       });
       titleInputRef.current?.focus();
     } else {
@@ -1668,7 +1668,7 @@ function CreateIncidentModalContent({
                         </span>
                       </FormLabel>
                       <FormControl>
-                        <div className={cn('grid grid-cols-5', SEGMENT_TRACK_CLASS)}>
+                        <div className={cn('grid grid-cols-2 sm:grid-cols-5', SEGMENT_TRACK_CLASS)}>
                           {PRIORITY_OPTIONS.map(p => {
                             const selected = field.value === p.value;
                             return (
@@ -1678,7 +1678,7 @@ function CreateIncidentModalContent({
                                 aria-pressed={selected}
                                 onClick={() => field.onChange(selected ? '' : p.value)}
                                 className={cn(
-                                  'flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-sm px-1.5 text-xs transition-all cursor-pointer',
+                                  'flex min-h-10 sm:min-h-8 items-center justify-center gap-1.5 rounded-sm px-2 text-xs transition-all cursor-pointer',
                                   selected ? SEGMENT_ACTIVE_CLASS : SEGMENT_IDLE_CLASS
                                 )}
                                 title={`${p.value} (${p.label}): ${p.description}`}
@@ -1686,10 +1686,10 @@ function CreateIncidentModalContent({
                                 <span
                                   className={cn('h-1.5 w-1.5 rounded-full shrink-0', p.dotClass)}
                                 />
-                                <span className="shrink-0">{p.value}</span>
+                                <span className="shrink-0 font-semibold">{p.value}</span>
                                 <span
                                   className={cn(
-                                    'hidden sm:inline truncate text-2xs font-normal',
+                                    'truncate text-2xs font-normal',
                                     selected ? 'text-muted-foreground' : 'text-muted-foreground/80'
                                   )}
                                 >
@@ -1811,8 +1811,7 @@ function CreateIncidentModalContent({
                   {form.formState.errors.serviceId && !form.formState.errors.title
                     ? 'Please select an Affected Service above before creating the incident.'
                     : form.formState.errors.title && !form.formState.errors.serviceId
-                      ? form.formState.errors.title.message ||
-                        'Please enter an Incident Title (minimum 5 characters).'
+                      ? form.formState.errors.title.message || 'Please enter an Incident Title.'
                       : 'Please fill in all required fields (Incident Title and Affected Service) before creating the incident.'}
                 </span>
               </div>

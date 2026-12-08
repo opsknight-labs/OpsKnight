@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
+  Boxes,
   Check,
   Crosshair,
   FoldVertical,
@@ -11,6 +12,7 @@ import {
   Network,
   Power,
   Route,
+  Server,
   UnfoldVertical,
   Unlink,
   Waypoints,
@@ -22,6 +24,7 @@ import type { ImpactReason } from '@/lib/business-services/contract';
 import { formatGraphFocus } from '@/lib/service-graph/focus';
 import { openSquire, type SquireEvidenceHandle } from '@/components/squire/squire-bus';
 import type { GraphNodeDetails } from '@/app/(app)/services/graph/actions';
+import TierBadge from '@/components/business-service/TierBadge';
 import GraphHealthBadge, { GRAPH_STATUS_META } from './GraphHealthBadge';
 import type { GraphItem, GraphLink, ImpactMode } from './model';
 
@@ -122,17 +125,21 @@ export default function GraphSidePanel({
       ? `/services/business/${item.id}?tab=dependencies`
       : `/services/${item.id}?tab=intelligence`;
 
+  const KindIcon = item.kind === 'bs' ? Boxes : Server;
+
   const relationList = (title: string, relations: readonly PanelRelation[]) => (
     <section className="space-y-1.5">
       <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
         {title} <span className="tabular-nums">({relations.length})</span>
       </h3>
       {relations.length === 0 ? (
-        <p className="text-xs text-muted-foreground">None</p>
+        <p className="rounded-lg border border-dashed border-border/75 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+          None
+        </p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="divide-y divide-border/60 rounded-lg border border-border/80 bg-muted/20">
           {relations.map(({ link, other }) => (
-            <li key={link.key} className="flex items-center gap-2 text-sm">
+            <li key={link.key} className="flex items-center gap-2 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate" title={other?.name}>
                 {other && onSelectRelation ? (
                   <button
@@ -172,7 +179,7 @@ export default function GraphSidePanel({
                   <Button
                     size="sm"
                     className="h-7 px-2 text-xs"
-                    variant="ghost"
+                    variant="outline"
                     onClick={() => onReview(link, 'REJECT')}
                     aria-label={`Reject suggested dependency with ${other?.name ?? 'service'}`}
                   >
@@ -183,12 +190,12 @@ export default function GraphSidePanel({
               {canEdit && link.kind === 'dependency' && !link.suggested && (
                 <Button
                   size="sm"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 w-7 px-0 text-muted-foreground hover:text-destructive"
                   variant="ghost"
                   onClick={() => onDisconnect(link)}
                   aria-label={`Remove dependency with ${other?.name ?? 'service'}`}
                 >
-                  <Unlink className="h-3 w-3" aria-hidden="true" />
+                  <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
               )}
             </li>
@@ -201,55 +208,66 @@ export default function GraphSidePanel({
   return (
     <aside
       aria-labelledby="graph-panel-title"
-      // Below lg it is a bottom sheet over the graph, so the canvas keeps the full width.
-      className="fixed inset-x-0 bottom-0 z-[var(--z-fixed)] flex max-h-[60vh] w-full flex-col overflow-y-auto rounded-t-xl border bg-card pb-[env(safe-area-inset-bottom)] shadow-lg lg:static lg:z-auto lg:max-h-full lg:w-full lg:shrink-0 lg:rounded-lg lg:pb-0 lg:shadow-lg"
+      // Below lg it docks cleanly inside the graph canvas above the bottom edge.
+      className="absolute inset-x-0 bottom-0 z-20 flex max-h-[62vh] w-full flex-col overflow-hidden rounded-t-2xl border border-border/90 bg-card/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-xl lg:static lg:z-auto lg:max-h-full lg:w-full lg:shrink-0 lg:rounded-xl lg:pb-0 lg:shadow-xl"
       onKeyDown={event => {
         if (event.key === 'Escape') onClose();
       }}
     >
-      <header className="flex items-start gap-2 border-b px-4 py-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {item.kind === 'bs' ? 'Business service' : 'Technical service'}
-          </p>
-          <h2
-            id="graph-panel-title"
-            ref={heading}
-            tabIndex={-1}
-            className="truncate text-base font-semibold focus-visible:outline-hidden"
-            title={item.name}
+      <div
+        className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-border/80 lg:hidden"
+        aria-hidden="true"
+      />
+      <header className="shrink-0 border-b border-border/80 px-4 py-3">
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border/75 bg-muted/70 text-muted-foreground">
+            <KindIcon className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {item.kind === 'bs' ? 'Business service' : 'Technical service'}
+            </p>
+            <h2
+              id="graph-panel-title"
+              ref={heading}
+              tabIndex={-1}
+              className="truncate text-base font-semibold tracking-tight focus-visible:outline-hidden"
+              title={item.name}
+            >
+              {item.name}
+            </h2>
+          </div>
+          <Button
+            size="icon"
+            className="h-8 w-8 shrink-0 rounded-lg"
+            variant="ghost"
+            onClick={onClose}
+            aria-label="Close details"
           >
-            {item.name}
-          </h2>
+            <X className="h-4 w-4" aria-hidden="true" />
+          </Button>
         </div>
-        <Button
-          size="icon"
-          className="h-8 w-8"
-          variant="ghost"
-          onClick={onClose}
-          aria-label="Close details"
-        >
-          <X className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <GraphHealthBadge status={item.status} />
+          {item.criticality && <TierBadge tier={item.criticality} size="xs" showHint />}
+        </div>
       </header>
-      <div className="space-y-4 px-4 py-3">
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
-          <dt className="text-muted-foreground">Status</dt>
-          <dd>
-            <GraphHealthBadge status={item.status} />
-          </dd>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg border border-border/75 bg-muted/25 px-3 py-2 text-xs">
           <dt className="text-muted-foreground">{item.kind === 'bs' ? 'Owner' : 'Team'}</dt>
-          <dd className="truncate">{details?.owner?.name ?? item.teamName ?? 'Unassigned'}</dd>
+          <dd className="truncate font-medium text-foreground">
+            {details?.owner?.name ?? item.teamName ?? 'Unassigned'}
+          </dd>
           <dt className="text-muted-foreground">On call now</dt>
-          <dd className="min-w-0">
+          <dd className="min-w-0 font-medium text-foreground">
             {details === undefined ? (
-              <span className="text-muted-foreground">Loading…</span>
+              <span className="font-normal text-muted-foreground">Loading…</span>
             ) : details?.onCall && details.onCall.names.length ? (
               <span className="truncate" title={details.onCall.label}>
                 {details.onCall.names.join(', ')}
               </span>
             ) : (
-              <span className="text-muted-foreground">No one</span>
+              <span className="font-normal text-muted-foreground">No one</span>
             )}
           </dd>
         </dl>
@@ -258,7 +276,7 @@ export default function GraphSidePanel({
             <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
               Why
             </h3>
-            <ul className="list-disc space-y-1 pl-4 text-xs">
+            <ul className="list-disc space-y-1 rounded-lg border border-border/75 bg-muted/20 py-2 pl-6 pr-3 text-xs">
               {item.reasons.slice(0, 5).map((reason, index) => (
                 <li key={index}>{reasonText(reason, nameOf)}</li>
               ))}
@@ -266,24 +284,34 @@ export default function GraphSidePanel({
           </section>
         )}
         <section className="space-y-1.5">
-          <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Open incidents <span className="tabular-nums">({item.openIncidents})</span>
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Open incidents <span className="tabular-nums">({item.openIncidents})</span>
+            </h3>
+            {incidentsHref && item.openIncidents > 0 && (
+              <Link
+                href={incidentsHref}
+                className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              >
+                Show all incidents
+              </Link>
+            )}
+          </div>
           {details === undefined ? (
             <p className="text-xs text-muted-foreground">Loading…</p>
           ) : details && details.incidents.length > 0 ? (
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-border/60 rounded-lg border border-border/80 bg-card">
               {details.incidents.map(incident => (
-                <li key={incident.id} className="flex items-center gap-2 text-sm">
+                <li key={incident.id} className="flex items-center gap-2 px-2.5 py-2 text-xs">
                   <SeverityBadge
                     urgency={incident.urgency}
                     size="sm"
-                    className="h-7 px-2 text-xs"
+                    className="h-6 px-1.5 text-2xs"
                     abbreviate
                   />
                   <Link
                     href={`/incidents/${incident.id}`}
-                    className="min-w-0 flex-1 truncate hover:underline"
+                    className="min-w-0 flex-1 truncate font-medium hover:underline"
                   >
                     {incident.title}
                   </Link>
@@ -292,17 +320,9 @@ export default function GraphSidePanel({
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="rounded-lg border border-dashed border-border/75 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
               {item.openIncidents > 0 ? 'None you can open.' : 'None.'}
             </p>
-          )}
-          {incidentsHref && item.openIncidents > 0 && (
-            <Link
-              href={incidentsHref}
-              className="text-xs font-medium underline-offset-2 hover:underline"
-            >
-              Show all incidents
-            </Link>
           )}
         </section>
         {onImpactMode && (
@@ -310,30 +330,46 @@ export default function GraphSidePanel({
             <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
               Highlight
             </h3>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-1.5">
               <Button
                 size="sm"
+                className="h-8 justify-start gap-1.5 px-2 text-xs"
                 variant={impactMode === 'blast' ? 'default' : 'outline'}
                 aria-pressed={impactMode === 'blast'}
                 onClick={() => onImpactMode(impactMode === 'blast' ? null : 'blast')}
               >
-                <Crosshair className="h-4 w-4" aria-hidden="true" /> Blast radius
+                <Crosshair className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Blast radius</span>
               </Button>
               <Button
                 size="sm"
+                className="h-8 justify-start gap-1.5 px-2 text-xs"
                 variant={impactMode === 'root' ? 'default' : 'outline'}
                 aria-pressed={impactMode === 'root'}
                 onClick={() => onImpactMode(impactMode === 'root' ? null : 'root')}
               >
-                <Route className="h-4 w-4" aria-hidden="true" /> Root-cause path
+                <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Root-cause path</span>
               </Button>
               {onPathPoint && (
                 <>
-                  <Button size="sm" variant="ghost" onClick={() => onPathPoint('from')}>
-                    <Waypoints className="h-4 w-4" aria-hidden="true" /> Path from here
+                  <Button
+                    size="sm"
+                    className="h-8 justify-start gap-1.5 px-2 text-xs"
+                    variant="outline"
+                    onClick={() => onPathPoint('from')}
+                  >
+                    <Waypoints className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Path from here</span>
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => onPathPoint('to')}>
-                    Path to here
+                  <Button
+                    size="sm"
+                    className="h-8 justify-start gap-1.5 px-2 text-xs"
+                    variant="outline"
+                    onClick={() => onPathPoint('to')}
+                  >
+                    <Waypoints className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">Path to here</span>
                   </Button>
                 </>
               )}
@@ -354,64 +390,86 @@ export default function GraphSidePanel({
             )}
           </section>
         )}
-        {onToggleCollapse && item.kind === 'bs' && (
-          <Button size="sm" variant="outline" aria-pressed={collapsed} onClick={onToggleCollapse}>
-            {collapsed ? (
-              <UnfoldVertical className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <FoldVertical className="h-4 w-4" aria-hidden="true" />
-            )}
-            {collapsed ? 'Show member services' : 'Collapse into one node'}
-          </Button>
-        )}
-        {squire && squire.asks.length > 0 && (
-          <section className="flex flex-wrap gap-2" aria-label={`Ask ${squire.name}`}>
-            {squire.asks.map(ask => (
-              <Button
-                key={ask.label}
-                size="sm"
-                variant="ghost"
-                onClick={() =>
-                  openSquire({
-                    question: ask.question.slice(0, MAX_QUESTION),
-                    evidence: ask.evidence,
-                  })
-                }
-              >
-                <MessageCircleQuestion className="h-4 w-4" aria-hidden="true" />
-                Ask {squire.name} {ask.label}
-              </Button>
-            ))}
-          </section>
-        )}
-        {onWhatIf && item.kind === 'svc' && (
-          <section aria-label="Failure simulation">
-            <Button size="sm" variant="outline" onClick={onWhatIf}>
-              <Power className="h-4 w-4" aria-hidden="true" /> What if this goes down?
-            </Button>
+        {((onToggleCollapse && item.kind === 'bs') ||
+          (squire && squire.asks.length > 0) ||
+          (onWhatIf && item.kind === 'svc')) && (
+          <section className="space-y-1.5" aria-label="Service actions">
+            <h3 className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Tools
+            </h3>
+            <div className="flex flex-col gap-1.5">
+              {onToggleCollapse && item.kind === 'bs' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 justify-start px-2.5 text-xs"
+                  aria-pressed={collapsed}
+                  onClick={onToggleCollapse}
+                >
+                  {collapsed ? (
+                    <UnfoldVertical className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <FoldVertical className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  {collapsed ? 'Show member services' : 'Collapse into one node'}
+                </Button>
+              )}
+              {onWhatIf && item.kind === 'svc' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 justify-start px-2.5 text-xs"
+                  onClick={onWhatIf}
+                >
+                  <Power className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> What if this goes
+                  down?
+                </Button>
+              )}
+              {squire &&
+                squire.asks.length > 0 &&
+                squire.asks.map(ask => (
+                  <Button
+                    key={ask.label}
+                    size="sm"
+                    variant="outline"
+                    className="h-8 justify-start px-2.5 text-xs"
+                    onClick={() =>
+                      openSquire({
+                        question: ask.question.slice(0, MAX_QUESTION),
+                        evidence: ask.evidence,
+                      })
+                    }
+                  >
+                    <MessageCircleQuestion className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      Ask {squire.name} {ask.label}
+                    </span>
+                  </Button>
+                ))}
+            </div>
           </section>
         )}
         {relationList('Depends on', dependsOn)}
         {relationList('Used by', usedBy)}
-        <div className="flex flex-wrap gap-2 border-t pt-3">
-          <Button asChild size="sm" variant="outline">
-            <Link href={overview}>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              {item.kind === 'bs' ? 'Overview' : 'Service page'}
-            </Link>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border/80 bg-card/95 px-4 py-2.5 backdrop-blur-md">
+        <Button asChild size="sm" variant="outline" className="h-8">
+          <Link href={overview}>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            {item.kind === 'bs' ? 'Overview' : 'Service page'}
+          </Link>
+        </Button>
+        <Button asChild size="sm" variant="outline" className="h-8">
+          <Link href={`/services/graph?focus=${formatGraphFocus(item)}`}>
+            <Network className="h-3.5 w-3.5" aria-hidden="true" />
+            Focus
+          </Link>
+        </Button>
+        {canEdit && (
+          <Button asChild size="sm" variant="ghost" className="h-8">
+            <Link href={manage}>Manage dependencies</Link>
           </Button>
-          <Button asChild size="sm" variant="outline">
-            <Link href={`/services/graph?focus=${formatGraphFocus(item)}`}>
-              <Network className="h-4 w-4" aria-hidden="true" />
-              Focus
-            </Link>
-          </Button>
-          {canEdit && (
-            <Button asChild size="sm" variant="ghost">
-              <Link href={manage}>Manage dependencies</Link>
-            </Button>
-          )}
-        </div>
+        )}
       </div>
     </aside>
   );

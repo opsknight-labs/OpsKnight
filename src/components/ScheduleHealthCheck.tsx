@@ -84,10 +84,11 @@ export default function ScheduleHealthCheck({
 
     // Check 3: Layers with no responders
     layers.forEach(layer => {
+      const layerLabel = layer.name.trim() || 'Unnamed layer';
       if (layer.users.length === 0) {
         problems.push({
           type: 'error',
-          title: `"${layer.name}" has no responders`,
+          title: `"${layerLabel}" has no responders`,
           description: 'Add team members to this layer for on-call coverage',
           icon: Users,
           href: `${rotationHref}#layer-${layer.id}`,
@@ -95,7 +96,7 @@ export default function ScheduleHealthCheck({
       } else if (layer.users.length === 1) {
         problems.push({
           type: 'warning',
-          title: `"${layer.name}" has only 1 responder`,
+          title: `"${layerLabel}" has only 1 responder`,
           description: 'Add more responders to prevent on-call burnout.',
           icon: Users,
           href: `${rotationHref}#layer-${layer.id}`,
@@ -109,7 +110,7 @@ export default function ScheduleHealthCheck({
       ) {
         problems.push({
           type: 'info',
-          title: `"${layer.name}" has restricted hours`,
+          title: `"${layerLabel}" has restricted hours`,
           description: 'Verify alternate layers cover remaining hours.',
           icon: Clock,
           href: `${rotationHref}#layer-${layer.id}`,
@@ -183,6 +184,14 @@ export default function ScheduleHealthCheck({
           </Link>
         );
       })}
+      {issues.length > 2 && (
+        <Link
+          href={rotationHref}
+          className="inline-block pl-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:underline"
+        >
+          +{issues.length - 2} more coverage {issues.length - 2 === 1 ? 'note' : 'notes'}
+        </Link>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { logAudit } from '@/lib/audit';
@@ -111,8 +112,19 @@ function toSettingsView(row: SettingsRow): AiSettingsView {
   };
 }
 
+const readDefaultAiSettingsCached = cache(async (): Promise<AiSettingsView> => {
+  const row = await prisma.aiSettings.findUnique({
+    where: { id: 'default' },
+    select: SETTINGS_SELECT,
+  });
+  return row
+    ? toSettingsView(row)
+    : { ...AI_SETTINGS_DEFAULTS, allowedDataRegions: [], revision: 0 };
+});
+
 /** Reads never write: with no saved row, AI is off and everything uses the safe defaults. */
 export async function getAiSettings(client: Client = prisma): Promise<AiSettingsView> {
+  if (client === prisma) return readDefaultAiSettingsCached();
   const row = await client.aiSettings.findUnique({
     where: { id: 'default' },
     select: SETTINGS_SELECT,

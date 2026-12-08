@@ -15,7 +15,9 @@ vi.mock('next/navigation', () => ({
 
 import AiopsPulseTile from '@/components/dashboard/live/AiopsPulseTile';
 import WallboardLargestGroupTile from '@/components/dashboard/live/WallboardLargestGroupTile';
-import ServiceIntelligenceBadges from '@/components/service/ServiceIntelligenceBadges';
+import ServiceIntelligenceBadges, {
+  NoiseModeBadge,
+} from '@/components/service/ServiceIntelligenceBadges';
 import ServiceDetailTabs from '@/components/service/ServiceDetailTabs';
 import TeamIntelligenceTiles from '@/components/teams/TeamIntelligenceTiles';
 import {
@@ -100,11 +102,30 @@ describe('ServiceIntelligenceBadges', () => {
     expect(screen.getByText('Noise controls: shadow')).toBeInTheDocument();
   });
 
-  it('shows only the badges that apply', () => {
-    render(<ServiceIntelligenceBadges serviceId="s" badges={{ noiseMode: 'ON' }} />);
-    expect(screen.getByText('Noise controls on')).toBeInTheDocument();
+  it('shows only the badges that apply with distinct active vs shadow noise tones', () => {
+    const { rerender } = render(
+      <ServiceIntelligenceBadges serviceId="s" badges={{ noiseMode: 'ON' }} />
+    );
+    const onText = screen.getByText('Noise controls on');
+    expect(onText).toBeInTheDocument();
+    expect(onText.closest('span[title]')).toHaveClass('bg-status-ok-soft', 'text-status-ok-deep');
     expect(screen.queryByText(/SLO burning/)).not.toBeInTheDocument();
     expect(screen.queryByText('In maintenance')).not.toBeInTheDocument();
+
+    rerender(<ServiceIntelligenceBadges serviceId="s" badges={{ noiseMode: 'SHADOW' }} />);
+    const shadowText = screen.getByText('Noise controls: shadow');
+    expect(shadowText.closest('span[title]')).toHaveClass(
+      'bg-status-info-soft',
+      'text-status-info-deep'
+    );
+  });
+
+  it('hides OFF mode unless showOff is enabled', () => {
+    const { container, rerender } = render(<NoiseModeBadge mode="OFF" />);
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<NoiseModeBadge mode="OFF" label="Noise controls: Off" showOff />);
+    expect(screen.getByText('Noise controls: Off')).toBeInTheDocument();
   });
 });
 

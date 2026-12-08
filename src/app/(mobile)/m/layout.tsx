@@ -32,7 +32,10 @@ export default async function MobileLayout({ children }: { children: React.React
     redirect(appRoutes.login('mobile', await currentRequestUrl('/m')));
   }
 
-  const shell = await getAppShellContext(requestContext);
+  const [shell, access] = await Promise.all([
+    getAppShellContext(requestContext),
+    getAccessSnapshot(),
+  ]);
   if (!shell) {
     redirect(
       forcedSignOutUrl('mobile', {
@@ -44,8 +47,6 @@ export default async function MobileLayout({ children }: { children: React.React
 
   const authGeneration = String(shell.user.tokenVersion);
   const refreshEpoch = randomUUID();
-
-  const access = await getAccessSnapshot();
   return (
     <AuthenticatedClientProviders initialSession={requestContext.session}>
       <AccountThemeSync preference={shell.user.themePreference} />

@@ -17,9 +17,11 @@ import {
 import DetailTabs from '@/components/ui/DetailTabs';
 import { registerNavigationGuard } from '@/lib/client-navigation-guard';
 import { Button } from '@/components/ui/shadcn/button';
+import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import { Textarea } from '@/components/ui/shadcn/textarea';
+import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
 import { stepRequiresApproval } from '@/lib/runbooks/safety';
 import { EmptyHint, Pill } from './ui/primitives';
@@ -490,11 +492,16 @@ export default function RunbookBuilder({
     if (!draftAction) {
       const stepsToAdd = draftRunbookStepsFromText(text, existingKeys);
       if (stepsToAdd.length === 0) {
-        setDraftFeedback('Describe actions separated by commas or "then" (e.g. "check diagnostics, wait 15s, verify health").');
+        setDraftFeedback(
+          'Describe actions separated by commas or "then" (e.g. "check diagnostics, wait 15s, verify health").'
+        );
         return;
       }
       setDraftPrompt('');
-      appendDraftSteps(stepsToAdd, `Drafted ${stepsToAdd.length} steps from rules (review before saving).`);
+      appendDraftSteps(
+        stepsToAdd,
+        `Drafted ${stepsToAdd.length} steps from rules (review before saving).`
+      );
       return;
     }
     setDraftBusy(true);
@@ -505,17 +512,25 @@ export default function RunbookBuilder({
         ? result.steps
         : draftRunbookStepsFromText(text, existingKeys);
       if (stepsToAdd.length === 0) {
-        setDraftFeedback('Could not draft steps from that description. Try separating steps clearly.');
+        setDraftFeedback(
+          'Could not draft steps from that description. Try separating steps clearly.'
+        );
         return;
       }
       setDraftPrompt('');
       const modeLabel = result?.source === 'ai' ? 'AI draft' : 'rules';
-      appendDraftSteps(stepsToAdd, `Inserted ${stepsToAdd.length} steps via ${modeLabel} (review before saving).`);
+      appendDraftSteps(
+        stepsToAdd,
+        `Inserted ${stepsToAdd.length} steps via ${modeLabel} (review before saving).`
+      );
     } catch {
       const stepsToAdd = draftRunbookStepsFromText(text, existingKeys);
       if (stepsToAdd.length > 0) {
         setDraftPrompt('');
-        appendDraftSteps(stepsToAdd, `Drafted ${stepsToAdd.length} steps locally (review before saving).`);
+        appendDraftSteps(
+          stepsToAdd,
+          `Drafted ${stepsToAdd.length} steps locally (review before saving).`
+        );
       }
     } finally {
       setDraftBusy(false);
@@ -972,11 +987,10 @@ export default function RunbookBuilder({
             </div>
             <div className="flex items-center justify-between sm:col-span-2 pt-2 border-t">
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer select-none">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={input.required}
                   disabled={readOnly}
-                  onChange={e => update({ required: e.target.checked })}
+                  onCheckedChange={checked => update({ required: checked === true })}
                 />
                 Required parameter
               </label>
@@ -1152,7 +1166,7 @@ export default function RunbookBuilder({
       {unappliedJson && dirty && (
         <div
           role="alert"
-          className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs text-warning-foreground space-y-1"
+          className={cn('rounded-lg border p-3 text-xs space-y-1', toneClasses('elevated').soft)}
         >
           <p className="font-semibold text-foreground">
             Conflict Warning: Visual Builder and JSON Editor Both Have Modifications
@@ -1309,7 +1323,10 @@ export default function RunbookBuilder({
       />
 
       {unappliedJson && !readOnly && (
-        <p role="alert" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">
+        <p
+          role="alert"
+          className={cn('rounded-lg border p-3 text-sm', toneClasses('elevated').soft)}
+        >
           Advanced JSON has unapplied changes. Apply JSON to the builder before saving, or refresh
           JSON from the builder to discard those edits.
         </p>
@@ -1324,7 +1341,7 @@ export default function RunbookBuilder({
                   aria-hidden="true"
                   className={cn(
                     'h-2 w-2 rounded-full',
-                    unappliedJson || dirty ? 'bg-amber-500' : 'bg-emerald-500'
+                    unappliedJson || dirty ? toneClasses('elevated').solid : toneClasses('ok').solid
                   )}
                 />
                 {unappliedJson ? 'Unapplied JSON' : dirty ? 'Unsaved changes' : 'Saved draft'}

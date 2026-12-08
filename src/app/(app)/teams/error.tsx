@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { logger } from '@/lib/logger';
 import { getUserFacingErrorMessage } from '@/lib/user-facing-error';
+import { Button } from '@/components/ui/shadcn/button';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function TeamsError({
@@ -12,6 +14,8 @@ export default function TeamsError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+
   useEffect(() => {
     logger.error('[Teams] Render error', {
       message: error.message,
@@ -22,23 +26,27 @@ export default function TeamsError({
   }, [error]);
 
   return (
-    <div className="w-full px-4 py-12 flex justify-center">
-      <div className="max-w-lg w-full rounded-xl border border-rose-200 bg-rose-50/60 p-6 text-center space-y-4 dark:border-rose-500/30 dark:bg-rose-500/10">
-        <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center dark:bg-rose-500/15">
-          <AlertCircle className="w-6 h-6 text-rose-600 dark:text-rose-400" />
+    <div className="flex w-full justify-center px-4 py-12">
+      <div className="w-full max-w-lg space-y-4 rounded-xl border border-rose-200 bg-rose-50/60 p-6 text-center dark:border-rose-500/30 dark:bg-rose-500/10">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/15">
+          <AlertCircle className="h-6 w-6 text-rose-600 dark:text-rose-400" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-ink-900">Teams couldn&apos;t load</h2>
-          <p className="text-sm text-ink-600 mt-1">{getUserFacingErrorMessage(error)}</p>
+          <h2 className="text-lg font-semibold text-foreground">Teams couldn&apos;t load</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{getUserFacingErrorMessage(error)}</p>
         </div>
-        <button
+        <Button
           type="button"
-          onClick={reset}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition"
+          size="sm"
+          onClick={() => {
+            router.refresh();
+            reset();
+          }}
+          className="gap-2"
         >
-          <RefreshCw className="w-4 h-4" />
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
           Try again
-        </button>
+        </Button>
       </div>
     </div>
   );

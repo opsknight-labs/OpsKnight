@@ -83,9 +83,7 @@ export function TeamLead({
         />
       </span>
       <TruncatedText text={lead.name} className="font-medium text-foreground" />
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-        Lead
-      </span>
+      <span className="shrink-0 text-[11px] text-muted-foreground">· Lead</span>
     </span>
   );
 }
@@ -105,13 +103,13 @@ export default function TeamDirectoryCard({ team }: TeamDirectoryCardProps) {
       href={`/teams/${team.id}`}
       aria-labelledby={nameId}
       aria-describedby={`${leadId} ${detailsId}`}
-      className="group flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className="group flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card shadow-2xs transition-colors hover:border-foreground/25 hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       {/* Row 1: identity + lead */}
-      <div className="flex items-start gap-2.5 p-3.5">
+      <div className="flex items-start gap-3 p-4">
         <span
           aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground transition-colors group-hover:text-foreground"
         >
           <Users className="h-4 w-4" />
         </span>
@@ -121,7 +119,7 @@ export default function TeamDirectoryCard({ team }: TeamDirectoryCardProps) {
               as="p"
               id={nameId}
               text={team.name}
-              className="flex-1 text-sm font-semibold text-foreground group-hover:text-primary"
+              className="flex-1 text-sm font-semibold text-foreground group-hover:underline"
             />
             <TeamLead lead={lead} id={leadId} className="max-w-[45%]" />
           </div>
@@ -130,7 +128,7 @@ export default function TeamDirectoryCard({ team }: TeamDirectoryCardProps) {
               as="p"
               lines={2}
               text={team.description}
-              className="mt-0.5 text-xs text-muted-foreground"
+              className="mt-1 text-xs leading-relaxed text-muted-foreground"
             />
           )}
         </div>
@@ -139,42 +137,47 @@ export default function TeamDirectoryCard({ team }: TeamDirectoryCardProps) {
       {/* Row 2: roster + coverage footer strip */}
       <div
         id={detailsId}
-        className="flex min-w-0 items-center gap-2 border-t border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground"
+        className="flex min-w-0 items-center justify-between gap-2 border-t border-border/80 bg-muted/20 px-4 py-2 text-xs text-muted-foreground"
       >
-        {visibleMembers.length > 0 && (
-          <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1.5">
-            {visibleMembers.map(member => (
-              <UserAvatar
-                key={member.userId}
-                userId={member.user.id || member.userId}
-                avatarUrl={member.user.avatarUrl}
-                gender={member.user.gender}
-                name={member.user.name}
-                size="xs"
-                className="h-5 w-5 rounded-full ring-2 ring-card"
-              />
-            ))}
-            {hiddenMembers > 0 && (
-              <span className="relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-2xs font-semibold text-muted-foreground ring-2 ring-card">
-                +{hiddenMembers}
-              </span>
-            )}
-          </span>
-        )}
-        <span className="shrink-0">{plural(team._count.members, 'member')}</span>
-        <span aria-hidden="true">·</span>
+        <div className="flex min-w-0 items-center gap-2">
+          {visibleMembers.length > 0 && (
+            <span aria-hidden="true" className="flex shrink-0 items-center -space-x-1.5">
+              {visibleMembers.map(member => (
+                <UserAvatar
+                  key={member.userId}
+                  userId={member.user.id || member.userId}
+                  avatarUrl={member.user.avatarUrl}
+                  gender={member.user.gender}
+                  name={member.user.name}
+                  size="xs"
+                  className="h-5 w-5 rounded-full ring-2 ring-card"
+                />
+              ))}
+              {hiddenMembers > 0 && (
+                <span className="relative inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-2xs font-semibold text-muted-foreground ring-2 ring-card">
+                  +{hiddenMembers}
+                </span>
+              )}
+            </span>
+          )}
+          <span className="shrink-0 tabular-nums">{plural(team._count.members, 'member')}</span>
+        </div>
         <span
           className="flex min-w-0 items-center gap-1"
           title={team.services.map(service => service.name).join(', ') || undefined}
         >
-          <span className="shrink-0">
-            {plural(team._count.services, 'service')}
-            {firstService && ':'}
-          </span>
-          {firstService && (
-            <span className="min-w-0 truncate text-foreground">{firstService.name}</span>
+          {firstService ? (
+            <>
+              <span className="min-w-0 truncate text-foreground">{firstService.name}</span>
+              {otherServices > 0 && (
+                <span className="shrink-0 rounded-full border border-border bg-background px-1.5 py-0 text-2xs font-medium tabular-nums text-muted-foreground">
+                  +{otherServices}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="shrink-0">No services</span>
           )}
-          {otherServices > 0 && <span className="shrink-0">+{otherServices}</span>}
         </span>
       </div>
     </Link>

@@ -1,22 +1,11 @@
 'use client';
 
-import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { notify } from '@/lib/toast';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/shadcn/card';
+import { SettingsSection } from '@/components/settings/layout/SettingsSection';
+import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { Button } from '@/components/ui/shadcn/button';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/shadcn/alert-dialog';
-import { Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 
 type DeleteTeamCardProps = {
   teamId: string;
@@ -30,80 +19,61 @@ export default function DeleteTeamCard({
   deleteTeamAction,
 }: DeleteTeamCardProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [isPending, startTransition] = useTransition();
 
-  const handleDelete = () => {
-    startTransition(async () => {
-      try {
-        const res = await deleteTeamAction(teamId);
-        if (res?.error) {
-          notify.error(res.error);
-        } else {
-          notify.success(`Team "${teamName}" deleted successfully`);
-          router.push('/teams');
-          router.refresh();
-        }
-      } catch {
-        notify.error('Failed to delete team');
-      } finally {
-        setOpen(false);
+  const handleDelete = async () => {
+    try {
+      const res = await deleteTeamAction(teamId);
+      if (res?.error) {
+        return { error: res.error };
       }
-    });
+      notify.success(`Team "${teamName}" deleted`);
+      router.push('/teams');
+      router.refresh();
+    } catch {
+      return { error: 'Failed to delete team' };
+    }
   };
 
   return (
-    <Card className="overflow-hidden border-destructive/30 bg-destructive/5 shadow-2xs">
-      <CardHeader className="border-b border-destructive/20 bg-destructive/10 px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2 text-destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <CardTitle className="text-sm font-semibold text-destructive">Danger Zone</CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-foreground">Delete this team</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5 max-w-md">
-            Permanently delete <strong>{teamName}</strong>. Members will be unassigned and owned
-            services will lose team association.
-          </p>
-        </div>
-
-        <AlertDialog open={open} onOpenChange={setOpen}>
-          <AlertDialogTrigger asChild>
+    <SettingsSection
+      title="Delete team"
+      icon={<AlertTriangle className="h-4 w-4" />}
+      tone="danger"
+      description={
+        <>
+          Permanently remove <strong>{teamName}</strong>. Members will be unassigned and owned
+          services will lose their team association.
+        </>
+      }
+      action={
+        <DeleteConfirmDialog
+          title={`Delete team ${teamName}`}
+          description={
+            <span>
+              Are you sure you want to delete <strong>{teamName}</strong>? This action cannot be
+              undone.
+            </span>
+          }
+          confirmText="Delete team"
+          onConfirm={handleDelete}
+          trigger={
             <Button
               variant="destructive"
               size="sm"
-              className="gap-1.5 text-xs font-medium shrink-0"
+              className="shrink-0 gap-1.5 text-xs font-medium"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete Team
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Delete team
             </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent className="text-xs sm:text-sm">
-            <AlertDialogHeader>
-              <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                <Trash2 className="h-4 w-4" />
-                Delete Team Permanently
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                Are you sure you want to delete <strong>{teamName}</strong>? This action cannot be
-                undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDelete}
-                disabled={isPending}
-                className="bg-destructive hover:bg-destructive/90"
-              >
-                {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Delete Team'}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </CardContent>
-    </Card>
+          }
+        />
+      }
+      contentClassName="py-4"
+    >
+      <p className="text-xs text-muted-foreground">
+        Removing this team does not delete user accounts or services. Services owned by this team
+        become unassigned until linked to another team.
+      </p>
+    </SettingsSection>
   );
 }

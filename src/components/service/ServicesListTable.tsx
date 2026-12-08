@@ -127,48 +127,60 @@ function ServiceMonogram({ name, status }: { name: string; status: string }) {
 
 function ServiceStatusBadge({ status }: { status: string }) {
   const dot = <span className="h-1.5 w-1.5 rounded-full bg-current shrink-0" aria-hidden="true" />;
+  const base =
+    'inline-flex h-5.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold leading-none tracking-[-0.005em] transition-colors';
   if (status === 'OPERATIONAL') {
     return (
-      <Badge variant="success" size="sm" className={cn('gap-1.5', toneClasses('ok').filled)}>
+      <span className={cn(base, toneClasses('ok').filled)}>
         {dot}
         Operational
-      </Badge>
+      </span>
     );
   }
   if (status === 'DEGRADED') {
     return (
-      <Badge variant="warning" size="sm" className={cn('gap-1.5', toneClasses('elevated').filled)}>
+      <span className={cn(base, toneClasses('elevated').filled)}>
         {dot}
         Degraded
-      </Badge>
+      </span>
     );
   }
   if (status === 'CRITICAL') {
     return (
-      <Badge variant="danger" size="sm" className={cn('gap-1.5', toneClasses('critical').filled)}>
+      <span className={cn(base, toneClasses('critical').filled)}>
         {dot}
         Critical
-      </Badge>
+      </span>
     );
   }
   return (
-    <Badge variant="neutral" size="sm" className="gap-1.5">
+    <span className={cn(base, toneClasses('neutral').soft)}>
       {dot}
       Unknown
-    </Badge>
+    </span>
   );
 }
 
-function ServiceBadgesCell({ service }: { service: ServiceListItem }) {
+function resolveEffectiveBadges(
+  service: ServiceListItem
+): ServiceIntelligenceBadgeData | undefined {
   const effectiveBadges =
     service.maintenanceTitle && service.intelligenceBadges
       ? { ...service.intelligenceBadges, maintenance: undefined }
       : service.intelligenceBadges;
-  const hasVisibleBadge =
-    effectiveBadges &&
-    (effectiveBadges.maintenance || effectiveBadges.sloBurning || effectiveBadges.noiseMode);
-  if (!hasVisibleBadge) {
-    return <span className="text-muted-foreground">—</span>;
+  if (
+    !effectiveBadges ||
+    (!effectiveBadges.maintenance && !effectiveBadges.sloBurning && !effectiveBadges.noiseMode)
+  ) {
+    return undefined;
+  }
+  return effectiveBadges;
+}
+
+function ServiceBadgesCell({ service }: { service: ServiceListItem }) {
+  const effectiveBadges = resolveEffectiveBadges(service);
+  if (!effectiveBadges) {
+    return <span className="text-xs text-muted-foreground/50">—</span>;
   }
   return <ServiceIntelligenceBadges serviceId={service.id} badges={effectiveBadges} />;
 }
@@ -234,7 +246,7 @@ function PolicyLink({ policy }: { policy?: ServiceListItem['policy'] }) {
   return (
     <Link
       href={`/policies/${policy.id}`}
-      className="relative z-10 inline-flex min-w-0 max-w-full hover:underline"
+      className="relative z-10 inline-flex min-w-0 max-w-[148px] hover:underline"
     >
       <TruncatedText text={policy.name} />
     </Link>
@@ -290,11 +302,11 @@ function ServiceActions({
   );
 }
 
-const muted = (value: string | null | undefined) =>
+const muted = (value: string | null | undefined, maxWidth = 'max-w-[140px]') =>
   value ? (
-    <span className="truncate">{value}</span>
+    <TruncatedText text={value} className={maxWidth} />
   ) : (
-    <span className="text-muted-foreground">—</span>
+    <span className="text-muted-foreground/60">—</span>
   );
 
 function buildColumns(
@@ -306,7 +318,7 @@ function buildColumns(
       id: 'service',
       header: 'Service',
       sortKey: 'name',
-      className: 'max-w-0 w-[30%]',
+      className: 'w-full max-w-0 min-w-[180px]',
       cell: s => (
         <DirectoryPrimaryCell
           href={`/services/${s.id}`}
@@ -323,7 +335,7 @@ function buildColumns(
             id: 'signals',
             header: showNoiseControls ? 'Noise & signals' : 'Signals',
             hideable: true,
-            className: 'hidden sm:table-cell',
+            className: 'hidden sm:table-cell whitespace-nowrap',
             cell: (s: ServiceListItem) => <ServiceBadgesCell service={s} />,
           },
         ]
@@ -332,46 +344,50 @@ function buildColumns(
       id: 'team',
       header: 'Team',
       hideable: true,
-      className: 'hidden md:table-cell',
-      cell: s => muted(s.team?.name),
+      className: 'hidden w-32 max-w-32 md:table-cell',
+      cell: s => muted(s.team?.name, 'max-w-[120px]'),
     },
     {
       id: 'incidents',
       header: 'Open incidents',
       sortKey: 'incidents',
       hideable: true,
-      className: 'whitespace-nowrap text-right',
+      className: 'w-28 whitespace-nowrap text-right',
       cell: s => <OpenIncidents service={s} />,
     },
     {
       id: 'policy',
       header: 'Escalation policy',
       hideable: true,
-      className: 'hidden lg:table-cell',
+      className: 'hidden w-40 max-w-40 lg:table-cell',
       cell: s => <PolicyLink policy={s.policy} />,
     },
     {
       id: 'sla',
       header: 'SLA tier',
       hideable: true,
-      className: 'hidden whitespace-nowrap xl:table-cell',
-      cell: s => muted(s.slaTier),
+      className: 'hidden w-24 whitespace-nowrap xl:table-cell',
+      cell: s =>
+        s.slaTier ? (
+          <Badge variant="neutral" size="xs" className="max-w-[84px] truncate font-medium">
+            {s.slaTier}
+          </Badge>
+        ) : (
+          <span className="text-xs text-muted-foreground/50">—</span>
+        ),
     },
     {
       id: 'region',
       header: 'Region',
       hideable: true,
-      className: 'hidden xl:table-cell',
-      cell: s => muted(s.region),
+      className: 'hidden w-32 max-w-32 xl:table-cell',
+      cell: s => muted(s.region, 'max-w-[120px]'),
     },
   ];
 }
 
 function mobileRow(s: ServiceListItem) {
-  const effectiveBadges =
-    s.maintenanceTitle && s.intelligenceBadges
-      ? { ...s.intelligenceBadges, maintenance: undefined }
-      : s.intelligenceBadges;
+  const effectiveBadges = resolveEffectiveBadges(s);
   return (
     <div className="min-w-0 space-y-1.5">
       <div className="flex min-w-0 items-center justify-between gap-2">
@@ -428,6 +444,7 @@ function ServiceCard({
   canManageServices: boolean;
   onInspect: (service: ServiceListItem) => void;
 }) {
+  const effectiveBadges = resolveEffectiveBadges(service);
   return (
     <div className="group relative flex flex-col justify-between overflow-hidden rounded-lg border border-border bg-card shadow-xs transition-colors hover:border-foreground/25 hover:bg-muted/20 focus-within:ring-2 focus-within:ring-ring">
       <div className="space-y-2.5 p-3.5">
@@ -474,6 +491,11 @@ function ServiceCard({
             />
           </Link>
         )}
+        {effectiveBadges && (
+          <div className="relative z-10 pt-0.5">
+            <ServiceIntelligenceBadges serviceId={service.id} badges={effectiveBadges} />
+          </div>
+        )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/20 px-3.5 py-2 text-xs text-muted-foreground">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
@@ -517,6 +539,7 @@ function ServiceInspectSheet({
   service: ServiceListItem | null;
   onClose: () => void;
 }) {
+  const effectiveBadges = service ? resolveEffectiveBadges(service) : undefined;
   return (
     <Sheet open={Boolean(service)} onOpenChange={open => !open && onClose()}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
@@ -534,8 +557,11 @@ function ServiceInspectSheet({
                   </SheetDescription>
                 </div>
               </div>
-              <div className="pt-2">
+              <div className="flex flex-wrap items-center gap-1.5 pt-2">
                 <StatusCell service={service} />
+                {effectiveBadges && (
+                  <ServiceIntelligenceBadges serviceId={service.id} badges={effectiveBadges} />
+                )}
               </div>
             </SheetHeader>
 

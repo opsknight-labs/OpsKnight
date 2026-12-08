@@ -145,7 +145,7 @@ export default function ProfileHeroBanner({ user, stats, localTime }: ProfileHer
               </span>
               <span
                 aria-hidden="true"
-                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-zinc-900 bg-zinc-100 text-zinc-900 shadow-md"
+                className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-md"
               >
                 <Camera className="h-3 w-3" />
               </span>
@@ -232,8 +232,8 @@ export default function ProfileHeroBanner({ user, stats, localTime }: ProfileHer
         onOpenChange={setPickerOpen}
         trigger={null}
         onUploadClick={() => {
+          fileInputRef.current?.click();
           setPickerOpen(false);
-          setTimeout(() => fileInputRef.current?.click(), 100);
         }}
       />
     </>

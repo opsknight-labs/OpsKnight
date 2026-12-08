@@ -3,8 +3,8 @@ import { getUserPermissions, getViewableTeamWhere } from '@/lib/rbac';
 import { createTeam } from './actions';
 import TeamDirectoryList from '@/components/teams/TeamDirectoryList';
 import TeamCreateForm from '@/components/TeamCreateForm';
-import { AlertTriangle, Shield, UserCheck, Users } from 'lucide-react';
-import DetailHeroBanner from '@/components/ui/DetailHeroBanner';
+import { AlertTriangle, Server, UserCheck, Users } from 'lucide-react';
+import { PageHeader } from '@/components/patterns';
 import { parsePageParam, calculatePaginationBounds } from '@/lib/pagination-parser';
 
 import { Prisma } from '@prisma/client';
@@ -153,23 +153,20 @@ export default async function TeamsPage({
 
   return (
     <div className="w-full space-y-5">
-      <DetailHeroBanner
-        tag="Organization & Ownership"
+      <PageHeader
+        eyebrow="Organization & Ownership"
         title="Teams"
-        actions={
+        icon={Users}
+        description="Team ownership, lead assignments, responder rosters, and service coverage."
+        primaryAction={
           <TeamCreateForm action={createTeam} canCreate={canCreateTeam} defaultOpen={openCreate} />
         }
-        icon={
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-foreground/15 text-primary-foreground ring-1 ring-inset ring-primary-foreground/20">
-            <Users className="h-6 w-6" aria-hidden="true" />
-          </div>
-        }
-        subtitle={
-          <p className="text-xs text-primary-foreground/85 leading-relaxed">
-            Manage team ownership, lead assignments, responder rosters, and service coverage.
-          </p>
-        }
         stats={[
+          {
+            label: 'Teams',
+            value: allTeamsCount,
+            icon: <Users className="h-3.5 w-3.5" />,
+          },
           {
             label: 'Members',
             value: totalMembersCount,
@@ -178,13 +175,13 @@ export default async function TeamsPage({
           {
             label: 'Services',
             value: totalServicesCount,
-            icon: <Shield className="h-3.5 w-3.5" />,
+            icon: <Server className="h-3.5 w-3.5" />,
           },
           {
             label: 'Needs lead',
             value: needsLeadTeamsCount,
             icon: <AlertTriangle className="h-3.5 w-3.5" />,
-            valueClassName: needsLeadTeamsCount > 0 ? 'text-amber-200' : undefined,
+            valueClassName: needsLeadTeamsCount > 0 ? 'text-amber-300' : undefined,
           },
         ]}
       />

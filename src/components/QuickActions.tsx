@@ -165,11 +165,11 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
         <Button
           variant="default"
           aria-label="Create new"
-          className="group h-8 px-2 sm:px-3 gap-1.5 font-medium text-xs rounded-lg shadow-2xs transition-colors duration-150 bg-white/[0.1] hover:bg-white/[0.17] data-[state=open]:bg-white/[0.18] data-[state=open]:border-white/[0.26] text-zinc-100 border border-white/[0.16] hover:border-white/[0.24] focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 select-none cursor-pointer"
+          className="group h-8 w-8 sm:w-auto sm:px-2 md:px-3 gap-1 md:gap-1.5 font-medium text-xs rounded-lg shadow-2xs transition-colors duration-150 bg-white/[0.1] hover:bg-white/[0.17] data-[state=open]:bg-white/[0.18] data-[state=open]:border-white/[0.26] text-zinc-100 border border-white/[0.16] hover:border-white/[0.24] focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 select-none cursor-pointer"
         >
-          <Plus className="h-3.5 w-3.5 stroke-[2.25]" />
-          <span className="hidden sm:inline tracking-tight">Create</span>
-          <ChevronDown className="h-3 w-3 opacity-75 transition-transform duration-150 group-data-[state=open]:rotate-180" />
+          <Plus className="h-3.5 w-3.5 stroke-[2.25] shrink-0" />
+          <span className="hidden md:inline tracking-tight">Create</span>
+          <ChevronDown className="hidden sm:inline h-3 w-3 opacity-75 transition-transform duration-150 group-data-[state=open]:rotate-180" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

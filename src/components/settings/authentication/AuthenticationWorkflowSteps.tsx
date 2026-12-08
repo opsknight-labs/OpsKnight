@@ -89,6 +89,9 @@ export default function AuthenticationWorkflowSteps() {
     return { ...step, state: step.blocked ? 'blocked' : 'upcoming' };
   });
   const current = steps.find(step => step.state === 'current' || step.state === 'blocked');
+  const viewedStepIndex = steps.findIndex(step => step.target === activeTab);
+  const mobileStepIndex = viewedStepIndex >= 0 ? viewedStepIndex : 0;
+  const mobileStep = steps.at(mobileStepIndex) ?? current ?? steps[0];
 
   return (
     <nav
@@ -121,11 +124,11 @@ export default function AuthenticationWorkflowSteps() {
               <span
                 className={`h-1 w-full rounded-full ${
                   step.state === 'done'
-                    ? 'bg-emerald-500'
+                    ? 'bg-emerald-600'
                     : step.state === 'current'
                       ? 'bg-primary'
                       : step.state === 'blocked'
-                        ? 'bg-amber-500'
+                        ? 'bg-amber-600'
                         : 'bg-muted'
                 }`}
                 aria-hidden
@@ -134,11 +137,11 @@ export default function AuthenticationWorkflowSteps() {
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-2xs font-bold ${
                     step.state === 'done'
-                      ? 'bg-emerald-500 text-white'
+                      ? 'bg-emerald-700 text-white'
                       : step.state === 'current'
                         ? 'bg-primary text-primary-foreground'
                         : step.state === 'blocked'
-                          ? 'bg-amber-500 text-white'
+                          ? 'bg-amber-700 text-white'
                           : 'bg-muted text-muted-foreground'
                   }`}
                   aria-hidden
@@ -182,6 +185,14 @@ export default function AuthenticationWorkflowSteps() {
           </li>
         ))}
       </ol>
+      {mobileStep && (
+        <p className="mt-2 border-t border-border/60 pt-2 text-2xs text-muted-foreground md:hidden">
+          <span className="font-medium text-foreground">
+            Step {mobileStepIndex + 1} of {steps.length}: {mobileStep.label}
+          </span>{' '}
+          · {mobileStep.hint}
+        </p>
+      )}
     </nav>
   );
 }

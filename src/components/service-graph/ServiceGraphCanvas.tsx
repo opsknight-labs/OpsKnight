@@ -38,6 +38,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Boxes, Pin, RotateCcw, Server } from 'lucide-react';
+import TierBadge from '@/components/business-service/TierBadge';
 import { useEffectiveTheme } from '@/hooks/use-effective-theme';
 import { cn } from '@/lib/utils';
 import GraphSkeleton from './GraphSkeleton';
@@ -69,7 +70,7 @@ import {
 } from './model';
 import { Button } from '@/components/ui/shadcn/button';
 
-const SIZE = { bs: { width: 224, height: 68 }, svc: { width: 204, height: 64 } } as const;
+const SIZE = { bs: { width: 256, height: 84 }, svc: { width: 236, height: 78 } } as const;
 const ORIGIN = { x: 0, y: 0 };
 
 type ItemData = {
@@ -178,35 +179,64 @@ function useMedia(media: string) {
 // Handles stay mounted (edges attach to them) but are only visible and grabbable for editors.
 const handleClass = (connectable: boolean) =>
   cn(
-    '!h-2.5 !w-2.5 !border-2 !border-background !bg-ink-400',
+    '!h-2.5 !w-2.5 !rounded-full !border-2 !border-card !bg-muted-foreground/75 transition-[transform,background-color] duration-150 hover:!scale-125 hover:!bg-primary',
     !connectable && '!pointer-events-none !opacity-0'
   );
 
 const ItemCard = memo(function ItemCard({ data, selected }: NodeProps<ItemNode>) {
   const { item, connectable, match, pinned, level, depth, vertical } = data;
-  // Semantic zoom: colour tiles far out, names in the middle, the full card up close.
-  const tone = toneClasses(GRAPH_STATUS_META[item.status]?.tone ?? 'neutral');
+  // Semantic zoom: colour tiles far out, compact cards in the middle, rich cards up close.
+  const statusMeta = GRAPH_STATUS_META[item.status] ?? GRAPH_STATUS_META.UNKNOWN;
+  const tone = toneClasses(statusMeta.tone);
   const Icon = item.kind === 'bs' ? Boxes : Server;
-  const ring = (selected || match) && 'ring-2 ring-ring ring-offset-1 ring-offset-background';
+  const ring = (selected || match) && 'ring-2 ring-ring ring-offset-2 ring-offset-background';
   const tierZero = item.criticality === 'TIER_0';
-  const chip = 'shrink-0 rounded-sm border px-1 text-2xs font-semibold tabular-nums';
+  const chip =
+    'shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums';
+
+  const statusChips = (
+    <>
+      {item.criticality && <TierBadge tier={item.criticality} size="xs" />}
+      {depth !== null && (
+        <span className={cn(chip, NEUTRAL_LABEL)} title="Hops from the selected service">
+          {depth === 0 ? 'start' : `${depth} hop${depth === 1 ? '' : 's'}`}
+        </span>
+      )}
+      {item.filteredOut && (
+        <span
+          className={cn(chip, 'border-border/80 bg-muted text-muted-foreground')}
+          title="Hidden by the filters; shown because the highlight runs through it"
+        >
+          filtered
+        </span>
+      )}
+      {item.spof && (
+        <span className={cn(chip, toneClasses('critical').soft)} title="Single point of failure">
+          SPOF
+        </span>
+      )}
+      {pinned && (
+        <Pin className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Pinned position" />
+      )}
+    </>
+  );
+
   return (
     <div
       className={cn(
         'h-full w-full text-left',
         level === 'dot'
           ? cn(
-              'sg-tile rounded-md',
+              'sg-tile rounded-lg shadow-2xs',
               tone.solid,
               ring,
               tierZero && 'outline outline-2 outline-offset-2 outline-foreground'
             )
           : cn(
-              'sg-card flex flex-col justify-center gap-1 border border-l-4 bg-card px-3 shadow-xs group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-1',
-              item.kind === 'bs' ? 'rounded-sm' : 'rounded-xl',
-              // Tier 0 business services carry a heavier frame so they read first.
-              tierZero &&
-                'border-y-2 border-r-2 border-y-foreground/60 border-r-foreground/60 shadow-sm',
+              'sg-card flex flex-col justify-between border border-l-[3.5px] bg-card px-3 py-2 text-card-foreground shadow-xs transition-[box-shadow,border-color] duration-150 hover:border-foreground/30 hover:shadow-md group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2',
+              item.kind === 'bs' ? 'rounded-lg' : 'rounded-xl',
+              // Tier 0 business services carry a crisp outer border accent so they read first.
+              tierZero && 'border-y border-r border-foreground/35 shadow-sm',
               item.filteredOut && 'border-dashed',
               tone.borderLeft,
               ring
@@ -220,65 +250,56 @@ const ItemCard = memo(function ItemCard({ data, selected }: NodeProps<ItemNode>)
         isConnectable={connectable}
         className={handleClass(connectable)}
       />
-      {level !== 'dot' && (
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <span className="truncate text-sm font-medium text-foreground">{item.name}</span>
-          {item.criticality && (
-            <span
-              className={cn(
-                chip,
-                tierZero
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'bg-muted text-muted-foreground'
-              )}
-            >
-              {TIER_LABEL[item.criticality]}
+      {level === 'name' && (
+        <div className="flex h-full min-w-0 flex-col justify-center gap-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-foreground">
+              {item.name}
             </span>
-          )}
-          {depth !== null && (
-            <span className={cn(chip, NEUTRAL_LABEL)} title="Hops from the selected service">
-              {depth === 0 ? 'start' : `${depth} hop${depth === 1 ? '' : 's'}`}
-            </span>
-          )}
-          {item.filteredOut && (
-            <span
-              className={cn(chip, 'bg-muted text-muted-foreground')}
-              title="Hidden by the filters; shown because the highlight runs through it"
-            >
-              filtered
-            </span>
-          )}
-          {item.spof && (
-            <span
-              className={cn(
-                'shrink-0 rounded-sm border px-1 text-2xs font-semibold',
-                toneClasses('critical').soft
-              )}
-              title="Single point of failure"
-            >
-              SPOF
-            </span>
-          )}
-          {pinned && (
-            <Pin className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Pinned position" />
-          )}
+            {statusChips}
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
+            <span className={cn('h-2 w-2 shrink-0 rounded-full', tone.solid)} aria-hidden="true" />
+            <span className="shrink-0 font-medium text-foreground/85">{statusMeta.label}</span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">{item.teamName ?? 'No team'}</span>
+          </div>
         </div>
       )}
       {level === 'full' && (
-        <div className="flex min-w-0 items-center gap-1.5">
-          <GraphHealthBadge status={item.status} />
-          {item.openIncidents > 0 && (
-            <span className="text-2xs font-semibold tabular-nums text-foreground">
-              {item.openIncidents} open
+        <>
+          <div className="flex min-w-0 items-start gap-2">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/75 bg-muted/70 text-muted-foreground">
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-          )}
-          <span className="min-w-0 truncate text-2xs text-muted-foreground">
-            {item.memberCount !== null &&
-              `${item.memberCount} service${item.memberCount === 1 ? '' : 's'} · `}
-            {item.teamName ?? 'No team'}
-          </span>
-        </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-foreground">
+                  {item.name}
+                </span>
+                {statusChips}
+              </div>
+              <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
+                {item.memberCount !== null &&
+                  `${item.memberCount} svc${item.memberCount === 1 ? '' : 's'} · `}
+                {item.teamName ?? 'No team'}
+              </p>
+            </div>
+          </div>
+          <div className="flex min-w-0 items-center justify-between gap-2 border-t border-border/60 pt-1.5">
+            <GraphHealthBadge status={item.status} />
+            {item.openIncidents > 0 ? (
+              <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-border/80 bg-muted/75 px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums text-foreground">
+                {item.openIncidents} open
+              </span>
+            ) : (
+              <span className="truncate text-[10px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                {item.kind === 'bs' ? 'Business' : 'Service'}
+              </span>
+            )}
+          </div>
+        </>
       )}
       <Handle
         type="source"
@@ -292,8 +313,8 @@ const ItemCard = memo(function ItemCard({ data, selected }: NodeProps<ItemNode>)
 
 function TeamBox({ data }: NodeProps<TeamNode>) {
   return (
-    <div className="h-full w-full rounded-lg border border-dashed bg-muted/30">
-      <span className="absolute left-3 top-1.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="h-full w-full rounded-2xl border border-dashed border-border/85 bg-muted/20 dark:bg-muted/15">
+      <span className="absolute left-3 top-2 inline-flex max-w-[calc(100%-1.5rem)] items-center truncate rounded-full border border-border/80 bg-card/95 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-foreground shadow-2xs backdrop-blur-sm">
         {data.label}
       </span>
     </div>
@@ -342,7 +363,7 @@ const RoutedEdgeView = memo(function RoutedEdgeView({
           <span
             aria-hidden="true"
             className={cn(
-              'nodrag nopan pointer-events-none absolute rounded-sm border px-1 text-2xs font-semibold tabular-nums',
+              'nodrag nopan pointer-events-none absolute rounded-full border px-1.5 py-0.5 text-2xs font-semibold tabular-nums shadow-2xs',
               data.label.className,
               data.dim && 'opacity-20'
             )}
@@ -364,9 +385,10 @@ const edgeTypes = { routed: RoutedEdgeView };
  * (muted-foreground on card), so a de-emphasised node can still be read.
  */
 const dimRules = (scope: string) =>
-  `${scope} .sg-card{border-color:hsl(var(--ui-border));box-shadow:none;background:hsl(var(--ui-muted))}` +
-  `${scope} .sg-card>*{filter:grayscale(1)}` +
+  `${scope} .sg-card{border-color:hsl(var(--ui-border));box-shadow:none;background:hsl(var(--ui-card))}` +
+  `${scope} .sg-card>*{filter:grayscale(1);opacity:.65}` +
   `${scope} .sg-card,${scope} .sg-card *{color:hsl(var(--ui-muted-foreground))!important}` +
+  `${scope} .sg-card .sg-tier-badge{background:transparent;border-color:hsl(var(--ui-muted-foreground)/.28);box-shadow:none}` +
   `${scope} .sg-tile{opacity:.25}`;
 
 /** What to emphasise: an impact subgraph or a path. Everything else dims. */
@@ -435,19 +457,25 @@ function savePositions(storageKey: string, positions: Positions) {
   }
 }
 
+/** Clears the floating top toolbar cleanly when fitting the whole graph on desktop viewports. */
+const DESKTOP_FIT_PADDING = { top: '124px', right: '44px', bottom: '60px', left: '44px' } as const;
+
 /** Pans and zooms to the requested nodes; lives inside <ReactFlow> to reach its viewport. */
 function FitController({
   fit,
   duration,
+  compact,
 }: {
   fit: ServiceGraphCanvasProps['fit'];
   duration: number;
+  compact: boolean;
 }) {
   const { fitView } = useReactFlow();
   useEffect(() => {
     if (!fit) return;
     // No keys: fit the whole graph again ("Show everything").
-    if (fit.keys.length === 0) void fitView({ padding: '12%', duration });
+    if (fit.keys.length === 0)
+      void fitView({ padding: compact ? '12%' : DESKTOP_FIT_PADDING, duration });
     else
       void fitView({
         nodes: fit.keys.map(id => ({ id })),
@@ -455,7 +483,7 @@ function FitController({
         maxZoom: 1.2,
         duration,
       });
-  }, [fit, fitView, duration]);
+  }, [fit, fitView, duration, compact]);
   return null;
 }
 
@@ -731,7 +759,7 @@ export default function ServiceGraphCanvas({
         );
       }}
     >
-      <style>{`.sg-canvas{--xy-controls-button-background-color:hsl(var(--ui-card));--xy-controls-button-background-color-hover:hsl(var(--ui-muted));--xy-controls-button-color:hsl(var(--ui-foreground));--xy-controls-button-border-color:hsl(var(--ui-border))}.sg-canvas .react-flow__controls{border:1px solid hsl(var(--ui-border));background:hsl(var(--ui-card));box-shadow:var(--shadow-xs);border-radius:0.5rem;overflow:hidden}.sg-canvas .react-flow__controls-button{background:hsl(var(--ui-card));color:hsl(var(--ui-foreground));border-bottom:1px solid hsl(var(--ui-border))}.sg-canvas .react-flow__controls-button:hover{background:hsl(var(--ui-muted))}.sg-canvas .react-flow__controls-button svg{fill:currentColor}.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:opacity 150ms}@media (prefers-reduced-motion:reduce){.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:none}}@keyframes sg-pulse{0%{box-shadow:0 0 0 0 hsl(var(--ui-ring)/.7)}100%{box-shadow:0 0 0 14px hsl(var(--ui-ring)/0)}}.sg-canvas .sg-pulse .sg-card,.sg-canvas .sg-pulse .sg-tile{animation:sg-pulse 1.2s ease-out 1}@media (prefers-reduced-motion:reduce){.sg-canvas .sg-pulse .sg-card,.sg-canvas .sg-pulse .sg-tile{animation:none}}${dimRules('.sg-canvas .sg-dim')}.sg-canvas .sg-dim-edge{opacity:.15}.sg-canvas .react-flow__node:focus-visible{outline:none}${highlight}`}</style>
+      <style>{`.sg-canvas{--xy-controls-button-background-color:hsl(var(--ui-card));--xy-controls-button-background-color-hover:hsl(var(--ui-muted));--xy-controls-button-color:hsl(var(--ui-foreground));--xy-controls-button-border-color:hsl(var(--ui-border))}.sg-canvas .react-flow__controls{border:1px solid hsl(var(--ui-border));background:hsl(var(--ui-card));box-shadow:var(--shadow-sm);border-radius:0.75rem;overflow:hidden}.sg-canvas .react-flow__controls-button{background:hsl(var(--ui-card));color:hsl(var(--ui-foreground));border-bottom:1px solid hsl(var(--ui-border))}.sg-canvas .react-flow__controls-button:hover{background:hsl(var(--ui-muted))}.sg-canvas .react-flow__controls-button svg{fill:currentColor}.sg-canvas .react-flow__minimap{border:1px solid hsl(var(--ui-border));border-radius:0.75rem;overflow:hidden;box-shadow:var(--shadow-sm)}.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:opacity 150ms}@media (prefers-reduced-motion:reduce){.sg-canvas .react-flow__node,.sg-canvas .react-flow__edge{transition:none}}@keyframes sg-pulse{0%{box-shadow:0 0 0 0 hsl(var(--ui-ring)/.7)}100%{box-shadow:0 0 0 14px hsl(var(--ui-ring)/0)}}.sg-canvas .sg-pulse .sg-card,.sg-canvas .sg-pulse .sg-tile{animation:sg-pulse 1.2s ease-out 1}@media (prefers-reduced-motion:reduce){.sg-canvas .sg-pulse .sg-card,.sg-canvas .sg-pulse .sg-tile{animation:none}}${dimRules('.sg-canvas .sg-dim')}.sg-canvas .sg-dim-edge{opacity:.15}.sg-canvas .react-flow__node:focus-visible{outline:none}${highlight}`}</style>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -740,7 +768,7 @@ export default function ServiceGraphCanvas({
         forceColorMode={theme}
         fitView
         fitViewOptions={{
-          padding: '12%',
+          padding: compact ? '12%' : DESKTOP_FIT_PADDING,
           duration: reducedMotion ? 0 : 200,
           // The first fit already frames the requested nodes (e.g. what is impacted).
           ...(fit && fit.keys.length > 0
@@ -798,9 +826,12 @@ export default function ServiceGraphCanvas({
         onEdgeMouseLeave={() => setTip(null)}
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} />
-        <Controls showInteractive={false} />
+        <Controls
+          showInteractive={false}
+          fitViewOptions={{ padding: compact ? '12%' : DESKTOP_FIT_PADDING }}
+        />
         <ZoomWatcher onLevel={setLevel} />
-        <FitController fit={fit} duration={reducedMotion ? 0 : 300} />
+        <FitController fit={fit} duration={reducedMotion ? 0 : 300} compact={compact} />
         {Object.keys(pinned).length > 0 && (
           <Panel position="top-right">
             <Button size="sm" variant="outline" onClick={resetLayout}>
@@ -813,8 +844,14 @@ export default function ServiceGraphCanvas({
             pannable
             zoomable
             ariaLabel="Graph overview"
-            // Smaller on phones so it stays available without covering the graph.
-            style={compact ? { width: 112, height: 72, margin: 8 } : undefined}
+            // Offset away from the desktop side inspector; keep compact on phones.
+            style={
+              compact
+                ? { width: 112, height: 72, margin: 8 }
+                : selectedKey
+                  ? { marginRight: 376 }
+                  : undefined
+            }
             nodeColor={node =>
               node.type === 'team'
                 ? 'transparent'
@@ -850,7 +887,7 @@ function EdgeTip({
   return (
     <div
       role="tooltip"
-      className="pointer-events-none absolute z-10 max-w-64 rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md"
+      className="pointer-events-none absolute z-10 max-w-64 rounded-lg border border-border/90 bg-popover/95 px-3 py-2 text-xs text-popover-foreground shadow-lg backdrop-blur-md"
       style={{ left: x + 12, top: y + 12 }}
     >
       <p className="truncate font-medium">

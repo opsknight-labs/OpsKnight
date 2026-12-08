@@ -24,9 +24,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/shadcn/alert-dialog';
-import { Trash2, Bell, BellOff, Crown, Loader2, X, ChevronDown, Users } from 'lucide-react';
+import { Trash2, Bell, BellOff, Loader2, Search, X, ChevronDown, Users } from 'lucide-react';
 import { notify } from '@/lib/toast';
 import EmptyState from '@/components/ui/EmptyState';
+import { cn } from '@/lib/utils';
 
 type TeamMember = {
   id: string;
@@ -207,19 +208,25 @@ export default function TeamMemberRosterTable({
     <div className="space-y-3">
       {/* Search Bar */}
       <div className="relative max-w-sm">
+        <Search
+          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
         <Input
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           placeholder="Filter members by name, email, or role..."
-          className="pr-8 h-8.5 text-xs placeholder:text-muted-foreground/60"
+          aria-label="Filter team members"
+          className="h-9 pl-8 pr-8 text-xs placeholder:text-muted-foreground/70"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => setSearchQuery('')}
+            aria-label="Clear member filter"
             className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -237,7 +244,7 @@ export default function TeamMemberRosterTable({
           size="sm"
         />
       ) : (
-        <div className="divide-y divide-border/60 rounded-lg border border-border/70 bg-card overflow-hidden shadow-2xs">
+        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
           {filteredMembers.map(member => {
             // Mirrors the server: an owner can leave only if another active owner remains.
             const otherActiveOwners = ownerCount - (member.user.status === 'ACTIVE' ? 1 : 0);
@@ -253,28 +260,32 @@ export default function TeamMemberRosterTable({
             return (
               <div
                 key={member.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 transition-colors hover:bg-muted/20 text-xs"
+                className="flex flex-col justify-between gap-3 p-3.5 text-xs transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:px-4"
               >
                 {/* User info */}
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex min-w-0 items-center gap-3">
                   <UserAvatar
                     userId={member.user.id || member.user.name}
                     avatarUrl={member.user.avatarUrl}
                     gender={member.user.gender}
                     name={member.user.name}
                     size="sm"
-                    className="h-8 w-8 shrink-0 ring-1 ring-border/80"
+                    className="h-8 w-8 shrink-0"
                     aria-hidden
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-foreground truncate">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate font-semibold text-foreground">
                         {member.user.name}
                       </span>
-                      {getRoleBadge(member.role)}
+                      {isLead && (
+                        <Badge variant="outline" size="xs" className="px-1.5 text-2xs font-medium">
+                          Lead
+                        </Badge>
+                      )}
                       {(member.scimGrant || member.oidcGrant) && (
                         <span
-                          className="inline-flex items-center rounded px-1 text-2xs font-semibold uppercase tracking-wider text-sky-700 bg-sky-500/10 ring-1 ring-inset ring-sky-500/20 dark:text-sky-300"
+                          className="inline-flex items-center rounded border border-sky-500/20 bg-sky-500/10 px-1.5 py-0 text-2xs font-medium text-sky-700 dark:text-sky-300"
                           title={
                             member.scimGrant
                               ? 'Added by a directory group. Removed automatically when they leave the group. Changing their team role makes the membership yours to manage.'
@@ -284,44 +295,55 @@ export default function TeamMemberRosterTable({
                           {member.scimGrant ? 'Directory' : 'SSO group'}
                         </span>
                       )}
-                      {isLead && (
-                        <span className="inline-flex items-center gap-0.5 text-2xs font-bold uppercase tracking-wider text-primary bg-primary/10 px-1 rounded ring-1 ring-inset ring-primary/20">
-                          <Crown className="h-2.5 w-2.5" />
-                          Lead
-                        </span>
-                      )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground truncate">
-                      {member.user.email}
-                    </p>
+                    <p className="truncate text-xs text-muted-foreground">{member.user.email}</p>
                   </div>
                 </div>
 
                 {/* Actions & controls */}
-                <div className="flex items-center gap-3.5 self-end sm:self-center">
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                   {/* Notifications toggle */}
                   {canManageNotifications && (
                     <div
-                      className="flex items-center gap-1.5"
+                      className="flex items-center gap-2"
                       title="Receive team incident notifications"
                     >
                       <Switch
                         checked={member.receiveTeamNotifications}
                         onCheckedChange={checked => handleNotificationToggle(member.id, checked)}
                         disabled={isBusy}
-                        className="scale-75"
+                        aria-label={`Team incident alerts for ${member.user.name}`}
                       />
-                      <span className="text-[11px] text-muted-foreground">
+                      <span
+                        className={cn(
+                          'inline-flex items-center gap-1 text-xs',
+                          member.receiveTeamNotifications
+                            ? 'text-foreground'
+                            : 'text-muted-foreground'
+                        )}
+                      >
                         {member.receiveTeamNotifications ? (
-                          <Bell className="h-3 w-3 text-primary inline" />
+                          <>
+                            <Bell
+                              className="h-3.5 w-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>Alerts</span>
+                          </>
                         ) : (
-                          <BellOff className="h-3 w-3 text-muted-foreground/60 inline" />
+                          <>
+                            <BellOff
+                              className="h-3.5 w-3.5 text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                            <span>Muted</span>
+                          </>
                         )}
                       </span>
                     </div>
                   )}
 
-                  {/* Role picker dropdown */}
+                  {/* Role picker dropdown or single role pill */}
                   {canEditRole ? (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -329,10 +351,10 @@ export default function TeamMemberRosterTable({
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          className="h-7 text-xs font-medium gap-1 px-2 border-border/80"
+                          className="h-7.5 gap-1 border-border px-2.5 text-xs font-medium"
                         >
                           {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : member.role}
-                          <ChevronDown className="h-3 w-3 opacity-60" />
+                          <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
@@ -359,14 +381,12 @@ export default function TeamMemberRosterTable({
                                 variant="destructive"
                                 onClick={() => handleDesignateLead(null)}
                               >
-                                <Crown />
                                 Remove as Lead
                               </DropdownMenuItem>
                             ) : (
                               <DropdownMenuItem
                                 onClick={() => handleDesignateLead(member.userId, member.user.name)}
                               >
-                                <Crown />
                                 Set as Team Lead
                               </DropdownMenuItem>
                             )}
@@ -375,7 +395,7 @@ export default function TeamMemberRosterTable({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground">{member.role}</span>
+                    getRoleBadge(member.role)
                   )}
 
                   {/* Remove action */}
@@ -385,10 +405,15 @@ export default function TeamMemberRosterTable({
                       size="sm"
                       disabled={isSoleOwner || isBusy}
                       onClick={() => setMemberToRemove(member)}
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={
+                        isSoleOwner
+                          ? 'Cannot remove the sole team owner'
+                          : `Remove ${member.user.name}`
+                      }
                       title={isSoleOwner ? 'Cannot remove the sole team owner' : 'Remove member'}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   )}
                 </div>

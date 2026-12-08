@@ -84,6 +84,7 @@ export default function NotificationHistory() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [datePreset, setDatePreset] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dataFetched, setDataFetched] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isExporting, setIsExporting] = useState(false);
@@ -179,6 +180,7 @@ export default function NotificationHistory() {
       } finally {
         if (requestId === latestRequest.current) {
           setLoading(false);
+          setDataFetched(true);
           setRefreshing(false);
         }
       }
@@ -398,7 +400,13 @@ export default function NotificationHistory() {
             <span className="text-xs font-medium text-muted-foreground">Total Dispatched</span>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-2xl font-bold text-foreground tracking-tight">{stats.total}</div>
+          <div className="text-2xl font-bold text-foreground tracking-tight">
+            {loading && !dataFetched ? (
+              <Skeleton className="my-1 h-7 w-14" aria-hidden="true" />
+            ) : (
+              stats.total
+            )}
+          </div>
           <p className="text-2xs text-muted-foreground mt-0.5">All outbound attempts</p>
         </button>
 
@@ -418,7 +426,11 @@ export default function NotificationHistory() {
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
-            {stats.sent}
+            {loading && !dataFetched ? (
+              <Skeleton className="my-1 h-7 w-14" aria-hidden="true" />
+            ) : (
+              stats.sent
+            )}
           </div>
           <p className="text-2xs text-muted-foreground mt-0.5">
             {stats.total > 0
@@ -443,7 +455,11 @@ export default function NotificationHistory() {
             <Clock3 className="h-4 w-4 text-amber-500" />
           </div>
           <div className="text-2xl font-bold text-amber-600 dark:text-amber-400 tracking-tight">
-            {stats.pending}
+            {loading && !dataFetched ? (
+              <Skeleton className="my-1 h-7 w-14" aria-hidden="true" />
+            ) : (
+              stats.pending
+            )}
           </div>
           <p className="text-2xs text-muted-foreground mt-0.5">Queued or retry backoff</p>
         </button>
@@ -464,7 +480,11 @@ export default function NotificationHistory() {
             <AlertTriangle className="h-4 w-4 text-rose-500" />
           </div>
           <div className="text-2xl font-bold text-rose-600 dark:text-rose-400 tracking-tight">
-            {stats.failed}
+            {loading && !dataFetched ? (
+              <Skeleton className="my-1 h-7 w-14" aria-hidden="true" />
+            ) : (
+              stats.failed
+            )}
           </div>
           <p className="text-2xs text-muted-foreground mt-0.5">Delivery errors</p>
         </button>
@@ -482,7 +502,13 @@ export default function NotificationHistory() {
             <span className="text-xs font-medium text-muted-foreground">Suppressed / Skipped</span>
             <XCircle className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-2xl font-bold text-foreground tracking-tight">{stats.skipped}</div>
+          <div className="text-2xl font-bold text-foreground tracking-tight">
+            {loading && !dataFetched ? (
+              <Skeleton className="my-1 h-7 w-14" aria-hidden="true" />
+            ) : (
+              stats.skipped
+            )}
+          </div>
           <p className="text-2xs text-muted-foreground mt-0.5">Quiet hours or rate limits</p>
         </button>
       </div>
@@ -670,21 +696,24 @@ export default function NotificationHistory() {
             </div>
           )}
           {loading ? (
-            <div className="divide-y divide-border/60">
-              <div className="grid grid-cols-4 gap-4 bg-muted/30 px-4 py-2.5">
+            <div role="status" aria-busy="true" className="divide-y divide-border/60">
+              <span className="sr-only">Loading notification history</span>
+              <div aria-hidden="true" className="grid grid-cols-4 gap-4 bg-muted/30 px-4 py-2.5">
                 <Skeleton className="h-3 w-20" />
                 <Skeleton className="h-3 w-24" />
                 <Skeleton className="h-3 w-16" />
                 <Skeleton className="h-3 w-20 ml-auto" />
               </div>
-              {[...Array(4)].map((_, i) => (
-                <div key={i} className="grid grid-cols-4 items-center gap-4 px-4 py-3.5">
-                  <Skeleton className="h-4 w-28" />
-                  <Skeleton className="h-4 w-44" />
-                  <Skeleton className="h-5 w-20 rounded-full" />
-                  <Skeleton className="h-4 w-24 ml-auto" />
-                </div>
-              ))}
+              <div aria-hidden="true" className="divide-y divide-border/60">
+                {[...Array(4)].map((_, i) => (
+                  <div key={i} className="grid grid-cols-4 items-center gap-4 px-4 py-3.5">
+                    <Skeleton className="h-4 w-28" />
+                    <Skeleton className="h-4 w-44" />
+                    <Skeleton className="h-5 w-20 rounded-full" />
+                    <Skeleton className="h-4 w-24 ml-auto" />
+                  </div>
+                ))}
+              </div>
             </div>
           ) : errorMessage ? (
             <div className="p-6 text-center">
@@ -739,7 +768,7 @@ export default function NotificationHistory() {
                     case 'EMAIL':
                       return 'bg-blue-500';
                     case 'SMS':
-                      return 'bg-red-500';
+                      return 'bg-rose-500';
                     case 'VOICE':
                       return 'bg-rose-700';
                     case 'PUSH':
@@ -759,7 +788,7 @@ export default function NotificationHistory() {
                 };
                 return (
                   <div className="px-4 sm:px-5 py-2.5 border-b border-border/40 bg-muted/10">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                       <div className="flex h-1.5 flex-1 rounded-full overflow-hidden gap-px">
                         {entries.map(([ch, count]) => (
                           <div
@@ -770,7 +799,7 @@ export default function NotificationHistory() {
                           />
                         ))}
                       </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                         {entries.map(([ch, count]) => (
                           <span
                             key={ch}
@@ -822,12 +851,31 @@ export default function NotificationHistory() {
                             setExpandedId(expandedId === notification.id ? null : notification.id)
                           }
                         >
-                          <TableCell className="py-2.5 pr-0 pl-3 w-6">
-                            {expandedId === notification.id ? (
-                              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                            )}
+                          <TableCell className="py-2.5 pr-0 pl-2 w-8">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              aria-expanded={expandedId === notification.id}
+                              aria-label={
+                                expandedId === notification.id
+                                  ? 'Collapse notification details'
+                                  : 'Expand notification details'
+                              }
+                              onClick={e => {
+                                e.stopPropagation();
+                                setExpandedId(
+                                  expandedId === notification.id ? null : notification.id
+                                );
+                              }}
+                            >
+                              {expandedId === notification.id ? (
+                                <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+                              ) : (
+                                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                              )}
+                            </Button>
                           </TableCell>
                           <TableCell className="py-2.5">
                             {getStatusBadge(notification.status)}

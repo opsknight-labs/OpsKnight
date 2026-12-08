@@ -35,6 +35,14 @@ describe('SidebarSearch trigger', () => {
     fireEvent.keyDown(document, { key: 'k', metaKey: true });
     expect(await screen.findByRole('dialog', { name: 'Command palette' })).toBeDefined();
   });
+
+  it('shrinks cleanly on narrow desktop topbars without overflowing into adjacent controls', () => {
+    render(<SidebarSearch />);
+    const trigger = screen.getByRole('button', { name: /search or jump to/i });
+    expect(trigger.className).toContain('min-[769px]:min-w-0');
+    expect(screen.getByText('Search…').className).toContain('min-[880px]:hidden');
+    expect(screen.getByText('Search or jump to…').className).toContain('min-[880px]:inline');
+  });
 });
 
 describe('SidebarSearch with another dialog open', () => {

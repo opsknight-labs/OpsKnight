@@ -13,7 +13,8 @@ import StatusPageSectionCard from '@/components/status-page/StatusPageSectionCar
 import StatusPageSectionErrorBoundary from '@/components/status-page/StatusPageSectionErrorBoundary';
 import DeleteConfirmDialog from '@/components/ui/DeleteConfirmDialog';
 import { cn } from '@/lib/utils';
-import { Eye, EyeOff, Save, Trash2, Mail, Users } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Loader2, Mail, Save, Trash2, Users } from 'lucide-react';
+import { toneClasses } from '@/components/patterns';
 import AdvancedSection from '@/components/status-page/config/AdvancedSection';
 import ContentSection from '@/components/status-page/config/ContentSection';
 import PrivacySection from '@/components/status-page/config/PrivacySection';
@@ -272,19 +273,33 @@ export default function StatusPageConfig(props: StatusPageConfigProps) {
                         <div
                           role={publication.status === 'FAILED' ? 'alert' : 'status'}
                           className={cn(
-                            'mb-4 p-3 rounded-lg border flex items-start justify-between gap-3 flex-wrap text-sm',
+                            'mb-4 flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3 text-sm',
                             publication.status === 'FAILED'
-                              ? 'bg-amber-500/10 border-amber-500/25 text-amber-900 dark:text-amber-200'
-                              : 'bg-primary/5 border-primary/20 text-foreground'
+                              ? toneClasses('elevated').soft
+                              : 'border-border bg-muted/35 text-foreground'
                           )}
                         >
                           <div>
-                            <strong className="block mb-0.5">
-                              {publication.status === 'FAILED'
-                                ? '⚠ Publication failed'
-                                : publication.status === 'PUBLISHING'
-                                  ? '◐ Publishing'
-                                  : '○ Disabled'}
+                            <strong className="mb-0.5 flex items-center gap-1.5">
+                              {publication.status === 'FAILED' ? (
+                                <>
+                                  <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+                                  Publication failed
+                                </>
+                              ) : publication.status === 'PUBLISHING' ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                                  Publishing
+                                </>
+                              ) : (
+                                <>
+                                  <EyeOff
+                                    className="h-4 w-4 shrink-0 text-muted-foreground"
+                                    aria-hidden
+                                  />
+                                  Disabled
+                                </>
+                              )}
                             </strong>
                             <span className="text-xs text-muted-foreground">
                               {publication.status === 'FAILED'

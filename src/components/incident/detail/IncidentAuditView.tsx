@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import { Loader2, Plug, Sparkles } from 'lucide-react';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
+import { TableRowsSkeleton } from '@/components/patterns';
 import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
 import {
@@ -81,9 +82,7 @@ export default function IncidentAuditView({ incidentId }: { incidentId: string }
 
   if (!loaded)
     return (
-      <p className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Loading audit history…
-      </p>
+      <TableRowsSkeleton rows={3} columns={2} showHeader={false} label="Loading audit history" />
     );
   if (!allowed)
     return (

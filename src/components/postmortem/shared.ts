@@ -9,38 +9,46 @@ export const POSTMORTEM_STATUS_CONFIG = {
 
 export const ACTION_ITEM_STATUS_CONFIG = {
   OPEN: {
-    color: 'text-blue-500',
-    bg: 'bg-blue-500/20',
-    border: 'border-blue-500/40',
+    color: 'text-status-info-deep dark:text-blue-300',
+    bg: 'bg-status-info-soft dark:bg-status-info/15',
+    border: 'border-l-status-info',
     label: 'Open',
     variant: 'info' as const,
   },
   IN_PROGRESS: {
-    color: 'text-amber-500',
-    bg: 'bg-amber-500/20',
-    border: 'border-amber-500/40',
+    color: 'text-status-elevated-deep dark:text-amber-300',
+    bg: 'bg-status-elevated-soft dark:bg-status-elevated/15',
+    border: 'border-l-status-elevated',
     label: 'In Progress',
     variant: 'warning' as const,
   },
   COMPLETED: {
-    color: 'text-emerald-500',
-    bg: 'bg-emerald-500/20',
-    border: 'border-emerald-500/40',
+    color: 'text-status-ok-deep dark:text-emerald-300',
+    bg: 'bg-status-ok-soft dark:bg-status-ok/15',
+    border: 'border-l-status-ok',
     label: 'Completed',
     variant: 'success' as const,
   },
   BLOCKED: {
-    color: 'text-red-500',
-    bg: 'bg-red-500/20',
-    border: 'border-red-500/40',
+    color: 'text-status-critical-deep dark:text-rose-300',
+    bg: 'bg-status-critical-soft dark:bg-status-critical/15',
+    border: 'border-l-status-critical',
     label: 'Blocked',
     variant: 'danger' as const,
   },
 };
 
 export const ACTION_ITEM_PRIORITY_CONFIG = {
-  HIGH: { color: 'text-red-600 dark:text-red-400', bg: 'bg-red-500/15', label: 'High' },
-  MEDIUM: { color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/15', label: 'Medium' },
+  HIGH: {
+    color: 'text-status-critical-deep dark:text-rose-300',
+    bg: 'bg-status-critical-soft dark:bg-status-critical/15',
+    label: 'High',
+  },
+  MEDIUM: {
+    color: 'text-status-elevated-deep dark:text-amber-300',
+    bg: 'bg-status-elevated-soft dark:bg-status-elevated/15',
+    label: 'Medium',
+  },
   LOW: { color: 'text-muted-foreground', bg: 'bg-muted', label: 'Low' },
 };
 

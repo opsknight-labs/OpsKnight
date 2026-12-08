@@ -2,7 +2,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AUTO_AVATAR_FILES, getDefaultAvatar, isDefaultAvatar } from '@/lib/avatar';
+import {
+  AUTO_AVATAR_FILES,
+  getDefaultAvatar,
+  isDefaultAvatar,
+  resolveUserAvatarUrl,
+} from '@/lib/avatar';
 import { isSameAvatar } from '@/lib/avatar-presets';
 
 describe('default avatar', () => {
@@ -16,15 +21,31 @@ describe('default avatar', () => {
     expect(seen.size).toBeGreaterThan(15);
   });
 
-  it('only hands out bundled files that exist, flagged as automatic', () => {
+  it('only auto-assigns bundled knight avatars flagged as automatic', () => {
+    expect(AUTO_AVATAR_FILES.length).toBeGreaterThan(0);
     for (const file of AUTO_AVATAR_FILES) {
+      expect(file).toMatch(/^knight\/[\w-]+$/);
       // Reads repo files named by our own constant, never by input.
       // eslint-disable-next-line security/detect-non-literal-fs-filename
       expect(existsSync(join(process.cwd(), 'public/avatars', `${file}.svg`))).toBe(true);
     }
-    const url = getDefaultAvatar('Ada', 'ada@example.com');
-    expect(url).toMatch(/^\/avatars\/(knight|squire)\/[\w-]+\.svg\?auto=1$/);
-    expect(isDefaultAvatar(url)).toBe(true);
+    for (let i = 0; i < 100; i++) {
+      const url = getDefaultAvatar('Ada', `person-${i}@example.com`);
+      expect(url).toMatch(/^\/avatars\/knight\/[\w-]+\.svg\?auto=1$/);
+      expect(isDefaultAvatar(url)).toBe(true);
+    }
+  });
+
+  it('upgrades legacy auto-assigned squire URLs to knights while preserving deliberate squire picks', () => {
+    const upgraded = resolveUserAvatarUrl(
+      '/avatars/squire/scout.svg?auto=1',
+      'Dana Alpha',
+      'user-alpha'
+    );
+    expect(upgraded).toMatch(/^\/avatars\/knight\/[\w-]+\.svg\?auto=1$/);
+    expect(resolveUserAvatarUrl('/avatars/squire/paladin.svg', 'Dana Alpha', 'user-alpha')).toBe(
+      '/avatars/squire/paladin.svg'
+    );
   });
 
   it('treats a deliberate pick of the same picture as a custom avatar', () => {

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { cn } from '@/lib/utils';
+import { toneClasses } from '@/components/patterns';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
 import {
@@ -81,7 +82,37 @@ type EscalationStepItemProps = {
   stat?: PolicyStepStat;
   /** "Apply suggestion": open the editor once with this wait filled in. Nothing saves until the person does. */
   suggestedDelayMinutes?: number;
+  cumulativeMinutes?: number;
 };
+
+function formatConditionSummary(
+  condition: NonNullable<EscalationStep['conditions']>[number]
+): string {
+  const field =
+    condition.field === 'SUPPORT_HOURS_STATE'
+      ? 'Hours'
+      : condition.field === 'PRIORITY'
+        ? 'Priority'
+        : 'Urgency';
+  const op = condition.operator === 'NOT_IN' || condition.operator === 'NOT_EQUALS' ? '≠' : '=';
+  return `${field} ${op} ${condition.values.join(', ')}`;
+}
+
+function formatChannelLabel(channel: string): string {
+  switch (channel) {
+    case 'VOICE':
+      return 'Voice';
+    case 'WHATSAPP':
+      return 'WhatsApp';
+    case 'SMS':
+      return 'SMS';
+    case 'PUSH':
+      return 'Push';
+    case 'EMAIL':
+    default:
+      return 'Email';
+  }
+}
 
 export default function EscalationStepItem({
   step,
@@ -98,6 +129,7 @@ export default function EscalationStepItem({
   schedules = [],
   stat,
   suggestedDelayMinutes,
+  cumulativeMinutes,
 }: EscalationStepItemProps) {
   const [isPending, startTransition] = useTransition();
   const [suggestion, setSuggestion] = useState(canManage ? suggestedDelayMinutes : undefined);
@@ -154,26 +186,37 @@ export default function EscalationStepItem({
   };
 
   const { icon, label, subLabel } = getTargetInfo();
+  const hasCustomChannels =
+    step.notificationChannels.length > 0 && step.notificationChannels.length < 5;
+  const hasConditions = (step.conditions?.length ?? 0) > 0;
 
   return (
     <>
-      <div className="flex items-start gap-4">
-        {/* Step Number Circle */}
-        <div
-          className={cn(
-            'shrink-0 w-8 h-8 rounded-full border flex items-center justify-center font-bold text-sm bg-card shadow-2xs z-10',
-            step.stepOrder === 0
-              ? 'border-primary text-primary'
-              : 'border-border text-muted-foreground'
+      <div className="flex items-stretch gap-3.5 sm:gap-4">
+        {/* Step Number Circle + per-step connector (stops cleanly at the last step) */}
+        <div className="relative flex w-8 shrink-0 flex-col items-center pt-4">
+          <div
+            className={cn(
+              'relative z-10 flex h-8 w-8 items-center justify-center rounded-full border bg-card text-sm font-bold shadow-2xs',
+              step.stepOrder === 0
+                ? 'border-primary text-primary'
+                : 'border-border text-muted-foreground'
+            )}
+          >
+            {step.stepOrder + 1}
+          </div>
+          {!isLast && (
+            <span
+              aria-hidden="true"
+              className="absolute top-12 -bottom-8 left-1/2 w-px -translate-x-1/2 bg-border"
+            />
           )}
-        >
-          {step.stepOrder + 1}
         </div>
 
         {/* Card Content */}
         <div
           className={cn(
-            'flex-1 group relative rounded-xl border border-border bg-card shadow-2xs transition-colors',
+            'group relative flex-1 rounded-xl border border-border bg-card shadow-2xs transition-colors',
             'hover:border-foreground/25'
           )}
         >
@@ -199,16 +242,41 @@ export default function EscalationStepItem({
 
               {/* Info */}
               <div className="min-w-0">
-                <div className="truncate text-sm font-semibold text-foreground leading-tight">
+                <div className="truncate text-sm font-semibold leading-tight text-foreground">
                   {label}
                 </div>
-                <div className="truncate text-xs text-muted-foreground mt-0.5">{subLabel}</div>
+                <div className="mt-0.5 truncate text-xs text-muted-foreground">{subLabel}</div>
+                {(hasConditions || hasCustomChannels) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {step.conditions?.map((cond, condIdx) => (
+                      <span
+                        key={`${cond.field}-${condIdx}`}
+                        className={cn(
+                          'inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium',
+                          toneClasses('info').soft
+                        )}
+                      >
+                        {formatConditionSummary(cond)}
+                      </span>
+                    ))}
+                    {hasCustomChannels && (
+                      <span className="inline-flex items-center rounded-md border border-border bg-muted/50 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                        Channels: {step.notificationChannels.map(formatChannelLabel).join(', ')}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <StepOutcomeStrip stat={stat} />
               </div>
             </div>
 
             {/* Meta & Actions */}
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3">
+              {typeof cumulativeMinutes === 'number' && cumulativeMinutes > step.delayMinutes && (
+                <span className="hidden text-[11px] font-medium text-muted-foreground tabular-nums sm:inline">
+                  T+{cumulativeMinutes}m
+                </span>
+              )}
               {/* Delay Badge */}
               {step.delayMinutes > 0 ? (
                 <Badge
@@ -216,7 +284,7 @@ export default function EscalationStepItem({
                   className={cn(
                     'border-border bg-muted/50 font-normal text-muted-foreground',
                     canManage &&
-                      'cursor-pointer hover:bg-muted hover:text-foreground transition-colors'
+                      'cursor-pointer transition-colors hover:bg-muted hover:text-foreground'
                   )}
                   onClick={() => canManage && setIsEditOpen(true)}
                   title={canManage ? 'Click to edit step delay' : undefined}
@@ -228,9 +296,9 @@ export default function EscalationStepItem({
                 <Badge
                   variant="outline"
                   className={cn(
-                    'text-emerald-700 bg-emerald-50 border-emerald-200 font-medium dark:text-emerald-300 dark:bg-emerald-500/10 dark:border-emerald-500/30',
-                    canManage &&
-                      'cursor-pointer hover:bg-emerald-100/70 transition-colors dark:hover:bg-emerald-500/15'
+                    'font-medium',
+                    toneClasses('ok').soft,
+                    canManage && 'cursor-pointer transition-colors hover:opacity-90'
                   )}
                   onClick={() => canManage && setIsEditOpen(true)}
                   title={canManage ? 'Click to edit step delay' : undefined}

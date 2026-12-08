@@ -464,6 +464,119 @@ export function DashboardPageSkeleton({
   );
 }
 
+/** Main operations dashboard: LiveCommandStrip + 12-col feed/history and right rail. */
+export function DashboardCockpitSkeleton({ label, className }: PresetProps) {
+  return (
+    <PageRegion label={label} className={className}>
+      <div aria-hidden="true" className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-7 w-24 rounded-full" />
+            <Skeleton className="h-7 w-28 rounded-full" />
+            <Skeleton className="h-7 w-24 rounded-full" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-28 rounded-md" />
+            <Skeleton className="h-8 w-8 rounded-md" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-6 lg:col-span-8">
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-7 w-28" />
+              </div>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full" />
+              ))}
+            </div>
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs">
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-5 w-44" />
+                <Skeleton className="h-6 w-24" />
+              </div>
+              <Skeleton className="h-52 w-full" />
+            </div>
+          </div>
+
+          <div className="space-y-6 lg:col-span-4">
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs">
+              <Skeleton className="h-4 w-32" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-full" />
+              ))}
+            </div>
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-36 w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </PageRegion>
+  );
+}
+
+/** Incident detail view: breadcrumb, light card header, command bar, 12-col tabs & rail. */
+export function IncidentDetailSkeleton({ label, className }: PresetProps) {
+  return (
+    <PageRegion label={label} className={className}>
+      <div aria-hidden="true" className="space-y-6">
+        <Skeleton className="h-4 w-32" />
+
+        <div className="space-y-4 rounded-lg border border-border bg-card p-5 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-5 w-16 rounded-full" />
+            <Skeleton className="h-5 w-20 rounded-full" />
+            <Skeleton className="h-5 w-24 rounded-full" />
+          </div>
+          <Skeleton className="h-7 w-2/3 max-w-xl" />
+          <Skeleton className="h-4 w-1/2 max-w-md" />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-8 w-28 rounded-md" />
+            <Skeleton className="h-8 w-28 rounded-md" />
+          </div>
+          <Skeleton className="h-8 w-24 rounded-md" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-8">
+            <div className="flex gap-2 border-b border-border pb-2">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-8 w-24 rounded-md" />
+              ))}
+            </div>
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 w-full" />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4 lg:col-span-4">
+            {Array.from({ length: 2 }).map((_, cardIdx) => (
+              <div
+                key={cardIdx}
+                className="space-y-3 rounded-lg border border-border bg-card p-4 shadow-xs"
+              >
+                <Skeleton className="h-4 w-28" />
+                {Array.from({ length: 4 }).map((_, rowIdx) => (
+                  <Skeleton key={rowIdx} className="h-4 w-full" />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </PageRegion>
+  );
+}
+
 /** Log pages (audit, events, system logs): header, filter row, table. */
 export function LogPageSkeleton({
   label,

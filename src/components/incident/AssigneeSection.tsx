@@ -205,7 +205,7 @@ export default function AssigneeSection({
           data-no-row-nav="true"
           onClick={e => e.stopPropagation()}
           className={cn(
-            'flex min-w-0 max-w-full items-center gap-2 px-2 py-1 sm:-ml-2 rounded-lg transition-colors',
+            'flex min-w-0 max-w-full items-center gap-2 px-2 py-1 rounded-lg transition-colors',
             canManage ? 'cursor-pointer hover:bg-muted/60' : 'cursor-default'
           )}
           role="button"
@@ -224,7 +224,7 @@ export default function AssigneeSection({
               />
               <TruncatedText
                 text={assignee.name}
-                className="max-w-[120px] text-sm font-medium text-foreground"
+                className="max-w-[140px] text-sm font-medium text-foreground"
               >
                 {assignee.name.split(' ')[0]}
               </TruncatedText>
@@ -236,7 +236,7 @@ export default function AssigneeSection({
               </div>
               <TruncatedText
                 text={team.name}
-                className="max-w-[120px] text-sm font-medium text-foreground"
+                className="max-w-[140px] text-sm font-medium text-foreground"
               />
             </>
           ) : (

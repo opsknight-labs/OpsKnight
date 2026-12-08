@@ -2,8 +2,9 @@
 
 import type { IncidentSlaState } from '@/lib/incident-sla/state';
 import { formatTimeMinutesMs } from '@/lib/time-format';
-import { CheckCircle2, AlertCircle, AlertTriangle, Timer, Pause, Clock } from 'lucide-react';
+import { CheckCircle2, AlertCircle, AlertTriangle, Timer, Pause, Loader2 } from 'lucide-react';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { toneClasses } from '@/components/patterns/status-tone';
 import { cn } from '@/lib/utils';
 
 type SLAIndicatorProps = {
@@ -20,14 +21,14 @@ function getPhaseBadgeConfig(phase: Phase) {
       return {
         variant: 'success' as const,
         label: 'Met',
-        barColor: 'bg-emerald-500',
+        barColor: toneClasses('ok').solid,
         icon: CheckCircle2,
       };
     case 'BREACHED':
       return {
         variant: 'danger' as const,
         label: 'Breached',
-        barColor: 'bg-rose-500',
+        barColor: toneClasses('critical').solid,
         icon: AlertCircle,
       };
     case 'NOT_REQUIRED':
@@ -42,14 +43,14 @@ function getPhaseBadgeConfig(phase: Phase) {
         return {
           variant: 'warning' as const,
           label: `${formatTimeMinutesMs(phase.remainingMs)} left`,
-          barColor: 'bg-amber-500',
+          barColor: toneClasses('elevated').solid,
           icon: AlertTriangle,
         };
       }
       return {
         variant: 'info' as const,
         label: `${formatTimeMinutesMs(phase.remainingMs)} left`,
-        barColor: 'bg-blue-500',
+        barColor: toneClasses('info').solid,
         icon: Timer,
       };
   }
@@ -62,7 +63,7 @@ export default function SLAIndicator({ sla, showDetails = false, className }: SL
       <span
         className={cn('inline-flex items-center gap-1.5 text-xs text-muted-foreground', className)}
       >
-        <Clock className="h-3.5 w-3.5 animate-spin opacity-70" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin opacity-70" />
         <span>Evaluating SLA…</span>
       </span>
     );
@@ -155,8 +156,9 @@ export default function SLAIndicator({ sla, showDetails = false, className }: SL
         </div>
 
         <p className="text-[11px] text-muted-foreground/80">
-          Contract: {sla.contract.priorityAtCapture ?? 'Fallback'} · policy v
-          {sla.contract.policyVersion ?? 'legacy'} · {sla.contract.policyRule ?? 'base'}
+          {sla.contract.priorityAtCapture
+            ? `${sla.contract.priorityAtCapture} SLA targets`
+            : 'Workspace default SLA targets'}
         </p>
       </div>
     );
@@ -165,11 +167,7 @@ export default function SLAIndicator({ sla, showDetails = false, className }: SL
   return (
     <div className={cn('inline-flex flex-wrap items-center gap-1.5', className)}>
       {sla.clock.paused && (
-        <Badge
-          variant="outline"
-          size="xs"
-          className="gap-1 border-amber-500/40 text-amber-600 dark:text-amber-400"
-        >
+        <Badge variant="warning" size="xs" className="gap-1">
           <Pause className="h-3 w-3" />
           <span>Paused</span>
         </Badge>
@@ -194,11 +192,11 @@ export default function SLAIndicator({ sla, showDetails = false, className }: SL
           >
             <Icon className="h-3 w-3 shrink-0" />
             <span className="font-semibold">{name}</span>
-            <span className="text-[10px] font-bold uppercase tracking-wider opacity-90">
+            <span className="text-2xs font-bold uppercase tracking-wider opacity-90">
               {config.label}
             </span>
             {!notRequired && (
-              <span className="hidden sm:inline font-mono text-[9px] opacity-80 border-l border-white/30 pl-1 ml-0.5">
+              <span className="hidden sm:inline font-mono text-2xs opacity-80 border-l border-current/25 pl-1.5 ml-0.5 tabular-nums">
                 {formatTimeMinutesMs(phase.elapsedMs)}/{formatTimeMinutesMs(phase.targetMs)}
               </span>
             )}

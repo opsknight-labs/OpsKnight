@@ -195,6 +195,11 @@ describe('ServiceGraphExplorer canvas wiring', () => {
     fireEvent.click(legend);
     expect(screen.getByRole('region', { name: 'Legend' })).toBeInTheDocument();
     expect(screen.getByText('Supporting business service')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close legend' }));
+    expect(screen.queryByRole('region', { name: 'Legend' })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('heading', { name: 'Web' })).not.toBeInTheDocument();
   });
 });
 
@@ -231,5 +236,8 @@ describe('time-travel slider', () => {
     expect(within(ticks).getByTitle('2 incidents opened')).toBeInTheDocument();
     expect(within(ticks).getByTitle('4 dependency changes')).toBeInTheDocument();
     expect(actions.getGraphTimelineAction).toHaveBeenCalledWith({ focus: 'svc:web', hops: 2 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close insights' }));
+    expect(screen.queryByLabelText('Time, last 90 days')).not.toBeInTheDocument();
   });
 });

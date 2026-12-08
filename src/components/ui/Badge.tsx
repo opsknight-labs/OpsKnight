@@ -2,6 +2,8 @@ import { memo, type CSSProperties, type ReactNode } from 'react';
 import { badgeVariants } from './shadcn/badge';
 import { cn } from '@/lib/utils';
 
+import { toneClasses } from '@/components/patterns/status-tone';
+
 type BadgeVariant = 'default' | 'primary' | 'success' | 'warning' | 'error' | 'danger' | 'info';
 type BadgeSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -17,31 +19,31 @@ interface BadgeProps {
 function variantClass(variant: BadgeVariant): string {
   switch (variant) {
     case 'primary':
-      return 'bg-primary text-primary-foreground';
+      return 'border-transparent bg-primary text-primary-foreground shadow-2xs';
     case 'success':
-      return 'bg-emerald-100 text-status-ok-deep dark:bg-status-ok/20 dark:text-emerald-300';
+      return toneClasses('ok').soft;
     case 'warning':
-      return 'bg-amber-100 text-amber-800 dark:bg-status-elevated/20 dark:text-amber-300';
+      return toneClasses('elevated').soft;
     case 'error':
     case 'danger':
-      return 'bg-rose-100 text-status-critical-border dark:bg-status-critical/20 dark:text-rose-300';
+      return toneClasses('critical').soft;
     case 'info':
-      return 'bg-blue-100 text-status-info-deep dark:bg-status-info/20 dark:text-blue-300';
+      return toneClasses('info').soft;
     default:
-      return 'bg-ink-200 text-ink-700';
+      return toneClasses('neutral').soft;
   }
 }
 
 function sizeClass(size: BadgeSize): string {
   switch (size) {
     case 'xs':
-      return 'h-4 px-1.5 text-2xs';
+      return 'h-5 px-1.5 text-2xs';
     case 'sm':
-      return 'h-5 px-2 text-xs';
+      return 'h-5.5 px-2 text-[11px]';
     case 'lg':
-      return 'h-7 px-4 text-base';
+      return 'h-7 px-3.5 text-sm';
     default:
-      return 'h-6 px-3 text-sm';
+      return 'h-6 px-2.5 text-xs';
   }
 }
 
@@ -65,7 +67,7 @@ function Badge({
       data-badge="true"
       className={cn(
         badgeVariants({ variant: 'outline' }),
-        'ui-badge gap-1 whitespace-nowrap rounded-full border-transparent py-0 font-medium',
+        'ui-badge gap-1.5 whitespace-nowrap rounded-md py-0 font-medium tabular-nums',
         `ui-badge-${variant} ui-badge-${size}`,
         sizeClass(size),
         variantClass(variant),

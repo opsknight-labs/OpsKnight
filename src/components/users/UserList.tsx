@@ -584,20 +584,26 @@ export default function UserList({
 
   const columns: DirectoryColumn<User>[] = useMemo(
     () => [
-      { id: 'user', header: 'User', sortKey: 'name', cell: user => identity(user, true) },
+      {
+        id: 'user',
+        header: 'User',
+        sortKey: 'name',
+        className: 'w-full max-w-0 min-w-[200px]',
+        cell: user => identity(user, true),
+      },
       {
         id: 'role',
         header: 'Role',
         sortKey: 'role',
         hideable: true,
-        className: 'w-32',
+        className: 'w-28 whitespace-nowrap',
         cell: user => <UserRoleBadge user={user} />,
       },
       {
         id: 'teams',
         header: 'Teams',
         hideable: true,
-        className: 'hidden w-64 md:table-cell',
+        className: 'hidden w-40 md:table-cell xl:w-48',
         cell: user => (
           <UserTeams
             user={user}
@@ -612,7 +618,7 @@ export default function UserList({
         header: 'Status',
         sortKey: 'status',
         hideable: true,
-        className: 'w-28',
+        className: 'w-24 whitespace-nowrap',
         cell: user => <UserStatus status={user.status} />,
       },
       {
@@ -620,7 +626,7 @@ export default function UserList({
         header: 'Joined',
         sortKey: 'createdAt',
         hideable: true,
-        className: 'hidden w-28 lg:table-cell',
+        className: 'hidden w-24 whitespace-nowrap lg:table-cell',
         cell: user => (
           <RelativeTime
             date={user.createdAt}
@@ -664,7 +670,7 @@ export default function UserList({
       />
 
       {selectedIds.size > 0 && (
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-muted px-4 py-2">
+        <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted px-4 py-2">
           <div className="flex items-center gap-3 px-2">
             <Checkbox
               checked={allSelected}
@@ -672,6 +678,15 @@ export default function UserList({
               aria-label="Select all users"
             />
             <span className="text-sm font-medium">{selectedIds.size} selected</span>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setPickedIds(new Set())}
+            >
+              Clear
+            </Button>
           </div>
 
           <DropdownMenu>

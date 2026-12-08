@@ -109,25 +109,14 @@ export function RunbookCard({ runbook, userTimeZone, updatedLabel }: RunbookCard
   return (
     <article
       className={cn(
-        'group relative flex flex-col rounded-lg border border-border bg-card p-3.5 shadow-2xs transition-colors duration-150 focus-within:border-primary/50 hover:border-ink-300',
-        isPublished && 'hover:border-emerald-500/40',
-        !isPublished && !isArchived && 'hover:border-amber-500/40',
+        'group relative flex flex-col rounded-lg border border-border bg-card p-3.5 shadow-2xs transition-colors duration-150 focus-within:border-primary/50 hover:border-foreground/25',
         isArchived && 'bg-muted/30 opacity-75 hover:opacity-100'
       )}
     >
       <div className="min-w-0 flex-1 space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={cn(
-                'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border',
-                isPublished
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                  : isArchived
-                    ? 'bg-muted/60 text-muted-foreground border-border/60'
-                    : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-              )}
-            >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-muted-foreground">
               <BookOpen className="h-4 w-4" aria-hidden="true" />
             </div>
             <h2 className="min-w-0 text-sm leading-snug! font-semibold tracking-tight">
@@ -143,21 +132,9 @@ export function RunbookCard({ runbook, userTimeZone, updatedLabel }: RunbookCard
             <InsightBadge count={runbook.insights} />
             <RunbookStatusBadge status={statusLabel} size="sm" context="lifecycle" />
             {isPublished && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 shadow-2xs">
-                <span
-                  className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>Live v{runbook.publishedVersion}</span>
-              </span>
-            )}
-            {runbook.draftVersion && isPublished && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 font-mono shadow-2xs">
-                <span
-                  className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>draft v{runbook.draftVersion}</span>
+              <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                v{runbook.publishedVersion}
+                {runbook.draftVersion ? ` · draft v${runbook.draftVersion}` : ''}
               </span>
             )}
           </div>

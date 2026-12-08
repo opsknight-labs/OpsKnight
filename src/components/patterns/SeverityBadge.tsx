@@ -147,8 +147,8 @@ function SeverityBadge({
       title={description}
       className={cn(
         BADGE_BASE_CLASS,
+        'rounded-md tabular-nums',
         badgeSizeClass(size),
-        'tabular-nums',
         variant === 'solid' ? toneClasses(tone).filled : toneClasses(tone).soft,
         className
       )}

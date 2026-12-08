@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Boxes, ChevronsUpDown, Server } from 'lucide-react'
 import { EmptyState } from '@/components/patterns';
 import { Button } from '@/components/ui/shadcn/button';
 import { cn } from '@/lib/utils';
+import TierBadge from '@/components/business-service/TierBadge';
 import GraphHealthBadge from './GraphHealthBadge';
 import { relationCounts, sortItems, type GraphItem, type GraphLink, type SortKey } from './model';
 
@@ -63,10 +64,10 @@ export default function GraphListView({
   const current = Math.min(page, pages - 1);
   const rows = sorted.slice(current * LIST_PAGE_SIZE, (current + 1) * LIST_PAGE_SIZE);
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div className="overflow-x-auto rounded-xl border border-border/85 bg-card shadow-xs">
       <table className="w-full text-sm">
         <caption className="sr-only">Services in the graph, with status and relations</caption>
-        <thead className="border-b">
+        <thead className="border-b bg-muted/40">
           <tr>
             {COLUMNS.map(column => {
               const active = sort.key === column.key;
@@ -104,26 +105,29 @@ export default function GraphListView({
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border/70">
           {rows.map(item => {
             const Icon = item.kind === 'bs' ? Boxes : Server;
             return (
               <tr
                 key={item.key}
                 className={cn(
-                  'border-b last:border-0 hover:bg-muted/50',
-                  selectedKey === item.key && 'bg-muted/60'
+                  'transition-colors hover:bg-muted/45',
+                  selectedKey === item.key && 'bg-muted/70'
                 )}
               >
-                <td className="max-w-0 px-3 py-2">
+                <td className="max-w-0 px-3 py-2.5">
                   <button
                     type="button"
                     onClick={() => onSelect(item.key)}
                     aria-pressed={selectedKey === item.key}
                     className="flex w-full min-w-0 items-center gap-2 text-left font-medium text-foreground hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/65 text-muted-foreground">
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
                     <span className="truncate">{item.name}</span>
+                    {item.criticality && <TierBadge tier={item.criticality} size="xs" />}
                     <span className="sr-only">
                       {item.kind === 'bs' ? ' (business service)' : ' (technical service)'}
                       {matches?.has(item.key) ? ' (search match)' : ''}

@@ -5,7 +5,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Pause, Timer } from 'lucide-r
 import { toneClasses, type ToneKey } from '@/components/patterns/status-tone';
 import { formatTimeMinutesMs } from '@/lib/time-format';
 import { useState } from 'react';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/shadcn/hover-card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import { cn } from '@/lib/utils';
 import SLAIndicator from '../SLAIndicator';
 
@@ -102,24 +102,23 @@ export default function IncidentSLABadges({
       {!sla || !sla.valid ? (
         <SLAIndicator sla={sla} />
       ) : (
-        <HoverCard open={open} onOpenChange={setOpen} openDelay={200} closeDelay={100}>
-          <HoverCardTrigger asChild>
-            <ul
-              className="flex cursor-default flex-wrap items-center gap-1.5"
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="flex cursor-pointer flex-wrap items-center gap-1.5 rounded-md text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="SLA status"
-              tabIndex={0}
-              onClick={() => setOpen(value => !value)}
             >
               {sla.clock.paused && (
-                <li
+                <span
                   className={cn(
-                    'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold shadow-2xs',
+                    'inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold shadow-2xs',
                     toneClasses('elevated').soft
                   )}
                 >
                   <Pause className="h-3.5 w-3.5" aria-hidden />
                   Clock paused
-                </li>
+                </span>
               )}
               {[
                 { name: 'Ack', full: 'Acknowledge', phase: sla.ack },
@@ -130,7 +129,7 @@ export default function IncidentSLABadges({
                 const tone = toneClasses(view.tone);
                 const used = Math.min(Math.max(phase.progress, 0), 1);
                 return (
-                  <li
+                  <span
                     key={name}
                     title={
                       view.target
@@ -138,7 +137,7 @@ export default function IncidentSLABadges({
                         : `${full}: not required`
                     }
                     className={cn(
-                      'relative inline-flex min-h-8 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 py-1 text-xs shadow-2xs tabular-nums whitespace-nowrap',
+                      'relative inline-flex min-h-7 items-center gap-1.5 overflow-hidden rounded-md border px-2.5 py-1 text-xs shadow-2xs tabular-nums whitespace-nowrap',
                       tone.soft
                     )}
                   >
@@ -163,12 +162,12 @@ export default function IncidentSLABadges({
                         style={{ width: `${used * 100}%` }}
                       />
                     )}
-                  </li>
+                  </span>
                 );
               })}
-            </ul>
-          </HoverCardTrigger>
-          <HoverCardContent align="start" className="w-80 space-y-2.5 p-3">
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80 space-y-2.5 p-3">
             <p className="text-xs font-semibold text-foreground">Response targets</p>
             {[
               { full: 'Acknowledge', phase: sla.ack },
@@ -193,13 +192,14 @@ export default function IncidentSLABadges({
               );
             })}
             <p className="border-t border-border pt-2 text-2xs text-muted-foreground">
-              Contract: {sla.contract.priorityAtCapture ?? 'Fallback'} · policy v
-              {sla.contract.policyVersion ?? 'legacy'} · {sla.contract.policyRule ?? 'base'}
+              {sla.contract.priorityAtCapture
+                ? `${sla.contract.priorityAtCapture} SLA targets`
+                : 'Workspace default SLA targets'}
               {sla.clock.pausedMs >= 60_000 &&
                 ` · paused ${formatTimeMinutesMs(sla.clock.pausedMs)} in total`}
             </p>
-          </HoverCardContent>
-        </HoverCard>
+          </PopoverContent>
+        </Popover>
       )}
       {/* Paused time already discounted from the targets (on the SLA state, no extra read). */}
       {sla?.valid && sla.clock.pausedMs >= 60_000 && !sla.clock.paused && (

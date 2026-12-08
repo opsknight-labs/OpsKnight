@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { cache } from 'react';
 import prisma from '@/lib/prisma';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import { activeIncidentStatuses } from '@/lib/incident-status';
@@ -45,6 +46,15 @@ export type AppShellContext = {
   accessContextUnavailable?: boolean;
 };
 
+/** Shared per-request enabled status pages read used by shell navigation and status bar health. */
+export const loadEnabledStatusPages = cache(async () =>
+  prisma.statusPage.findMany({
+    where: { enabled: true },
+    select: { id: true, name: true, slug: true, isDefault: true },
+    orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+  })
+);
+
 /** Canonical actor-scoped server read model for authenticated application chrome. */
 export async function getAppShellContext(
   requestContext?: AuthenticatedRequestActorContext | null
@@ -64,11 +74,7 @@ export async function getAppShellContext(
         },
         _count: { _all: true },
       }))(),
-    prisma.statusPage.findMany({
-      where: { enabled: true },
-      select: { id: true, name: true, slug: true, isDefault: true },
-      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
-    }),
+    loadEnabledStatusPages(),
     resolveAccessContext(context.actor),
   ]);
 

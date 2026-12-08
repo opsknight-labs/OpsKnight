@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { cn } from '@/lib/utils';
 import { formatDateTime } from '@/lib/timezone';
 import { actionItemOverdueBefore } from '@/lib/action-item-due-dates';
+import { toneClasses } from '@/components/patterns/status-tone';
 import { AlertTriangle, Clock, Calendar, CheckCircle2 } from 'lucide-react';
 
 export type DueDateBadgeProps = {
@@ -70,11 +71,12 @@ function DueDateBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30',
+          'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium tabular-nums',
+          toneClasses('ok').soft,
           className
         )}
       >
-        <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+        <CheckCircle2 className="h-3 w-3 shrink-0" />
         <span>Completed {formatted ? `(${formatted})` : ''}</span>
       </span>
     );
@@ -93,12 +95,13 @@ function DueDateBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 shadow-xs dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30',
+          'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums shadow-2xs',
+          toneClasses('critical').soft,
           className
         )}
         title={`Due on ${formattedDate}`}
       >
-        <AlertTriangle className="h-3 w-3 text-rose-600 dark:text-rose-400" />
+        <AlertTriangle className="h-3 w-3 shrink-0" />
         <span>{label}</span>
       </span>
     );
@@ -111,12 +114,13 @@ function DueDateBadge({
     return (
       <span
         className={cn(
-          'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30',
+          'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium tabular-nums',
+          toneClasses('elevated').soft,
           className
         )}
         title={`Due on ${formattedDate}`}
       >
-        <Clock className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+        <Clock className="h-3 w-3 shrink-0" />
         <span>{label}</span>
       </span>
     );
@@ -125,11 +129,12 @@ function DueDateBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-ink-100 text-ink-700 border border-ink-200/80',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium tabular-nums',
+        toneClasses('neutral').soft,
         className
       )}
     >
-      <Calendar className="h-3 w-3 text-ink-500" />
+      <Calendar className="h-3 w-3 shrink-0" />
       <span>Due {formattedDate}</span>
     </span>
   );

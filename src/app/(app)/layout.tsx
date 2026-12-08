@@ -94,27 +94,44 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     redirect(await currentLoginRedirectUrl({ surface: 'desktop', error: 'SessionExpired' }));
   }
 
-  // Started alongside the shell read and awaited with the access snapshot; never rejects.
+  // Started alongside the shell read so auth, status bar, and cookie reads run in parallel.
   const statusBarPromise = getStatusBarData(requestContext.actor);
-  let shell: AppShellContext | null = null;
-  let shellError: unknown = null;
-  try {
-    shell = await getAppShellContext(requestContext);
-  } catch (error) {
-    if (!isNextRedirectError(error)) {
-      shellError = error;
-      logger.error('[App Layout] Failed to load shell context', { component: 'layout', error });
-    } else {
-      throw error;
+  const accessAndStatusPromise = Promise.all([getAccessSnapshot(), statusBarPromise]).catch(
+    async error => {
+      if (isNextRedirectError(error)) throw error;
+      logger.error('[App Layout] Failed to load the access snapshot', {
+        component: 'layout',
+        error,
+      });
+      return [null, await statusBarPromise] as const;
     }
-  }
-  if (shellError) {
+  );
+  const shellPromise = getAppShellContext(requestContext).then(
+    value => ({ ok: true as const, value }),
+    error => {
+      if (isNextRedirectError(error)) throw error;
+      logger.error('[App Layout] Failed to load shell context', { component: 'layout', error });
+      return { ok: false as const, error };
+    }
+  );
+
+  const [shellOutcome, [access, statusBar], cookieStore] = await Promise.all([
+    shellPromise,
+    accessAndStatusPromise,
+    cookies(),
+  ]);
+  if (!shellOutcome.ok) {
     return (
       <DatabaseOffline
-        errorMessage={shellError instanceof Error ? shellError.message : String(shellError)}
+        errorMessage={
+          shellOutcome.error instanceof Error
+            ? shellOutcome.error.message
+            : String(shellOutcome.error)
+        }
       />
     );
   }
+  const shell = shellOutcome.value;
   if (!shell) {
     const callbackUrl = await currentRequestUrl('/');
     redirect(
@@ -133,18 +150,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const userGender = activeShell.user.gender;
   const userId = activeShell.user.id;
   const userTimeZone = activeShell.user.timeZone || 'UTC';
-  // Without the snapshot the shell falls back to the session role; statusBarPromise never rejects.
-  const [access, statusBar] = await Promise.all([getAccessSnapshot(), statusBarPromise]).catch(
-    async error => {
-      if (isNextRedirectError(error)) throw error;
-      logger.error('[App Layout] Failed to load the access snapshot', {
-        component: 'layout',
-        error,
-      });
-      return [null, await statusBarPromise] as const;
-    }
-  );
-  const sidebarCookie = (await cookies()).get(SIDEBAR_COLLAPSED_COOKIE)?.value;
+  const sidebarCookie = cookieStore.get(SIDEBAR_COLLAPSED_COOKIE)?.value;
   const canCreate = access
     ? access.capabilities.includes(CAPABILITIES.OPERATIONS_MANAGE)
     : isAppRole(userRole) && hasCapability(userRole, CAPABILITIES.OPERATIONS_MANAGE);
@@ -176,8 +182,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                               <BrandLockup variant="header" className="shrink-0" />
                               <SidebarTrigger className="shrink-0" />
                             </AppHeaderBrandSlot>
-                            <div className="flex min-w-0 flex-1 items-center gap-2 pl-2 sm:pl-4 min-[769px]:grid min-[769px]:grid-cols-[minmax(0,1fr)_minmax(15rem,24rem)_minmax(0,1fr)] min-[769px]:items-center min-[769px]:gap-3">
-                              <div className="hidden min-w-0 sm:block min-[769px]:justify-self-start">
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5 pl-1.5 sm:gap-2 sm:pl-3 min-[769px]:gap-3 min-[769px]:pl-4">
+                              <div className="hidden min-w-0 shrink-0 sm:flex sm:items-center">
                                 <OperationalStatus
                                   tone={activeShell.systemStatus}
                                   label={activeShell.statusLabel}
@@ -193,10 +199,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                                 />
                               </div>
                               {/* 769px, not md (768px): the shell CSS and SidebarContext treat 768px as drawer mode. */}
-                              <div className="ml-auto flex items-center min-[769px]:ml-0 min-[769px]:w-full min-[769px]:justify-center">
+                              <div className="ml-auto flex min-w-0 items-center justify-end min-[769px]:ml-0 min-[769px]:flex-1 min-[769px]:justify-center">
                                 <SidebarSearch />
                               </div>
-                              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 min-[769px]:gap-2 min-[769px]:justify-self-end">
+                              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 min-[769px]:gap-2">
                                 <Suspense fallback={null}>
                                   <AttentionBadge actor={requestContext.actor} />
                                 </Suspense>

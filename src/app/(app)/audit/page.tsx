@@ -99,7 +99,24 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
   let page: number;
   let totalPages: number;
   try {
-    totalLogs = await prisma.auditLog.count({ where });
+    const requested = calculatePaginationBounds({
+      totalItems: Number.MAX_SAFE_INTEGER,
+      page: requestedPage,
+      pageSize,
+    });
+    const listAuditLogs = (skip: number, take: number) =>
+      prisma.auditLog.findMany({
+        where,
+        include: auditLogInclude,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take,
+      });
+    const [countResult, requestedLogs] = await Promise.all([
+      prisma.auditLog.count({ where }),
+      listAuditLogs(requested.skip, requested.take),
+    ]);
+    totalLogs = countResult;
     const pagination = calculatePaginationBounds({
       totalItems: totalLogs,
       page: requestedPage,
@@ -108,13 +125,10 @@ export default async function AuditLogPage({ searchParams }: AuditLogPageProps) 
     page = pagination.page;
     totalPages = pagination.totalPages;
 
-    logs = await prisma.auditLog.findMany({
-      where,
-      include: auditLogInclude,
-      orderBy: { createdAt: 'desc' },
-      skip: pagination.skip,
-      take: pagination.take,
-    });
+    logs =
+      pagination.skip === requested.skip
+        ? requestedLogs
+        : await listAuditLogs(pagination.skip, pagination.take);
   } catch (error) {
     logger.error('[AuditLog] Failed to load records', {
       error,

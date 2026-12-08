@@ -65,6 +65,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { MAX_REOPEN_REASON_LENGTH } from '@/lib/incidents/reopen-reason';
 import IncidentListBadges from '@/components/incident/intelligence/IncidentListBadges';
 import type { IncidentListBadges as IncidentListBadgesMap } from '@/lib/intelligence/incident-ux/list-badges';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -77,6 +78,7 @@ import {
   Circle,
   Download,
   CheckSquare,
+  Keyboard,
   XCircle,
   FileSpreadsheet,
   Loader2,
@@ -1383,43 +1385,78 @@ export default function IncidentsListTable({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Subtle keyboard shortcuts guide */}
+          {/* Compact keyboard shortcuts guide */}
           {!readOnly && (
-            <div className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground/70 mr-1 select-none">
-              <span>Shortcuts:</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                J
-              </kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                K
-              </kbd>
-              <span>nav</span>
-              <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                O
-              </kbd>
-              <span>inspect</span>
-              <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                X
-              </kbd>
-              <span>select</span>
-              <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                A
-              </kbd>
-              <span>ack</span>
-              <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                R
-              </kbd>
-              <span>resolve</span>
-              <span className="opacity-40">&middot;</span>
-              <kbd className="px-1.5 py-0.5 rounded bg-muted text-2xs font-mono border border-border/60">
-                /
-              </kbd>
-              <span>search</span>
-            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground mr-1 select-none"
+                >
+                  <Keyboard className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>Shortcuts:</span>
+                  <kbd className="rounded bg-muted px-1 py-0.5 text-2xs font-mono border border-border/60 text-foreground">
+                    ?
+                  </kbd>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-60 p-3">
+                <div className="text-xs font-semibold text-foreground mb-2">Keyboard shortcuts</div>
+                <dl className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Move selection</dt>
+                    <dd className="flex items-center gap-1">
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        J
+                      </kbd>
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        K
+                      </kbd>
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Inspect incident</dt>
+                    <dd>
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        O
+                      </kbd>
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Toggle select</dt>
+                    <dd>
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        X
+                      </kbd>
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Acknowledge</dt>
+                    <dd>
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        A
+                      </kbd>
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Resolve</dt>
+                    <dd>
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        R
+                      </kbd>
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-muted-foreground">Focus search</dt>
+                    <dd>
+                      <kbd className="rounded bg-muted px-1.5 py-0.5 text-2xs font-mono border border-border/60">
+                        /
+                      </kbd>
+                    </dd>
+                  </div>
+                </dl>
+              </PopoverContent>
+            </Popover>
           )}
           {isManageable && (
             <Button
@@ -1612,7 +1649,9 @@ export default function IncidentsListTable({
                             />
                             <SeverityBadge priority={incident.priority} size="xs" />
                             <IncidentListSlaBadge incident={incident} compact />
-                            <SeverityBadge urgency={incident.urgency} size="xs" />
+                            {!incident.priority && (
+                              <SeverityBadge urgency={incident.urgency} size="xs" />
+                            )}
                             {incident.escalationStatus && (
                               <EscalationStatusBadge
                                 status={incident.escalationStatus}
@@ -1655,7 +1694,7 @@ export default function IncidentsListTable({
                     </div>
 
                     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 pl-7 lg:pl-0 lg:shrink-0 lg:flex-nowrap lg:justify-end">
-                      <div className="min-w-0">
+                      <div className="min-w-0 lg:w-44 lg:shrink-0">
                         <AssigneeSection
                           assignee={incident.assignee}
                           incidentId={incident.id}

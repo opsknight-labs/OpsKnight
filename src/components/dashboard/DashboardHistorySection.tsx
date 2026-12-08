@@ -13,6 +13,7 @@ import {
 import Link from 'next/link';
 import {
   AlertTriangle,
+  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   CheckCheck,
@@ -144,11 +145,15 @@ function TimeDelta({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-2xs font-semibold tabular-nums',
+        'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-semibold tabular-nums',
         toneClasses(better ? 'ok' : 'critical').soft
       )}
     >
-      <span>{better ? '▼' : '▲'}</span>
+      {better ? (
+        <ArrowDownRight className="h-3 w-3 shrink-0" aria-hidden />
+      ) : (
+        <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden />
+      )}
       <span>{formatMinutes(Math.abs(diff))}</span>
       <span className="font-normal opacity-75">vs prior {range}d</span>
     </span>
@@ -240,7 +245,62 @@ export function formatActivityMessage(message: string): string {
   });
 }
 
-/** Created vs resolved area chart in plain SVG (no chart runtime on the dashboard). */
+/** Build a monotone cubic Bezier SVG path clamped so values never overshoot [0, scaleMax]. */
+function buildMonotonePath(
+  coords: Array<{ x: number; y: number }>,
+  yMin: number,
+  yMax: number
+): string {
+  const first = coords.at(0);
+  if (!first) return '';
+  if (coords.length === 1) return `M${first.x.toFixed(1)},${first.y.toFixed(1)}`;
+  const n = coords.length;
+  const slopes: number[] = [];
+  const dxs: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const curr = coords.at(i)!;
+    const next = coords.at(i + 1)!;
+    const dx = next.x - curr.x || 1;
+    dxs.push(dx);
+    slopes.push((next.y - curr.y) / dx);
+  }
+  const tangents: number[] = [slopes.at(0) ?? 0];
+  for (let i = 1; i < n - 1; i++) {
+    const m0 = slopes.at(i - 1) ?? 0;
+    const m1 = slopes.at(i) ?? 0;
+    if (m0 * m1 <= 0) {
+      tangents.push(0);
+    } else {
+      let tangent = (m0 + m1) / 2;
+      // Fritsch-Carlson clamp prevents loop/overshoot past flat segments
+      const maxSlope = 3 * Math.min(Math.abs(m0), Math.abs(m1));
+      if (Math.abs(tangent) > maxSlope) {
+        tangent = Math.sign(tangent) * maxSlope;
+      }
+      tangents.push(tangent);
+    }
+  }
+  tangents.push(slopes.at(-1) ?? 0);
+  const clampY = (val: number) => Math.min(yMax, Math.max(yMin, val));
+  const cmds = [`M${first.x.toFixed(1)},${first.y.toFixed(1)}`];
+  for (let i = 0; i < n - 1; i++) {
+    const dx = dxs.at(i) ?? 1;
+    const p0 = coords.at(i)!;
+    const p1 = coords.at(i + 1)!;
+    const t0 = tangents.at(i) ?? 0;
+    const t1 = tangents.at(i + 1) ?? 0;
+    const cx1 = p0.x + dx / 3;
+    const cy1 = clampY(p0.y + (t0 * dx) / 3);
+    const cx2 = p1.x - dx / 3;
+    const cy2 = clampY(p1.y - (t1 * dx) / 3);
+    cmds.push(
+      `C${cx1.toFixed(1)},${cy1.toFixed(1)} ${cx2.toFixed(1)},${cy2.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`
+    );
+  }
+  return cmds.join(' ');
+}
+
+/** Created vs resolved area chart with monotone curves, aligned axes, and pointer/keyboard scrubbing. */
 function FlowChart({
   series,
 }: {
@@ -249,7 +309,7 @@ function FlowChart({
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   if (series.length < 2) {
     return (
-      <div className="flex h-40 flex-col items-center justify-center gap-1 text-center">
+      <div className="flex h-44 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border bg-muted/20 text-center">
         <p className="text-sm font-medium text-foreground">Not enough data in this period yet</p>
         <p className="text-xs text-muted-foreground">
           Pick a longer reporting period, or open full analytics.
@@ -258,66 +318,142 @@ function FlowChart({
     );
   }
   const width = 600;
-  const height = 150;
-  const max = Math.max(1, ...series.map(point => Math.max(point.count, point.resolveCount)));
+  const height = 160;
+  const topPad = 14;
+  const bottomPad = 10;
+  const plotHeight = height - topPad - bottomPad;
+  const rawMax = Math.max(1, ...series.map(point => Math.max(point.count, point.resolveCount)));
+  const scaleMax = rawMax <= 2 ? 2 : Math.ceil(rawMax / 2) * 2;
+  const midTick = scaleMax / 2;
+
   const x = (index: number) => (index / (series.length - 1)) * width;
-  const y = (value: number) => height - 8 - (value / max) * (height - 24);
-  const line = (key: 'count' | 'resolveCount') =>
-    series
-      .map((point, index) => {
-        const value = key === 'count' ? point.count : point.resolveCount;
-        return `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)},${y(value).toFixed(1)}`;
-      })
-      .join(' ');
-  const area = (key: 'count' | 'resolveCount') => `${line(key)} L${width},${height} L0,${height} Z`;
+  const y = (value: number) => topPad + (1 - value / scaleMax) * plotHeight;
+  const yZero = y(0);
+  const yMid = y(midTick);
+  const yTop = y(scaleMax);
+
+  const createdCoords = series.map((point, index) => ({ x: x(index), y: y(point.count) }));
+  const resolvedCoords = series.map((point, index) => ({ x: x(index), y: y(point.resolveCount) }));
+  const createdLine = buildMonotonePath(createdCoords, yTop, yZero);
+  const resolvedLine = buildMonotonePath(resolvedCoords, yTop, yZero);
+  const createdArea = `${createdLine} L${width.toFixed(1)},${yZero.toFixed(1)} L0,${yZero.toFixed(1)} Z`;
+  const resolvedArea = `${resolvedLine} L${width.toFixed(1)},${yZero.toFixed(1)} L0,${yZero.toFixed(1)} Z`;
+
   const hourly = (series[0]?.key?.split('-').length ?? 0) === 4;
-  const slot = width / (series.length - 1);
   const totalCreated = series.reduce((sum, point) => sum + point.count, 0);
   const totalResolved = series.reduce((sum, point) => sum + point.resolveCount, 0);
+  const displayIndex = hoveredIndex !== null ? hoveredIndex : series.length - 1;
   const activePoint = hoveredIndex !== null ? (series.at(hoveredIndex) ?? null) : null;
-  const activeXPct =
-    hoveredIndex !== null
-      ? Math.min(84, Math.max(16, (hoveredIndex / (series.length - 1)) * 100))
-      : 50;
+  const focusPoint = series.at(displayIndex) ?? series[series.length - 1];
+  const focusXPct = (displayIndex / (series.length - 1)) * 100;
+  const createdYPct = (y(focusPoint.count) / height) * 100;
+  const resolvedYPct = (y(focusPoint.resolveCount) / height) * 100;
+  const activeTooltipLeftPct = Math.min(84, Math.max(16, focusXPct));
+  const midIndex = Math.floor((series.length - 1) / 2);
+
+  const handlePointer = (clientX: number, rect: DOMRect) => {
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    const idx = Math.round(ratio * (series.length - 1));
+    setHoveredIndex(idx);
+  };
 
   return (
     <figure className="relative">
       <div className="relative flex items-stretch gap-2">
         <div
           aria-hidden
-          className="flex flex-col justify-between py-1 text-right font-mono text-[10px] tabular-nums text-muted-foreground/80 select-none"
+          className="relative w-6 shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground/85 select-none"
         >
-          <span>{max}</span>
-          <span>{max > 1 ? Math.round(max / 2) : ''}</span>
-          <span>0</span>
+          <span
+            className="absolute right-0 -translate-y-1/2 leading-none"
+            style={{ top: `${(yTop / height) * 100}%` }}
+          >
+            {scaleMax}
+          </span>
+          <span
+            className="absolute right-0 -translate-y-1/2 leading-none"
+            style={{ top: `${(yMid / height) * 100}%` }}
+          >
+            {midTick}
+          </span>
+          <span
+            className="absolute right-0 -translate-y-1/2 leading-none"
+            style={{ top: `${(yZero / height) * 100}%` }}
+          >
+            0
+          </span>
         </div>
-        <div className="relative min-w-0 flex-1" onMouseLeave={() => setHoveredIndex(null)}>
+        <div
+          tabIndex={0}
+          role="application"
+          aria-roledescription="interactive chart"
+          aria-label={`Incident flow chart: ${totalCreated} created, ${totalResolved} resolved. Use Left and Right arrow keys to inspect buckets.`}
+          className="relative min-w-0 flex-1 rounded-md cursor-crosshair outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          onMouseMove={e => handlePointer(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onClick={e => handlePointer(e.clientX, e.currentTarget.getBoundingClientRect())}
+          onMouseLeave={() => setHoveredIndex(null)}
+          onBlur={() => setHoveredIndex(null)}
+          onKeyDown={e => {
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              setHoveredIndex(prev => (prev === null ? 0 : Math.min(series.length - 1, prev + 1)));
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              setHoveredIndex(prev => (prev === null ? series.length - 1 : Math.max(0, prev - 1)));
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              setHoveredIndex(0);
+            } else if (e.key === 'End') {
+              e.preventDefault();
+              setHoveredIndex(series.length - 1);
+            } else if (e.key === 'Escape') {
+              setHoveredIndex(null);
+            }
+          }}
+        >
           {activePoint && hoveredIndex !== null && (
             <div
               role="status"
               data-testid="flow-chart-tooltip"
-              style={{ left: `${activeXPct}%` }}
-              className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 rounded-md border border-border bg-popover/95 px-2.5 py-1.5 text-2xs shadow-md backdrop-blur-xs whitespace-nowrap"
+              style={{ left: `${activeTooltipLeftPct}%` }}
+              className="pointer-events-none absolute top-1 z-20 -translate-x-1/2 rounded-lg border border-border bg-popover/95 px-2.5 py-1.5 text-2xs shadow-lg backdrop-blur-xs whitespace-nowrap"
             >
-              <div className="font-semibold text-foreground">
-                {formatTrendBucket(activePoint.key, activePoint.label)}
+              <div className="flex items-center justify-between gap-3 font-semibold text-foreground">
+                <span>{formatTrendBucket(activePoint.key, activePoint.label)}</span>
+                {activePoint.resolveCount !== activePoint.count && (
+                  <span
+                    className={cn(
+                      'font-mono text-[10px]',
+                      activePoint.resolveCount > activePoint.count ? RESOLVED_TEXT : CREATED_TEXT
+                    )}
+                  >
+                    {activePoint.resolveCount > activePoint.count
+                      ? `+${activePoint.resolveCount - activePoint.count} net cleared`
+                      : `${activePoint.count - activePoint.resolveCount} net open`}
+                  </span>
+                )}
               </div>
-              <div className="mt-0.5 flex items-center gap-2.5 tabular-nums text-muted-foreground">
+              <div className="mt-1 flex items-center gap-3 tabular-nums text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-status-critical" aria-hidden />
-                  {activePoint.count} created
+                  <span className="h-2 w-2 rounded-full bg-status-critical" aria-hidden />
+                  <span className="font-medium text-foreground">{activePoint.count}</span> created
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-status-ok" aria-hidden />
-                  {activePoint.resolveCount} resolved
+                  <span className="h-2 w-2 rounded-full bg-status-ok" aria-hidden />
+                  <span className="font-medium text-foreground">
+                    {activePoint.resolveCount}
+                  </span>{' '}
+                  resolved
                 </span>
               </div>
             </div>
           )}
+
           <svg
             viewBox={`0 0 ${width} ${height}`}
             preserveAspectRatio="none"
-            className="h-40 w-full"
+            className="h-40 w-full block"
             role="img"
             aria-label={`${totalCreated} incidents created and ${totalResolved} resolved in this period`}
           >
@@ -331,7 +467,7 @@ function FlowChart({
                 y2="1"
                 className={CREATED_TEXT}
               >
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.24" />
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.2" />
                 <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
               </linearGradient>
               <linearGradient
@@ -342,42 +478,46 @@ function FlowChart({
                 y2="1"
                 className={RESOLVED_TEXT}
               >
-                <stop offset="0%" stopColor="currentColor" stopOpacity="0.2" />
+                <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
                 <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
               </linearGradient>
             </defs>
-            {/* Reference guide gridlines */}
+
+            {/* Calibrated gridlines matching Y-axis labels */}
             <line
               x1="0"
-              y1={height * 0.25}
+              y1={yTop}
               x2={width}
-              y2={height * 0.25}
+              y2={yTop}
               stroke="currentColor"
               strokeDasharray="3 3"
-              className="text-border"
+              vectorEffect="non-scaling-stroke"
+              className="text-border/80"
             />
             <line
               x1="0"
-              y1={height * 0.5}
+              y1={yMid}
               x2={width}
-              y2={height * 0.5}
+              y2={yMid}
               stroke="currentColor"
               strokeDasharray="3 3"
-              className="text-border"
+              vectorEffect="non-scaling-stroke"
+              className="text-border/80"
             />
             <line
               x1="0"
-              y1={height * 0.75}
+              y1={yZero}
               x2={width}
-              y2={height * 0.75}
+              y2={yZero}
               stroke="currentColor"
-              strokeDasharray="3 3"
+              vectorEffect="non-scaling-stroke"
               className="text-border"
             />
 
-            <path d={area('count')} fill="url(#flow-created)" />
+            <path d={createdArea} fill="url(#flow-created)" />
+            <path d={resolvedArea} fill="url(#flow-resolved)" />
             <path
-              d={line('count')}
+              d={createdLine}
               fill="none"
               stroke="currentColor"
               className={CREATED_TEXT}
@@ -386,9 +526,8 @@ function FlowChart({
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
-            <path d={area('resolveCount')} fill="url(#flow-resolved)" />
             <path
-              d={line('resolveCount')}
+              d={resolvedLine}
               fill="none"
               stroke="currentColor"
               className={RESOLVED_TEXT}
@@ -401,76 +540,46 @@ function FlowChart({
             {hoveredIndex !== null && (
               <line
                 x1={x(hoveredIndex)}
-                y1={0}
+                y1={yTop}
                 x2={x(hoveredIndex)}
-                y2={height}
+                y2={yZero}
                 stroke="currentColor"
                 strokeWidth="1"
-                strokeDasharray="2 2"
-                className="text-foreground/35"
+                strokeDasharray="3 3"
+                vectorEffect="non-scaling-stroke"
+                className="text-foreground/45"
               />
             )}
-
-            {series.map((point, index) => (
-              <rect
-                key={point.key ?? index}
-                x={Math.max(0, x(index) - slot / 2)}
-                y={0}
-                width={slot}
-                height={height}
-                fill="transparent"
-                onMouseEnter={() => setHoveredIndex(index)}
-                className="cursor-crosshair"
-              >
-                <title>{`${formatTrendBucket(point.key, point.label)}: ${point.count} created · ${point.resolveCount} resolved`}</title>
-              </rect>
-            ))}
-
-            {/* Focus or latest pulse end markers */}
-            {hoveredIndex !== null && activePoint ? (
-              <>
-                <circle
-                  cx={x(hoveredIndex)}
-                  cy={y(activePoint.count)}
-                  r="4"
-                  fill="currentColor"
-                  className={cn(CREATED_TEXT, 'stroke-card stroke-2')}
-                />
-                <circle
-                  cx={x(hoveredIndex)}
-                  cy={y(activePoint.resolveCount)}
-                  r="4"
-                  fill="currentColor"
-                  className={cn(RESOLVED_TEXT, 'stroke-card stroke-2')}
-                />
-              </>
-            ) : (
-              series.length > 0 && (
-                <>
-                  <circle
-                    cx={x(series.length - 1)}
-                    cy={y(series.at(-1)?.count ?? 0)}
-                    r="3.5"
-                    fill="currentColor"
-                    className={cn(CREATED_TEXT, 'stroke-card stroke-2')}
-                  />
-                  <circle
-                    cx={x(series.length - 1)}
-                    cy={y(series.at(-1)?.resolveCount ?? 0)}
-                    r="3.5"
-                    fill="currentColor"
-                    className={cn(RESOLVED_TEXT, 'stroke-card stroke-2')}
-                  />
-                </>
-              )
-            )}
           </svg>
+
+          {/* True 1:1 circular indicator dots rendered outside non-uniform SVG scaling */}
+          <span
+            aria-hidden
+            style={{ left: `${focusXPct}%`, top: `${createdYPct}%` }}
+            className={cn(
+              'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-status-critical ring-2 ring-card transition-[left,top] duration-75',
+              hoveredIndex !== null ? 'h-2.5 w-2.5 shadow-xs' : 'h-2 w-2'
+            )}
+          />
+          <span
+            aria-hidden
+            style={{ left: `${focusXPct}%`, top: `${resolvedYPct}%` }}
+            className={cn(
+              'pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-status-ok ring-2 ring-card transition-[left,top] duration-75',
+              hoveredIndex !== null ? 'h-2.5 w-2.5 shadow-xs' : 'h-2 w-2'
+            )}
+          />
         </div>
       </div>
-      <figcaption className="mt-1 flex justify-between gap-2 pl-7 text-2xs tabular-nums text-muted-foreground">
+      <figcaption className="mt-1.5 flex items-center justify-between gap-2 pl-8 text-2xs tabular-nums text-muted-foreground">
         <span>{formatTrendBucket(series[0]?.key, series[0]?.label)}</span>
-        <span className="tabular-nums">
-          Peak {max} per {hourly ? 'hour' : 'day'}
+        {series.length >= 6 && (
+          <span className="hidden sm:inline text-muted-foreground/75">
+            {formatTrendBucket(series.at(midIndex)?.key, series.at(midIndex)?.label)}
+          </span>
+        )}
+        <span className="rounded-sm bg-muted/60 px-1.5 py-0.5 font-medium text-muted-foreground tabular-nums">
+          Peak {rawMax} / {hourly ? 'hr' : 'day'}
         </span>
         <span>{formatTrendBucket(series.at(-1)?.key, series.at(-1)?.label)}</span>
       </figcaption>
@@ -521,7 +630,10 @@ function ActivityTimeline() {
     )
     .slice(0, 10);
   return (
-    <div className={cn(card, 'flex h-[395px] flex-col p-4')} data-testid="rail-activity">
+    <div
+      className={cn(card, 'flex min-h-[220px] flex-col p-4 lg:h-[395px]')}
+      data-testid="rail-activity"
+    >
       <div className={cardHeader}>
         <h3 className="dash-heading-sm">Recent activity</h3>
         <div role="radiogroup" aria-label="Activity type" className="flex flex-wrap gap-1">
@@ -765,7 +877,10 @@ function InsightsContent() {
       </div>
       <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
         <ActivityTimeline />
-        <div className={cn(card, 'flex h-[395px] flex-col p-4')} data-testid="insight-team-load">
+        <div
+          className={cn(card, 'flex min-h-[220px] flex-col p-4 lg:h-[395px]')}
+          data-testid="insight-team-load"
+        >
           <div className={cardHeader}>
             <h3 className="dash-heading-sm">Team load</h3>
             {data.assigneeLoad && data.assigneeLoad.length > 0 && (

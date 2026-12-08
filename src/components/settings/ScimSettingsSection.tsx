@@ -5,6 +5,7 @@ import ScimRoleMapping from './ScimRoleMapping';
 import DetailTabs from '@/components/ui/DetailTabs';
 import { SettingsSelect } from '@/components/settings/form-kit';
 import { Button } from '@/components/ui/shadcn/button';
+import { Input } from '@/components/ui/shadcn/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -362,74 +363,84 @@ export default function ScimSettingsSection({
           {notice}
         </p>
       )}
-      <div className="space-y-1 text-sm">
-        <label htmlFor="scim-connection-select" className="block font-medium">
-          Connection
-        </label>
-        <SettingsSelect
-          id="scim-connection-select"
-          disabled={busy}
-          aria-label="SCIM connection"
-          value={selected}
-          onValueChange={next => {
-            connectionEpoch.current++;
-            setSelected(next);
-            setOverviewLoading(true);
-            setCredentialPage(1);
-            setCredentialList({ rows: [], total: 0 });
-            setCredentialLoading(true);
-            setDrift([]);
-            setDriftPage(1);
-            setDriftChecked(false);
-            setTeamId('');
-            setTeams([]);
-            setTeamPage(1);
-            setVerification(false);
-            setLegacyCutoverAcknowledged(false);
-            setAdoptMemberIds([]);
-            setImpact(null);
-            setPage(1);
-            setSecret(null);
-            setGroupId('');
-          }}
-          options={[
-            ...connectionList.rows,
-            ...connectors.filter(item => !connectionList.rows.some(row => row.id === item.id)),
-          ].map(c => ({
-            value: c.id,
-            label: `${c.name} (${c.provider})`,
-          }))}
-        />
-      </div>
-      <label className="block text-sm">
-        Find a connection
-        <input
-          className={fieldClass}
-          value={connectionQuery}
-          onChange={e => {
-            setConnectionQuery(e.target.value);
-            setConnectionPage(1);
-          }}
-        />
-      </label>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Button
-          variant="outline"
-          disabled={busy || connectionPage === 1}
-          onClick={() => setConnectionPage(value => value - 1)}
-        >
-          Previous connections
-        </Button>
-        <span>
-          Connection page {connectionPage} · {connectionList.total} records
-        </span>
-        <Button
-          variant="outline"
-          disabled={busy || connectionPage * 25 >= connectionList.total}
-          onClick={() => setConnectionPage(value => value + 1)}
-        >
-          Next connections
-        </Button>
+      <div className="space-y-3 rounded-lg border border-border/80 bg-muted/20 p-3 sm:p-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1 text-sm">
+            <label htmlFor="scim-connection-select" className="block font-medium">
+              Connection
+            </label>
+            <SettingsSelect
+              id="scim-connection-select"
+              disabled={busy}
+              aria-label="SCIM connection"
+              value={selected}
+              onValueChange={next => {
+                connectionEpoch.current++;
+                setSelected(next);
+                setOverviewLoading(true);
+                setCredentialPage(1);
+                setCredentialList({ rows: [], total: 0 });
+                setCredentialLoading(true);
+                setDrift([]);
+                setDriftPage(1);
+                setDriftChecked(false);
+                setTeamId('');
+                setTeams([]);
+                setTeamPage(1);
+                setVerification(false);
+                setLegacyCutoverAcknowledged(false);
+                setAdoptMemberIds([]);
+                setImpact(null);
+                setPage(1);
+                setSecret(null);
+                setGroupId('');
+              }}
+              options={[
+                ...connectionList.rows,
+                ...connectors.filter(item => !connectionList.rows.some(row => row.id === item.id)),
+              ].map(c => ({
+                value: c.id,
+                label: `${c.name} (${c.provider})`,
+              }))}
+            />
+          </div>
+          <div className="space-y-1 text-sm">
+            <label htmlFor="scim-connection-search" className="block font-medium">
+              Find a connection
+            </label>
+            <Input
+              id="scim-connection-search"
+              type="search"
+              placeholder="Search connections..."
+              value={connectionQuery}
+              onChange={e => {
+                setConnectionQuery(e.target.value);
+                setConnectionPage(1);
+              }}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || connectionPage === 1}
+            onClick={() => setConnectionPage(value => value - 1)}
+          >
+            Previous connections
+          </Button>
+          <span className="tabular-nums">
+            Connection page {connectionPage} · {connectionList.total} records
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || connectionPage * 25 >= connectionList.total}
+            onClick={() => setConnectionPage(value => value + 1)}
+          >
+            Next connections
+          </Button>
+        </div>
       </div>
       {(overviewLoading || (loading && (tab === 'Users & Groups' || tab === 'Activity'))) && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -528,15 +539,9 @@ export default function ScimSettingsSection({
               className="col-span-full grid min-w-0 gap-3 border-0 p-0 sm:grid-cols-2"
             >
               <legend className="sr-only">Connection configuration</legend>
-              <label className="text-sm">
-                Connection name
-                <input
-                  name="name"
-                  className={fieldClass}
-                  required
-                  maxLength={100}
-                  defaultValue={connector?.name}
-                />
+              <label className="text-sm space-y-1 block">
+                <span className="font-medium">Connection name</span>
+                <Input name="name" required maxLength={100} defaultValue={connector?.name} />
               </label>
               <div className="space-y-1 text-sm">
                 <label htmlFor="scim-provider-select" className="block font-medium">
@@ -554,30 +559,17 @@ export default function ScimSettingsSection({
                   ]}
                 />
               </div>
-              <label className="text-sm">
-                Entra tenant ID
-                <input
-                  name="tenantId"
-                  className={fieldClass}
-                  defaultValue={connector?.tenantId ?? ''}
-                />
+              <label className="text-sm space-y-1 block">
+                <span className="font-medium">Entra tenant ID</span>
+                <Input name="tenantId" defaultValue={connector?.tenantId ?? ''} />
               </label>
-              <label className="text-sm">
-                Registered OIDC issuer
-                <input
-                  name="issuer"
-                  type="url"
-                  className={fieldClass}
-                  defaultValue={connector?.oidcIssuer ?? ''}
-                />
+              <label className="text-sm space-y-1 block">
+                <span className="font-medium">Registered OIDC issuer</span>
+                <Input name="issuer" type="url" defaultValue={connector?.oidcIssuer ?? ''} />
               </label>
-              <label className="text-sm">
-                Registered OIDC client ID
-                <input
-                  name="client"
-                  className={fieldClass}
-                  defaultValue={connector?.oidcClientId ?? ''}
-                />
+              <label className="text-sm space-y-1 block">
+                <span className="font-medium">Registered OIDC client ID</span>
+                <Input name="client" defaultValue={connector?.oidcClientId ?? ''} />
               </label>
               <div className="space-y-2 text-sm">
                 <label className="flex gap-2">

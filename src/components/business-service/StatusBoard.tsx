@@ -4,7 +4,8 @@ import { RelativeTime } from '@/components/patterns';
 import { toneClasses } from '@/components/patterns/status-tone';
 import type { StatusBoardNotice, StatusBoardTile } from '@/lib/business-services/dashboards';
 import { cn } from '@/lib/utils';
-import HealthBadge, { BS_STATUS_META, CRITICALITY_LABEL, byWorstStatus } from './HealthBadge';
+import HealthBadge, { BS_STATUS_META, byWorstStatus } from './HealthBadge';
+import TierBadge from './TierBadge';
 import { isImpacted } from './catalog-model';
 
 const TIER_ORDER = { TIER_0: 0, TIER_1: 1, TIER_2: 2, TIER_3: 3 } as const;
@@ -118,11 +119,7 @@ function Tile({ tile, linkTiles }: { tile: StatusBoardTile; linkTiles: boolean }
       />
       <div className="flex min-w-0 items-start justify-between gap-2">
         <h3 className="min-w-0 truncate text-sm font-semibold text-foreground">{tile.name}</h3>
-        {tile.criticality && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {CRITICALITY_LABEL[tile.criticality]}
-          </span>
-        )}
+        {tile.criticality && <TierBadge tier={tile.criticality} size="xs" />}
       </div>
       <HealthBadge status={health.status} since={health.since} variant="solid" />
       <p className="text-xs text-muted-foreground tabular-nums">

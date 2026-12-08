@@ -23,7 +23,8 @@ import type { BsStatus } from '@/lib/business-services/contract';
 import { HYGIENE_LABELS, type HygieneReason } from '@/lib/business-services/hygiene';
 import { cn } from '@/lib/utils';
 import BulkEditBar from './BulkEditBar';
-import HealthBadge, { CRITICALITY_HINT, CRITICALITY_LABEL } from './HealthBadge';
+import HealthBadge from './HealthBadge';
+import TierBadge from './TierBadge';
 import { catalogHref, catalogSort, type CatalogQuery } from './catalog-model';
 
 export type CatalogRow = {
@@ -56,14 +57,10 @@ export type CatalogPagination = {
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-/** One line: the tier label, with what it means as the tooltip. */
+/** One line: the tier badge with rank indicator, with what it means as the tooltip. */
 function Criticality({ tier }: { tier: BusinessServiceTier | null }) {
   if (!tier) return <span className="text-muted-foreground">Not set</span>;
-  return (
-    <span className="whitespace-nowrap font-medium text-foreground" title={CRITICALITY_HINT[tier]}>
-      {CRITICALITY_LABEL[tier]}
-    </span>
-  );
+  return <TierBadge tier={tier} size="xs" />;
 }
 
 /** Healthy rows stay quiet (soft pill, no "since"); impacted and maintenance rows get the solid pill. */
@@ -221,11 +218,7 @@ function MobileRow({ row }: { row: CatalogRow }) {
         >
           <TruncatedText text={row.name} />
         </Link>
-        {row.criticality && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {CRITICALITY_LABEL[row.criticality]}
-          </span>
-        )}
+        {row.criticality && <TierBadge tier={row.criticality} size="xs" />}
       </div>
       <Health row={row} />
       <p className="text-xs text-muted-foreground tabular-nums">
@@ -283,8 +276,12 @@ function Card({ row }: { row: CatalogRow }) {
         </div>
         <div>
           <dt className="text-muted-foreground">Criticality</dt>
-          <dd className="font-medium">
-            {row.criticality ? CRITICALITY_LABEL[row.criticality] : 'Not set'}
+          <dd className="pt-0.5 font-medium">
+            {row.criticality ? (
+              <TierBadge tier={row.criticality} size="xs" />
+            ) : (
+              <span className="text-muted-foreground">Not set</span>
+            )}
           </dd>
         </div>
       </dl>
