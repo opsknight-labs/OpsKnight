@@ -1,12 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getServerSession } from 'next-auth';
 import PrintView from '@/components/reports/PrintView';
 import { requirePageAccess } from '@/lib/access/server';
 import { parseAnalyticsParams } from '@/lib/analytics/params';
-import { getAuthOptions } from '@/lib/auth';
-import prisma from '@/lib/prisma';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { canonicalFilters, getDashboard } from '@/lib/reports/dashboards';
 import { resolveWidgets } from '@/lib/reports/resolve';
 import { getUserTimeZone } from '@/lib/timezone';
@@ -35,21 +32,15 @@ export default async function PrintDashboardPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await requirePageAccess('/reports/dashboards/[id]/print');
-  const [{ id }, raw, actor, session] = await Promise.all([
+  const [{ id }, raw, actor, user] = await Promise.all([
     params,
     searchParams,
     getCurrentAuthorizationActor(),
-    getAuthOptions().then(options => getServerSession(options)),
+    getCurrentUser(),
   ]);
   const dashboard = await getDashboard(actor, id);
   if (!dashboard) notFound();
-  const user = session?.user?.email
-    ? await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { timeZone: true },
-      })
-    : null;
-  const timeZone = getUserTimeZone(user ?? undefined);
+  const timeZone = getUserTimeZone(user);
   const query = filterQuery(raw ?? {});
   const filters = query ? canonicalFilters(query) : dashboard.filters;
   const results = await resolveWidgets(actor, filters, dashboard.widgets, timeZone);

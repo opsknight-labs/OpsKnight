@@ -1,7 +1,3 @@
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { redirect } from 'next/navigation';
-import { getAllPostmortems } from './actions';
 import { postmortemThemesAction } from './helper-actions';
 import OnDemandExplain from '@/components/intelligence/OnDemandExplain';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
@@ -22,9 +18,10 @@ import PostmortemsListTable from '@/components/postmortem/PostmortemsListTable';
 
 import PostmortemsFilters from '@/components/postmortem/PostmortemsFilters';
 import { parsePageParam, parseEnumValue } from '@/lib/pagination-parser';
-import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
+import { requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
+import { getAllPostmortems } from './actions';
 
 export default async function PostmortemsPage({
   searchParams,
@@ -38,12 +35,12 @@ export default async function PostmortemsPage({
   }>;
 }) {
   await requirePageAccess('/postmortems');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) {
-    redirect(await currentLoginRedirectUrl());
-  }
 
-  const params = await searchParams;
+  const [params, permissions, actor] = await Promise.all([
+    searchParams,
+    getUserPermissions(),
+    getCurrentAuthorizationActor(),
+  ]);
   const requestedStatus = parseEnumValue(params.status, [
     'DRAFT',
     'PUBLISHED',
@@ -53,50 +50,49 @@ export default async function PostmortemsPage({
   const search = params.search;
   const serviceId = params.serviceId;
   const page = parsePageParam(params.page);
-  const [permissions, actor] = await Promise.all([
-    getUserPermissions(),
-    getCurrentAuthorizationActor(),
-  ]);
 
   // Drafts and archived rows are working material: only draft readers see them, their counts or tabs.
   const canViewDrafts = actorHasCapability(actor, CAPABILITIES.POSTMORTEM_DRAFT_READ);
   const status = canViewDrafts || requestedStatus === 'PUBLISHED' ? requestedStatus : undefined;
+  const canCreate = permissions.isResponderOrAbove;
+  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
+  const postmortemAccess = postmortemReadWhere(actor);
 
-  const [{ postmortems, pagination }, services] = await Promise.all([
+  const [
+    { postmortems, pagination },
+    services,
+    helpersOn,
+    aiStatus,
+    incidentsWithoutPostmortem,
+    totalCount,
+    publishedCount,
+    draftCount,
+    archivedCount,
+    publicCount,
+    privateCount,
+  ] = await Promise.all([
     getAllPostmortems({ status, visibility: requestedVisibility, search, serviceId, page }),
     prisma.service.findMany({
       where: serviceReadWhere(actor),
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     }),
-  ]);
-  const canCreate = permissions.isResponderOrAbove;
-  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
-  const [helpersOn, aiStatus] = await Promise.all([
     opsHelpersOn().catch(() => false),
     getAiPublicStatus().catch(() => null),
+    canCreate
+      ? prisma.incident.count({
+          where: {
+            AND: [incidentReadWhere(actor), { status: 'RESOLVED', postmortem: null }],
+          },
+        })
+      : Promise.resolve(0),
+    prisma.postmortem.count({ where: postmortemAccess }),
+    prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'PUBLISHED' }] } }),
+    prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'DRAFT' }] } }),
+    prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'ARCHIVED' }] } }),
+    prisma.postmortem.count({ where: { AND: [postmortemAccess, { isPublic: true }] } }),
+    prisma.postmortem.count({ where: { AND: [postmortemAccess, { isPublic: false }] } }),
   ]);
-
-  // Badge count of resolved incidents still missing a postmortem (a count, so it is never capped).
-  const incidentsWithoutPostmortem = canCreate
-    ? await prisma.incident.count({
-        where: {
-          AND: [incidentReadWhere(actor), { status: 'RESOLVED', postmortem: null }],
-        },
-      })
-    : 0;
-
-  // Fetch counts for metrics and quick-filter chips
-  const postmortemAccess = postmortemReadWhere(actor);
-  const [totalCount, publishedCount, draftCount, archivedCount, publicCount, privateCount] =
-    await Promise.all([
-      prisma.postmortem.count({ where: postmortemAccess }),
-      prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'PUBLISHED' }] } }),
-      prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'DRAFT' }] } }),
-      prisma.postmortem.count({ where: { AND: [postmortemAccess, { status: 'ARCHIVED' }] } }),
-      prisma.postmortem.count({ where: { AND: [postmortemAccess, { isPublic: true }] } }),
-      prisma.postmortem.count({ where: { AND: [postmortemAccess, { isPublic: false }] } }),
-    ]);
 
   return (
     <div className="w-full space-y-5">

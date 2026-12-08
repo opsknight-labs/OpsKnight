@@ -555,13 +555,40 @@ export default async function BusinessServiceOverviewPage({
   const children = item.supportedBy.map(link => link.child);
   const parents = item.supports.map(link => link.parent);
 
-  const health = await orUnavailable(
-    getBusinessServiceHealth(
-      [item.id, ...children.map(child => child.id), ...parents.map(parent => parent.id)],
-      actor
-    ),
-    'business_services.overview.health_unavailable'
-  );
+  // Health, dependency links, on-call responder, follower state, error budget, and AI flags
+  // are all independent once the business service record is loaded.
+  const [health, dependencies, onCall, followerCount, budget, aiSettings, helpersActive] =
+    await Promise.all([
+      orUnavailable(
+        getBusinessServiceHealth(
+          [item.id, ...children.map(child => child.id), ...parents.map(parent => parent.id)],
+          actor
+        ),
+        'business_services.overview.health_unavailable'
+      ),
+      memberIds.length
+        ? prisma.serviceDependency.findMany({
+            where: {
+              status: 'ACTIVE',
+              downstreamServiceId: { in: memberIds },
+              upstreamServiceId: { notIn: memberIds },
+              upstream: serviceReadWhere(actor),
+            },
+            take: 200,
+            select: {
+              upstream: { select: { id: true, name: true } },
+              downstream: { select: { name: true } },
+            },
+          })
+        : Promise.resolve([]),
+      onCallFor(item.escalationPolicy?.steps[0] ?? null, actor),
+      prisma.businessServiceFollower.count({
+        where: { businessServiceId: item.id, userId: actor.id },
+      }),
+      item.sloTarget === null ? Promise.resolve(null) : budgetOf(item.id).catch(() => undefined),
+      getAiSettings().catch(() => ({ enabled: false })),
+      opsHelpersOn().catch(() => false),
+    ]);
   const own: BusinessServiceHealth | null = health?.get(item.id) ?? null;
 
   // Names for the "why" sentences: members and children are known; resolve the rest, in scope.
@@ -572,39 +599,6 @@ export default async function BusinessServiceOverviewPage({
     own && tab === 'overview' ? reasonIds(own.reasons) : { services: [], businessServices: [] };
   const missingServices = wanted.services.filter(sid => !knownServices.has(sid));
   const missingBusiness = wanted.businessServices.filter(bid => !knownBusiness.has(bid));
-  const [extraServices, extraBusiness, dependencies, onCall] = await Promise.all([
-    missingServices.length
-      ? prisma.service.findMany({
-          where: { AND: [{ id: { in: missingServices } }, serviceReadWhere(actor)] },
-          select: { id: true, name: true },
-        })
-      : [],
-    missingBusiness.length
-      ? prisma.businessService.findMany({
-          where: { AND: [{ id: { in: missingBusiness } }, readWhere] },
-          select: { id: true, name: true },
-        })
-      : [],
-    memberIds.length
-      ? prisma.serviceDependency.findMany({
-          where: {
-            status: 'ACTIVE',
-            downstreamServiceId: { in: memberIds },
-            upstreamServiceId: { notIn: memberIds },
-            upstream: serviceReadWhere(actor),
-          },
-          take: 200,
-          select: {
-            upstream: { select: { id: true, name: true } },
-            downstream: { select: { name: true } },
-          },
-        })
-      : [],
-    onCallFor(item.escalationPolicy?.steps[0] ?? null, actor),
-  ]);
-  for (const row of extraServices) knownServices.set(row.id, row.name);
-  for (const row of extraBusiness) knownBusiness.set(row.id, row.name);
-  // Open incidents behind DIRECT and DEPENDENCY reasons, so each reason can link to one (readers of incidents only).
   const reasonServiceIds =
     own && tab === 'overview'
       ? [
@@ -615,22 +609,38 @@ export default async function BusinessServiceOverviewPage({
           ),
         ]
       : [];
+  const [extraServices, extraBusiness, openReasonIncidents] = await Promise.all([
+    missingServices.length
+      ? prisma.service.findMany({
+          where: { AND: [{ id: { in: missingServices } }, serviceReadWhere(actor)] },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+    missingBusiness.length
+      ? prisma.businessService.findMany({
+          where: { AND: [{ id: { in: missingBusiness } }, readWhere] },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+    canReadIncidents && reasonServiceIds.length
+      ? prisma.incident.findMany({
+          where: {
+            AND: [
+              incidentReadWhere(actor),
+              { serviceId: { in: reasonServiceIds }, status: { not: 'RESOLVED' } },
+            ],
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+          select: { id: true, serviceId: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  for (const row of extraServices) knownServices.set(row.id, row.name);
+  for (const row of extraBusiness) knownBusiness.set(row.id, row.name);
   const openByService = new Map<string, string>();
-  if (canReadIncidents && reasonServiceIds.length) {
-    const open = await prisma.incident.findMany({
-      where: {
-        AND: [
-          incidentReadWhere(actor),
-          { serviceId: { in: reasonServiceIds }, status: { not: 'RESOLVED' } },
-        ],
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      select: { id: true, serviceId: true },
-    });
-    for (const row of open)
-      if (!openByService.has(row.serviceId)) openByService.set(row.serviceId, row.id);
-  }
+  for (const row of openReasonIncidents)
+    if (!openByService.has(row.serviceId)) openByService.set(row.serviceId, row.id);
   const whyReasons: WhyReason[] = own
     ? [
         ...(own.unknownReason === 'NO_MEMBERS'
@@ -678,12 +688,8 @@ export default async function BusinessServiceOverviewPage({
   }));
   const related = (rows: typeof children): OverviewRelated[] =>
     rows.map(row => ({ ...row, status: health?.get(row.id)?.status ?? null }));
-  const following =
-    (await prisma.businessServiceFollower.count({
-      where: { businessServiceId: item.id, userId: actor.id },
-    })) > 0;
+  const following = followerCount > 0;
   const links = safeLinks(item.links);
-  const budget = item.sloTarget === null ? null : await budgetOf(item.id).catch(() => undefined);
   const impacted = own !== null && own.status !== 'OPERATIONAL';
   // eslint-disable-next-line react-hooks/purity -- a server render stamps when its data was read
   const renderedAt = Date.now();
@@ -697,10 +703,6 @@ export default async function BusinessServiceOverviewPage({
     />
   );
 
-  const [aiSettings, helpersActive] = await Promise.all([
-    getAiSettings().catch(() => ({ enabled: false })),
-    opsHelpersOn().catch(() => false),
-  ]);
   const showAiHelpers = aiSettings.enabled && helpersActive;
 
   const incidentsSection = (

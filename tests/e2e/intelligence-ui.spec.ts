@@ -412,7 +412,7 @@ test.describe.serial('intelligence responder workflows', () => {
     await page.goto('/settings/intelligence/ai#safety-limits');
     await noHorizontalOverflow(page);
     const allocation = page.getByRole('spinbutton', {
-      name: 'Background embedding allocation (%)',
+      name: 'Background embedding share',
       exact: true,
     });
     await expect(allocation).toHaveValue('20');
@@ -440,12 +440,12 @@ test.describe.serial('intelligence responder workflows', () => {
     }
     expect(
       (await prisma.aiSettings.findUniqueOrThrow({ where: { id: 'default' } })).dailyTokenBudget
-    ).toBe(500000);
+    ).toBe(20000000);
     const metrics = await page.request.get('/api/metrics');
     expect(metrics.status()).toBe(200);
     const body = await metrics.text();
     expect(body).toContain('# TYPE opsknight_intelligence_embedding_pending gauge');
-    expect(body).toMatch(/^opsknight_intelligence_embedding_budget_remaining_tokens 100000$/m);
+    expect(body).toMatch(/^opsknight_intelligence_embedding_budget_remaining_tokens 4000000$/m);
     expect(body).toMatch(/^opsknight_intelligence_feature_probe_failed 0$/m);
     expect(body).toContain('# TYPE opsknight_intelligence_squire_actions_uncertain_last_24h gauge');
   });
@@ -1028,7 +1028,7 @@ test.describe.serial('intelligence responder workflows', () => {
         maxDataClass: 'PERSONAL',
       },
     });
-    await page.goto('/settings/intelligence/ai');
+    await page.goto('/settings/intelligence/ai?section=assistant');
     await page.getByRole('checkbox', { name: /^Enable AI\b/ }).check();
     await page
       .locator('form:visible')
@@ -1124,7 +1124,7 @@ test.describe.serial('intelligence responder workflows', () => {
       data: { maxDataClass: 'PUBLIC' },
     });
     // Saving through the native settings command refreshes the running gateway policy cache.
-    await page.goto('/settings/intelligence/ai');
+    await page.goto('/settings/intelligence/ai?section=assistant');
     await page
       .locator('form:visible')
       .filter({ has: page.getByRole('checkbox', { name: /^Enable AI\b/ }) })
@@ -1169,8 +1169,10 @@ test.describe.serial('intelligence responder workflows', () => {
     await page.getByRole('button', { name: /Ask Pip/ }).click();
     await page.getByRole('button', { name: 'Saved conversations', exact: true }).click();
     await page.getByRole('button', { name: /^Help with original incident context/ }).click();
-    // The earlier turn is kept as asked, on the first incident.
-    await expect(page.getByRole('dialog')).toContainText('Help with original incident context');
+    // Wait for the loaded conversation turn (not just the history list button while fetching).
+    await expect(
+      page.getByRole('dialog').getByRole('article', { name: 'Your question' })
+    ).toContainText('Help with original incident context');
     // A new question is asked on the page the person is on now, and the chat says so: it never carries on
     // silently as if it were still on the first incident.
     await page.getByLabel('Message Pip').fill('And what about this incident?');
@@ -1196,15 +1198,23 @@ test.describe.serial('intelligence responder workflows', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`/settings/intelligence/evaluation?q=${encodeURIComponent(prefix)}`);
       const choose = page.getByRole('combobox', { name: 'Service', exact: true });
-      await expect(choose.locator('option')).toHaveCount(25);
+      await choose.click();
+      await expect(page.getByRole('option')).toHaveCount(25);
+      await page.keyboard.press('Escape');
       await page.getByRole('link', { name: 'More services', exact: true }).click();
-      await expect(choose.locator('option')).toHaveCount(26); // 25 matches plus the retained selection.
       await expect(page.getByRole('link', { name: 'First page', exact: true })).toBeVisible();
+      await choose.click();
+      await expect(page.getByRole('option')).toHaveCount(26); // 25 matches plus the retained selection.
+      await page.keyboard.press('Escape');
       await page
         .getByRole('searchbox', { name: 'Search services', exact: true })
         .fill(`${prefix}119`);
       await page.getByRole('button', { name: 'Search', exact: true }).click();
-      await choose.selectOption({ label: `${prefix}119` });
+      await choose.click();
+      await page
+        .getByRole('option', { name: `${prefix}119` })
+        .first()
+        .click();
       await page.getByRole('button', { name: 'View quality', exact: true }).click();
       await expect(page.getByRole('heading', { name: `${prefix}119`, exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
@@ -1233,7 +1243,7 @@ test.describe.serial('intelligence responder workflows', () => {
       },
     });
     try {
-      await page.goto('/settings/intelligence');
+      await page.goto('/settings/intelligence?section=failed-work');
       const failed = page.getByRole('heading', { name: 'Failed work', exact: true }).locator('..');
       // The message can also appear in a hidden copy (the same list for another breakpoint), so name the visible one.
       await expect(

@@ -43,6 +43,7 @@ export const ja: Record<I18nKey, string> = {
   'incidents.pastTitle': '過去のインシデント',
   'incidents.recentOnly': '最近のみ表示',
   'incidents.filterByService': 'サービスでインシデントを絞り込む',
+  'incidents.allServices': 'すべてのサービス ({count})',
   'incidents.details': 'インシデントの詳細',
   'incidents.ongoing': '継続中 · {duration}',
   'incidents.resolvedIn': '{duration}で解決',

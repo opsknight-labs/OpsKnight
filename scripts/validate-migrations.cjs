@@ -91,6 +91,15 @@ const REVIEWED_APPLIED_MIGRATIONS = new Map([
         'Already-applied SSO migration replaces its exact predecessor alert index while preserving receipt history.',
     },
   ],
+  [
+    '20261216100000_report_catalog_widgets',
+    {
+      sha256: 'b8025dc60bdc50e52c95f33eca063960d10aa53c6486203b42e3dd5d443af53d',
+      rule: 'DROP_WITHOUT_IF_EXISTS',
+      reason:
+        'Already-applied report catalog migration drops session-local TEMP TABLE _report_legacy_dashboards and pg_temp.report_int created earlier in the same migration; preserve Prisma checksums.',
+    },
+  ],
 ]);
 
 function escapeXml(value) {

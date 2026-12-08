@@ -1,26 +1,12 @@
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { redirect } from 'next/navigation';
-import { assertAdmin } from '@/lib/rbac';
 import prisma from '@/lib/prisma';
 import CustomFieldsConfig, { type CustomField } from '@/components/CustomFieldsConfig';
 import { SettingsPageHeader } from '@/components/settings/layout/SettingsPageHeader';
 import { SettingsSection } from '@/components/settings/layout/SettingsSection';
 import { SlidersHorizontal, Asterisk, Columns, Database } from 'lucide-react';
-import { currentLoginRedirectUrl, requirePageAccess } from '@/lib/access/server';
+import { requirePageAccess } from '@/lib/access/server';
 
 export default async function CustomFieldsPage() {
   await requirePageAccess('/settings/custom-fields');
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) {
-    redirect(await currentLoginRedirectUrl());
-  }
-
-  try {
-    await assertAdmin();
-  } catch {
-    redirect('/');
-  }
 
   const customFields = await prisma.customField.findMany({
     orderBy: [{ order: 'asc' }, { id: 'asc' }],

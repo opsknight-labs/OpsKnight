@@ -562,7 +562,8 @@ test.describe('operations intelligence surfaces', () => {
     await form.getByLabel('Name').fill(`${tag} quiet disk warnings`);
     await form.getByRole('combobox', { name: 'Service' }).click();
     await page.getByRole('option', { name: `${tag} checkout` }).click();
-    await form.getByLabel('Field').first().selectOption('severity');
+    await form.getByLabel('Field').first().click();
+    await page.getByRole('option', { name: 'Severity', exact: true }).click();
     await form.getByLabel('Value').first().fill('warning');
     await expect(form.getByTestId('live-match-preview')).toContainText(/Matches 3 of \d+ alerts/, {
       timeout: 30_000,
@@ -600,7 +601,12 @@ test.describe('operations intelligence surfaces', () => {
     ).toBeVisible();
     await expectAccessible(page, '#heartbeats');
 
+    await page
+      .getByRole('navigation', { name: 'On this page' })
+      .getByRole('link', { name: 'Test against history', exact: true })
+      .click();
     const simulation = page.locator('#simulation');
+    await expect(simulation).toBeVisible();
     await simulation.getByRole('combobox', { name: 'Service' }).click();
     await page.getByRole('option', { name: `${tag} checkout` }).click();
     await simulation.getByRole('button', { name: 'Replay history' }).click();
@@ -612,7 +618,7 @@ test.describe('operations intelligence surfaces', () => {
       await expectAccessible(page, '#simulation');
     }
     await setTheme(page, 'light');
-    const mobile = await phone(page, '/settings/intelligence/noise-controls');
+    const mobile = await phone(page, '/settings/intelligence/noise-controls#simulation');
     try {
       await expect(mobile.locator('#simulation')).toBeVisible();
       await noHorizontalOverflow(mobile);
@@ -621,8 +627,11 @@ test.describe('operations intelligence surfaces', () => {
         '#suppression-rules',
         '#heartbeats',
         '#simulation',
-      ])
+      ]) {
+        await mobile.goto(`/settings/intelligence/noise-controls${section}`);
+        await expect(mobile.locator(section)).toBeVisible();
         await touchTargets(mobile, section);
+      }
     } finally {
       await mobile.context().close();
     }
@@ -686,9 +695,13 @@ test.describe('operations intelligence surfaces', () => {
       ['runbook-health', `/runbooks/${ids.runbook}?tab=overview`, '#runbook-health'],
       ['incident-runbooks', `/incidents/${ids.incident}?tab=runbooks`, '#runbook-suggested'],
       ['incident-inspector', `/incidents/${ids.incident}?insights=why`, '#main-content'],
-      ['noise-suppression', '/settings/intelligence/noise-controls', '#suppression-rules'],
-      ['noise-heartbeats', '/settings/intelligence/noise-controls', '#heartbeats'],
-      ['noise-simulation', '/settings/intelligence/noise-controls', '#simulation'],
+      [
+        'noise-suppression',
+        '/settings/intelligence/noise-controls#suppression-rules',
+        '#suppression-rules',
+      ],
+      ['noise-heartbeats', '/settings/intelligence/noise-controls#heartbeats', '#heartbeats'],
+      ['noise-simulation', '/settings/intelligence/noise-controls#simulation', '#simulation'],
     ];
     for (const width of [1280, 1440, 390]) {
       await page.setViewportSize({ width, height: width < 400 ? 844 : 900 });

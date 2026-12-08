@@ -71,6 +71,8 @@ export type DetailTabsProps = {
   activeTab?: string;
   onTabChange?: (tabId: string) => void;
   syncWithUrl?: boolean;
+  /** How shallow URL sync updates browser history (`replace` keeps editor sub-tabs out of Back/Forward history). */
+  historyMode?: 'push' | 'replace';
   navigationMode?: 'shallow' | 'server';
   urlParamName?: string;
   layout?: 'grid' | 'auto';
@@ -348,6 +350,7 @@ export default function DetailTabs({
   activeTab: controlledActiveTab,
   onTabChange,
   syncWithUrl = true,
+  historyMode = 'push',
   navigationMode = 'shallow',
   urlParamName = 'tab',
   layout = 'grid',
@@ -478,11 +481,15 @@ export default function DetailTabs({
 
     setSelectedTab(nextTabId);
     if (syncWithUrl && typeof window !== 'undefined') {
-      // Shallow: push history without a server round trip so Back returns to the previous tab.
+      // Shallow: push history by default so Back returns to the previous tab, or replace for nested editor tabs.
       const nextUrl = hrefFor(nextTabId);
       const currentUrl = `${window.location.pathname}${window.location.search}`;
       if (nextUrl !== currentUrl) {
-        window.history.pushState(window.history.state, '', nextUrl);
+        if (historyMode === 'replace') {
+          window.history.replaceState(window.history.state, '', nextUrl);
+        } else {
+          window.history.pushState(window.history.state, '', nextUrl);
+        }
       }
     }
   };

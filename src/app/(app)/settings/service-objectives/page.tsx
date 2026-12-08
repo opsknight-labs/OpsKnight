@@ -37,24 +37,26 @@ export default async function ServiceObjectivesPage({
     .parse(await searchParams);
   const canReadHistory = hasCapability(actor.role, CAPABILITIES.METRICS_READ_ALL);
   const activeWhere = { ...serviceObjectiveReadWhere(actor), activeTo: null };
-  const totalCount = await prisma.serviceObjective.count({ where: activeWhere });
-  const rows = await prisma.serviceObjective.findMany({
-    where: {
-      ...activeWhere,
-      ...(query.after ? { id: { gt: query.after } } : {}),
-    },
-    include: {
-      service: { select: { name: true } },
-      // Latest scheduled snapshot; shared history needs global metric visibility (as in the API).
-      snapshots: {
-        orderBy: { periodEnd: 'desc' },
-        take: canReadHistory ? 1 : 0,
-        select: { value: true, breached: true, dataState: true, periodEnd: true },
+  const [totalCount, rows] = await Promise.all([
+    prisma.serviceObjective.count({ where: activeWhere }),
+    prisma.serviceObjective.findMany({
+      where: {
+        ...activeWhere,
+        ...(query.after ? { id: { gt: query.after } } : {}),
       },
-    },
-    orderBy: { id: 'asc' },
-    take: 26,
-  });
+      include: {
+        service: { select: { name: true } },
+        // Latest scheduled snapshot; shared history needs global metric visibility (as in the API).
+        snapshots: {
+          orderBy: { periodEnd: 'desc' },
+          take: canReadHistory ? 1 : 0,
+          select: { value: true, breached: true, dataState: true, periodEnd: true },
+        },
+      },
+      orderBy: { id: 'asc' },
+      take: 26,
+    }),
+  ]);
   // Same capability set the save action checks (custom roles and grants included).
   const admin = actorHasCapability(actor, CAPABILITIES.ADMIN_MANAGE);
   const forecasts = await getObjectiveForecasts(actor, rows.slice(0, 25));

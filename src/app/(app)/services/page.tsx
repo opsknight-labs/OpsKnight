@@ -196,7 +196,19 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   // Ranking reads three small fields per service, so the whole filtered set is ranked up to this bound.
   const ATTENTION_RANK_LIMIT = 20_000;
 
-  const [accessContext, teams, policies, matchingServices] = await Promise.all([
+  const active = {
+    status: { in: activeIncidentStatuses() },
+  };
+  const [
+    accessContext,
+    teams,
+    policies,
+    matchingServices,
+    aiEnabled,
+    operationalCount,
+    degradedCount,
+    criticalCount,
+  ] = await Promise.all([
     resolveAccessContext(actor),
     prisma.team.findMany({ where: teamReadWhere(actor), orderBy: { name: 'asc' } }),
     canCreateService
@@ -207,6 +219,29 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
         })
       : Promise.resolve([]),
     prisma.service.count({ where }),
+    getAiSettings()
+      .then(settings => settings.enabled)
+      .catch(() => false),
+    prisma.service.count({
+      where: { AND: [baseWhere, { incidents: { none: { AND: [incidentAccess, active] } } }] },
+    }),
+    prisma.service.count({
+      where: {
+        AND: [
+          baseWhere,
+          { incidents: { some: { AND: [incidentAccess, active] } } },
+          { incidents: { none: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
+        ],
+      },
+    }),
+    prisma.service.count({
+      where: {
+        AND: [
+          baseWhere,
+          { incidents: { some: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
+        ],
+      },
+    }),
   ]);
   // "Needs attention" ranks at most ATTENTION_RANK_LIMIT services, so page only over what was ranked.
   const totalFilteredItems =
@@ -425,25 +460,11 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   const { calculateActorSLAMetrics } = await import('@/lib/actor-metrics');
   const slaWindowDays = 30;
   const serviceIds = services.map(s => s.id);
-  const active = {
-    status: { in: activeIncidentStatuses() },
-  };
-  // Optional intelligence badges, SLA metrics, maintenance status, and health counts are independent.
-  const [
-    intelligenceBadges,
-    aiEnabled,
-    slaMetrics,
-    inMaintenance,
-    operationalCount,
-    degradedCount,
-    criticalCount,
-  ] = await Promise.all([
+  // Optional intelligence badges, SLA metrics, and maintenance status are independent.
+  const [intelligenceBadges, slaMetrics, inMaintenance] = await Promise.all([
     getServiceListBadges(serviceIds, actor).catch(
       () => ({}) as Awaited<ReturnType<typeof getServiceListBadges>>
     ),
-    getAiSettings()
-      .then(settings => settings.enabled)
-      .catch(() => false),
     calculateActorSLAMetrics(actor, {
       windowDays: slaWindowDays,
       includeActiveIncidents: true,
@@ -453,26 +474,6 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
       return null;
     }),
     findServicesInMaintenance(serviceIds),
-    prisma.service.count({
-      where: { AND: [baseWhere, { incidents: { none: { AND: [incidentAccess, active] } } }] },
-    }),
-    prisma.service.count({
-      where: {
-        AND: [
-          baseWhere,
-          { incidents: { some: { AND: [incidentAccess, active] } } },
-          { incidents: { none: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
-        ],
-      },
-    }),
-    prisma.service.count({
-      where: {
-        AND: [
-          baseWhere,
-          { incidents: { some: { AND: [incidentAccess, { ...active, urgency: 'HIGH' }] } } },
-        ],
-      },
-    }),
   ]);
   const slaServiceMap = new Map((slaMetrics?.serviceMetrics || []).map(s => [s.id, s]));
   const metricDataState = slaMetrics ? ('available' as const) : ('unavailable' as const);

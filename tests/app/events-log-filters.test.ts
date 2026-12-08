@@ -2,15 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import prisma from '@/lib/prisma';
 import EventLogsPage from '@/app/(app)/events/page';
 
-vi.mock('next-auth', () => ({ getServerSession: vi.fn().mockResolvedValue(null) }));
-vi.mock('@/lib/auth', () => ({ getAuthOptions: vi.fn().mockResolvedValue({}) }));
-vi.mock('@/lib/rbac', () => ({ assertAdmin: vi.fn() }));
+vi.mock('@/lib/rbac', () => ({
+  assertAdmin: vi.fn(),
+  getCurrentUser: vi.fn().mockResolvedValue({ timeZone: 'UTC' }),
+}));
 vi.mock('@/lib/access/server', () => ({ requirePageAccess: vi.fn() }));
 vi.mock('@/components/events/EventsListTable', () => ({ default: () => null }));
 vi.mock('@/lib/prisma', () => ({
   __esModule: true,
   default: {
-    user: { findUnique: vi.fn() },
     incidentEvent: { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]) },
     service: { findMany: vi.fn().mockResolvedValue([]) },
   },

@@ -6,9 +6,10 @@ const mocks = vi.hoisted(() => ({
   loadMcpRunbookReview: vi.fn(),
   runbookFind: vi.fn(),
 }));
-vi.mock('next-auth', () => ({ getServerSession: vi.fn(async () => null) }));
 vi.mock('next-auth/react', () => ({ signOut: vi.fn() }));
-vi.mock('@/lib/auth', () => ({ getAuthOptions: vi.fn(async () => ({})) }));
+vi.mock('@/lib/request-actor-context', () => ({
+  getRequestActorContext: vi.fn(async () => null),
+}));
 vi.mock('@/lib/rbac', () => ({
   getUserPermissions: vi.fn(async () => ({
     authenticated: true,

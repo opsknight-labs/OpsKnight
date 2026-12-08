@@ -110,7 +110,7 @@ test.describe.serial('noise-control builders', () => {
   }) => {
     // Validation, a 7-day replay, an axe scan and a save in one journey: more than the 60 s default.
     test.setTimeout(180_000);
-    await page.goto('/settings/intelligence/noise-controls');
+    await page.goto('/settings/intelligence/noise-controls#maintenance-windows');
     const form = page.getByRole('form', { name: 'New maintenance window' });
     await expect(form).toBeVisible();
 
@@ -133,7 +133,8 @@ test.describe.serial('noise-control builders', () => {
     await form
       .getByLabel('Ends (your time)')
       .fill(utcLocal(new Date(alertAt.getTime() + HOUR / 2)));
-    await form.getByLabel('Repeats').selectOption('weekly');
+    await form.getByLabel('Repeats').click();
+    await page.getByRole('option', { name: 'Every week on the start day' }).click();
     await expect(
       form.getByRole('list', { name: 'Upcoming occurrences' }).getByRole('listitem')
     ).toHaveCount(5);

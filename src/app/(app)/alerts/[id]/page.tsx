@@ -78,20 +78,24 @@ const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLow
 
 export default async function AlertReferencePage({ params }: { params: Promise<{ id: string }> }) {
   await requirePageAccess('/alerts/[id]');
-  const timeZone = getUserTimeZone(await getCurrentUser());
-  const { id } = await params;
+  const [user, { id }] = await Promise.all([getCurrentUser(), params]);
+  const timeZone = getUserTimeZone(user);
   let alert;
   let listed = null;
+  let aiStatus = null;
   let canCreateIncident = false;
   try {
     const actor = await getCurrentAuthorizationActor();
     canCreateIncident =
       hasCapability(actor.role, CAPABILITIES.INCIDENT_CREATE_ALL) ||
       hasCapability(actor.role, CAPABILITIES.INCIDENT_CREATE_SCOPED);
-    alert = await readAlertReference(actor, id);
-    // The alerts list also shows alerts that never opened an incident (held back by a noise control);
-    // those have no citation record, so they are read through the list's own scoped loader.
-    listed = await getListedAlert(actor, id);
+    [alert, listed, aiStatus] = await Promise.all([
+      readAlertReference(actor, id),
+      // The alerts list also shows alerts that never opened an incident (held back by a noise control);
+      // those have no citation record, so they are read through the list's own scoped loader.
+      getListedAlert(actor, id),
+      getAiPublicStatus().catch(() => null),
+    ]);
   } catch (error) {
     logger.error('[Intelligence] Alert source unavailable', {
       error: error instanceof Error ? error.message : 'unknown',
@@ -118,7 +122,6 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
   const payloadJson = alert?.payloadJson ?? null;
   const decision = listed?.decision ?? null;
   const payloadFields = summarizeAlertPayload(payloadJson);
-  const aiStatus = await getAiPublicStatus().catch(() => null);
 
   return (
     <article className="w-full space-y-4 sm:space-y-6">

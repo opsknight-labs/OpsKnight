@@ -85,7 +85,15 @@ export async function checkResponsiveIntegrity(
           if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') {
             return false;
           }
-          if (cur.classList.contains('sr-only')) return false;
+          if (
+            cur.classList.contains('sr-only') ||
+            ((style.clipPath === 'inset(50%)' || style.clip === 'rect(0px, 0px, 0px, 0px)') &&
+              style.overflow === 'hidden' &&
+              cur.getBoundingClientRect().width <= 1 &&
+              cur.getBoundingClientRect().height <= 1)
+          ) {
+            return false;
+          }
           cur = cur.parentElement;
         }
         const rect = el.getBoundingClientRect();
@@ -119,7 +127,9 @@ export async function checkResponsiveIntegrity(
         const centerY = rect.top + rect.height / 2;
         return [-1, 1].every(dx =>
           [-1, 1].every(dy => {
-            const hit = document.elementFromPoint(centerX + dx * 21, centerY + dy * 21);
+            const x = Math.min(Math.max(centerX + dx * 21, 0), viewportWidth - 1);
+            const y = Math.min(Math.max(centerY + dy * 21, 0), viewportHeight - 1);
+            const hit = document.elementFromPoint(x, y);
             return hit !== null && (hit === el || el.contains(hit));
           })
         );

@@ -335,6 +335,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     });
   const intelligenceAccessPromise = resolveServiceIntelligenceAccess(actor, id).catch(() => null);
   const aiStatusPromise = getAiPublicStatus().catch(() => null);
+  const opsHelpersPromise = opsHelpersOn().catch(() => false);
   const serviceNoiseModePromise: Promise<NoiseControlBadgeMode | null> = hasCapability(
     actor.role,
     CAPABILITIES.INTELLIGENCE_SUGGESTIONS_READ
@@ -393,12 +394,12 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           .count({ where: { serviceId: id, detachedAt: null } })
           .catch(() => undefined)
       : Promise.resolve(undefined);
-  const integrationPolicyScopeKeys =
+  const integrationPolicyScopeKeysPromise =
     canManageResponsePolicy && showsSection('integrations')
-      ? await prisma.integration
+      ? prisma.integration
           .findMany({ where: { serviceId: id }, select: { id: true } })
           .then(rows => rows.map(row => `integration:${row.id}`))
-      : [];
+      : Promise.resolve([] as string[]);
 
   const totalIncidentCount = onIncidentsTab
     ? await prisma.incident.count({ where: { AND: [incidentAccess, { serviceId: id }] } })
@@ -471,11 +472,13 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   }
 
   // Intelligence tab: offered only when AI is enabled and intelligence readers have data to view.
-  const [intelligenceAccess, aiPublicStatus, serviceNoiseMode] = await Promise.all([
-    intelligenceAccessPromise,
-    aiStatusPromise,
-    serviceNoiseModePromise,
-  ]);
+  const [intelligenceAccess, aiPublicStatus, serviceNoiseMode, integrationPolicyScopeKeys] =
+    await Promise.all([
+      intelligenceAccessPromise,
+      aiStatusPromise,
+      serviceNoiseModePromise,
+      integrationPolicyScopeKeysPromise,
+    ]);
   const aiEnabled = Boolean(aiPublicStatus?.aiEnabled);
   // A stale ?tab=intelligence link would otherwise select Overview without loading its content.
   if (activeTab === 'intelligence' && (!aiEnabled || !intelligenceAccess?.visible)) {
@@ -1188,7 +1191,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       : new Map<string, string | null>();
 
   const integrationHelpersOn =
-    aiEnabled && showsSection('integrations') && (await opsHelpersOn().catch(() => false));
+    aiEnabled && showsSection('integrations') && (await opsHelpersPromise);
 
   // --- SETTINGS: INGEST INTEGRATIONS ---
   const integrationsContent = (
@@ -1560,7 +1563,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     aiEnabled &&
     canManageService &&
     showsSection('response', 'lifecycle') &&
-    (await opsHelpersOn().catch(() => false)) ? (
+    (await opsHelpersPromise) ? (
       <OnDemandExplain
         variant="inline"
         label="Suggest targets from history"

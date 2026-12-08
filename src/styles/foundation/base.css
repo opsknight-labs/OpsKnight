@@ -173,8 +173,7 @@ select optgroup {
     background-image: none;
 }
 
-/* Fix dropdown text cutoff issue - ensure text is fully visible */
-select,
+/* Fix dropdown text cutoff issue - ensure opt-in custom selects stay unclipped */
 .ui-select,
 select.ui-select {
     line-height: 1.5 !important;
@@ -183,17 +182,12 @@ select.ui-select {
     box-sizing: border-box !important;
     vertical-align: middle !important;
     min-height: calc(1.5em + 1rem) !important;
-}
-
-.ui-select,
-select.ui-select {
     -webkit-appearance: none;
     appearance: none;
 }
 
 /* The !important above would otherwise beat the 44px touch-target rule in globals.css. */
 @media (hover: none) and (pointer: coarse) {
-    select,
     .ui-select,
     select.ui-select {
         min-height: 44px !important;
@@ -201,7 +195,8 @@ select.ui-select {
 }
 
 /* Ensure dropdown options have proper spacing */
-select option {
+.ui-select option,
+select.ui-select option {
     padding: 0.5rem 0.75rem !important;
     line-height: 1.5 !important;
     min-height: calc(1.5em + 1rem) !important;

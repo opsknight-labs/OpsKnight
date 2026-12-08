@@ -96,17 +96,25 @@ function RailLinkPendingIcon({ Icon, active }: { Icon: GroupedNavIcon; active: b
  */
 export function GroupedRailContainer({
   ariaLabel,
+  header,
   children,
   className,
 }: {
   ariaLabel: string;
+  /** Optional non-section link (such as a parent breadcrumb) rendered outside `<nav ariaLabel>`. */
+  header?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className={cn('hidden lg:sticky lg:top-4 lg:block', className)}>
-      <div className="space-y-3 rounded-xl border border-border bg-card p-2">{children}</div>
-    </nav>
+    <div className={cn('hidden lg:sticky lg:top-4 lg:block', className)}>
+      <div className="space-y-3 rounded-xl border border-border bg-card p-2">
+        {header}
+        <nav aria-label={ariaLabel} className="space-y-3">
+          {children}
+        </nav>
+      </div>
+    </div>
   );
 }
 

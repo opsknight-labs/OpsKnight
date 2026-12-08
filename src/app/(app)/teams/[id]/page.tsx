@@ -85,8 +85,7 @@ function plural(count: number, word: string, pluralWord = `${word}s`) {
 export default async function TeamDetailPage({ params, searchParams }: TeamDetailPageProps) {
   await requirePageAccess('/teams/[id]');
   await redirectWithoutIncidentRead();
-  const { id } = await params;
-  const query = await searchParams;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   try {
     await assertCanViewTeam(id);
   } catch (error) {
@@ -98,89 +97,94 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   }
 
   const activeStatuses = activeIncidentStatuses();
-  const [team, permissions, activeIncidentsCount] = await Promise.all([
-    prisma.team.findUnique({
-      where: { id },
-      include: {
-        teamLead: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            avatarUrl: true,
-            gender: true,
-          },
-        },
-        members: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-                status: true,
-                avatarUrl: true,
-                gender: true,
-              },
+  const [team, permissions, activeIncidentsCount, actor, viewer, helpersOn, aiStatus] =
+    await Promise.all([
+      prisma.team.findUnique({
+        where: { id },
+        include: {
+          teamLead: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              avatarUrl: true,
+              gender: true,
             },
-            // Where a membership comes from, so the roster can say so.
-            scimGrant: { select: { teamMemberId: true } },
-            oidcGrant: { select: { id: true } },
           },
-          orderBy: { role: 'asc' },
-        },
-        services: {
-          select: {
-            id: true,
-            name: true,
-            description: true,
-            status: true,
-            slaTier: true,
-            policy: {
-              select: {
-                id: true,
-                name: true,
-                steps: {
-                  orderBy: { stepOrder: 'asc' },
-                  select: {
-                    id: true,
-                    stepOrder: true,
-                    delayMinutes: true,
-                    targetType: true,
-                    notifyOnlyTeamLead: true,
-                    targetUser: { select: { id: true, name: true } },
-                    targetTeam: { select: { id: true, name: true } },
-                    targetSchedule: { select: { id: true, name: true } },
+          members: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  status: true,
+                  avatarUrl: true,
+                  gender: true,
+                },
+              },
+              // Where a membership comes from, so the roster can say so.
+              scimGrant: { select: { teamMemberId: true } },
+              oidcGrant: { select: { id: true } },
+            },
+            orderBy: { role: 'asc' },
+          },
+          services: {
+            select: {
+              id: true,
+              name: true,
+              description: true,
+              status: true,
+              slaTier: true,
+              policy: {
+                select: {
+                  id: true,
+                  name: true,
+                  steps: {
+                    orderBy: { stepOrder: 'asc' },
+                    select: {
+                      id: true,
+                      stepOrder: true,
+                      delayMinutes: true,
+                      targetType: true,
+                      notifyOnlyTeamLead: true,
+                      targetUser: { select: { id: true, name: true } },
+                      targetTeam: { select: { id: true, name: true } },
+                      targetSchedule: { select: { id: true, name: true } },
+                    },
+                  },
+                  _count: { select: { steps: true } },
+                },
+              },
+              _count: {
+                select: {
+                  incidents: {
+                    where: { status: { in: activeStatuses } },
                   },
                 },
-                _count: { select: { steps: true } },
-              },
-            },
-            _count: {
-              select: {
-                incidents: {
-                  where: { status: { in: activeStatuses } },
-                },
               },
             },
           },
-        },
-        _count: {
-          select: {
-            members: true,
-            services: true,
+          _count: {
+            select: {
+              members: true,
+              services: true,
+            },
           },
         },
-      },
-    }),
-    getUserPermissions(),
-    prisma.incident.count({
-      where: {
-        service: { teamId: id },
-        status: { in: ['OPEN', 'ACKNOWLEDGED'] },
-      },
-    }),
-  ]);
+      }),
+      getUserPermissions(),
+      prisma.incident.count({
+        where: {
+          service: { teamId: id },
+          status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+        },
+      }),
+      getCurrentAuthorizationActor(),
+      getCurrentUser(),
+      opsHelpersOn().catch(() => false),
+      getAiPublicStatus().catch(() => null),
+    ]);
 
   if (!team) {
     notFound();
@@ -206,12 +210,6 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const canAssignOwnerAdmin = permissions.isAdmin || isTeamOwner;
 
   const activeTab = query?.tab || 'overview';
-  const [actor, viewer, helpersOn, aiStatus] = await Promise.all([
-    getCurrentAuthorizationActor(),
-    getCurrentUser(),
-    opsHelpersOn().catch(() => false),
-    getAiPublicStatus().catch(() => null),
-  ]);
   const userTimeZone = getUserTimeZone(viewer);
   const canManageAi = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
 

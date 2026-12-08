@@ -9,6 +9,7 @@ import {
 } from './business-hours';
 import { incidentEventWhereFor } from './incident-event-classifier';
 import { acquireAdvisoryLock, LOCK_KEYS } from './db-locks';
+import { isRetryableTransactionError, TRANSACTION_MAX_ATTEMPTS } from './db-utils';
 import { resolveFrozenSlaTarget } from './metrics/domain/sla-target';
 import { capturedOrEffectiveElapsedMs, effectiveElapsedMs } from './metrics/domain/sla-clock';
 import { AUTO_RESOLVE_WINDOW_MINUTES } from './notification-noise/report';
@@ -24,6 +25,8 @@ import { AUTO_RESOLVE_WINDOW_MINUTES } from './notification-noise/report';
  * - Weekly rollups: Generated from daily rollups
  * - Monthly rollups: Generated from daily rollups
  */
+
+const ROLLUP_RETRY_DELAYS_MS = [50, 150, 300, 600];
 
 const ROLLUP_PAGE_SIZE = 1000;
 const ROLLUP_INCIDENT_SELECT = {
@@ -192,493 +195,515 @@ export async function generateDailyRollup(
   const businessHoursTimeZone = policyForTz.businessHoursTimeZone;
 
   try {
-    // Use transaction for atomic rollup generation. The advisory lock
-    // serializes against `cleanupOldRollups` so cleanup can't delete a
-    // row mid-write — see src/lib/db-locks.ts for the lock contract.
-    await prisma.$transaction(
-      async tx => {
-        await acquireAdvisoryLock(tx, LOCK_KEYS.ROLLUP_WRITE);
-        // Date-window cardinality varies from empty days to large backfills.
-        // A generic prepared plan can sort the entire day's history for every
-        // keyset page instead of seeking the ID cursor. Replan only this
-        // transaction using its actual bounds; SET LOCAL cannot leak through
-        // the pool into ingestion or later transactions.
-        await tx.$executeRaw`SET LOCAL plan_cache_mode = force_custom_plan`;
-        // Stream a fixed Serializable snapshot instead of retaining the whole day.
-        // Calculate metrics
-        let totalIncidents = 0;
-        let openIncidents = 0;
-        let acknowledgedIncidents = 0;
-        let resolvedIncidents = 0;
-        let highUrgencyIncidents = 0;
-        let mediumUrgencyIncidents = 0;
-        let lowUrgencyIncidents = 0;
-        let p1Incidents = 0;
-        let p2Incidents = 0;
-        let p3Incidents = 0;
-        let p4Incidents = 0;
-        let p5Incidents = 0;
-        let mttaSum = BigInt(0);
-        let mttaCount = 0;
-        let mttrSum = BigInt(0);
-        let mttrCount = 0;
-        let ackSlaMet = 0;
-        let ackSlaBreached = 0;
-        let ackSlaNotRequired = 0;
-        let autoResolvedBeforeAck = 0;
-        let manualResolvedWithoutAck = 0;
-        let sourceRecoveryAfterAckDeadline = 0;
-        let resolveSlaMet = 0;
-        let resolveSlaBreached = 0;
-        let afterHoursCount = 0;
-        let escalationEventCount = 0,
-          escalatedIncidentCount = 0;
-        let reopenEventCount = 0,
-          reopenedIncidentCount = 0;
-        let autoResolveEventCount = 0,
-          autoResolvedIncidentCount = 0;
+    // Retry Serializable conflicts/deadlocks (e.g., concurrent live incident updates or callers
+    // passing concurrency > 1 while contending on ROLLUP_WRITE) before failing the day.
+    const maxAttempts = Math.max(1, TRANSACTION_MAX_ATTEMPTS);
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        // Use transaction for atomic rollup generation. The advisory lock
+        // serializes against `cleanupOldRollups` so cleanup can't delete a
+        // row mid-write — see src/lib/db-locks.ts for the lock contract.
+        await prisma.$transaction(
+          async tx => {
+            await acquireAdvisoryLock(tx, LOCK_KEYS.ROLLUP_WRITE);
+            // Date-window cardinality varies from empty days to large backfills.
+            // A generic prepared plan can sort the entire day's history for every
+            // keyset page instead of seeking the ID cursor. Replan only this
+            // transaction using its actual bounds; SET LOCAL cannot leak through
+            // the pool into ingestion or later transactions.
+            await tx.$executeRaw`SET LOCAL plan_cache_mode = force_custom_plan`;
+            // Stream a fixed Serializable snapshot instead of retaining the whole day.
+            // Calculate metrics
+            let totalIncidents = 0;
+            let openIncidents = 0;
+            let acknowledgedIncidents = 0;
+            let resolvedIncidents = 0;
+            let highUrgencyIncidents = 0;
+            let mediumUrgencyIncidents = 0;
+            let lowUrgencyIncidents = 0;
+            let p1Incidents = 0;
+            let p2Incidents = 0;
+            let p3Incidents = 0;
+            let p4Incidents = 0;
+            let p5Incidents = 0;
+            let mttaSum = BigInt(0);
+            let mttaCount = 0;
+            let mttrSum = BigInt(0);
+            let mttrCount = 0;
+            let ackSlaMet = 0;
+            let ackSlaBreached = 0;
+            let ackSlaNotRequired = 0;
+            let autoResolvedBeforeAck = 0;
+            let manualResolvedWithoutAck = 0;
+            let sourceRecoveryAfterAckDeadline = 0;
+            let resolveSlaMet = 0;
+            let resolveSlaBreached = 0;
+            let afterHoursCount = 0;
+            let escalationEventCount = 0,
+              escalatedIncidentCount = 0;
+            let reopenEventCount = 0,
+              reopenedIncidentCount = 0;
+            let autoResolveEventCount = 0,
+              autoResolvedIncidentCount = 0;
 
-        // Per-priority sums for the IncidentMetricRollupByPriority side
-        // table. Accumulated alongside the aggregate sums so a single
-        // pass over `incidents` populates both. Empty (all zeros) means
-        // no incidents matched that priority — we still write the row
-        // so readers can distinguish "no priority data" from "no
-        // priority-N incidents this day".
-        type PrioritySums = {
-          incidents: number;
-          mttaSum: bigint;
-          mttaCount: number;
-          mttrSum: bigint;
-          mttrCount: number;
-          ackSlaMet: number;
-          ackSlaBreached: number;
-          ackSlaNotRequired: number;
-          autoResolvedBeforeAck: number;
-          manualResolvedWithoutAck: number;
-          sourceRecoveryAfterAckDeadline: number;
-          resolveSlaMet: number;
-          resolveSlaBreached: number;
-        };
-        const emptyPrioritySums = (): PrioritySums => ({
-          incidents: 0,
-          mttaSum: BigInt(0),
-          mttaCount: 0,
-          mttrSum: BigInt(0),
-          mttrCount: 0,
-          ackSlaMet: 0,
-          ackSlaBreached: 0,
-          ackSlaNotRequired: 0,
-          autoResolvedBeforeAck: 0,
-          manualResolvedWithoutAck: 0,
-          sourceRecoveryAfterAckDeadline: 0,
-          resolveSlaMet: 0,
-          resolveSlaBreached: 0,
-        });
-        const perPriority: Record<'P1' | 'P2' | 'P3' | 'P4' | 'P5', PrioritySums> = {
-          P1: emptyPrioritySums(),
-          P2: emptyPrioritySums(),
-          P3: emptyPrioritySums(),
-          P4: emptyPrioritySums(),
-          P5: emptyPrioritySums(),
-        };
-        const priorityKeyOf = (raw: string | null | undefined): keyof typeof perPriority | null => {
-          if (!raw) return null;
-          const s = raw.toUpperCase().trim();
-          const m = s.match(/^P?([1-5])$/);
-          return m ? (`P${m[1]}` as keyof typeof perPriority) : null;
-        };
-
-        const getPrioritySums = (bucket: keyof typeof perPriority | null) => {
-          switch (bucket) {
-            case 'P1':
-              return perPriority.P1;
-            case 'P2':
-              return perPriority.P2;
-            case 'P3':
-              return perPriority.P3;
-            case 'P4':
-              return perPriority.P4;
-            case 'P5':
-              return perPriority.P5;
-            default:
-              return null;
-          }
-        };
-
-        for await (const incidents of readRollupIncidentPages(tx, whereClause)) {
-          totalIncidents += incidents.length;
-          for (const incident of incidents) {
-            // Status counts
-            switch (incident.status) {
-              case 'OPEN':
-                openIncidents++;
-                break;
-              case 'ACKNOWLEDGED':
-                acknowledgedIncidents++;
-                break;
-              case 'RESOLVED':
-                resolvedIncidents++;
-                break;
-            }
-
-            // Urgency counts
-            switch (incident.urgency) {
-              case 'HIGH':
-                highUrgencyIncidents++;
-                break;
-              case 'MEDIUM':
-                mediumUrgencyIncidents++;
-                break;
-              case 'LOW':
-                lowUrgencyIncidents++;
-                break;
-            }
-
-            // Priority bucket (normalized to canonical "P1".."P5" or null
-            // for unprioritized incidents).
-            const priorityBucket = priorityKeyOf(incident.priority);
-            if (priorityBucket === 'P1') p1Incidents++;
-            else if (priorityBucket === 'P2') p2Incidents++;
-            else if (priorityBucket === 'P3') p3Incidents++;
-            else if (priorityBucket === 'P4') p4Incidents++;
-            else if (priorityBucket === 'P5') p5Incidents++;
-            const priorityRecord = getPrioritySums(priorityBucket);
-            if (priorityRecord) {
-              priorityRecord.incidents++;
-            }
-
-            const resolvedTime =
-              incident.resolvedAt ?? (incident.status === 'RESOLVED' ? incident.updatedAt : null);
-            const target = resolveFrozenSlaTarget({
-              ackTargetMs: incident.slaAckTargetMs,
-              resolveTargetMs: incident.slaResolveTargetMs,
-              source: incident.slaTargetSource,
-              capturedAt: incident.slaTargetCapturedAt,
+            // Per-priority sums for the IncidentMetricRollupByPriority side
+            // table. Accumulated alongside the aggregate sums so a single
+            // pass over `incidents` populates both. Empty (all zeros) means
+            // no incidents matched that priority — we still write the row
+            // so readers can distinguish "no priority data" from "no
+            // priority-N incidents this day".
+            type PrioritySums = {
+              incidents: number;
+              mttaSum: bigint;
+              mttaCount: number;
+              mttrSum: bigint;
+              mttrCount: number;
+              ackSlaMet: number;
+              ackSlaBreached: number;
+              ackSlaNotRequired: number;
+              autoResolvedBeforeAck: number;
+              manualResolvedWithoutAck: number;
+              sourceRecoveryAfterAckDeadline: number;
+              resolveSlaMet: number;
+              resolveSlaBreached: number;
+            };
+            const emptyPrioritySums = (): PrioritySums => ({
+              incidents: 0,
+              mttaSum: BigInt(0),
+              mttaCount: 0,
+              mttrSum: BigInt(0),
+              mttrCount: 0,
+              ackSlaMet: 0,
+              ackSlaBreached: 0,
+              ackSlaNotRequired: 0,
+              autoResolvedBeforeAck: 0,
+              manualResolvedWithoutAck: 0,
+              sourceRecoveryAfterAckDeadline: 0,
+              resolveSlaMet: 0,
+              resolveSlaBreached: 0,
             });
-            const elapsedAt = (evaluationAt: Date) =>
-              effectiveElapsedMs({
-                startedAt: incident.createdAt,
-                evaluationAt,
-                pauses: incident.slaPauses,
-              });
-            const ackElapsedAt = (evaluationAt: Date) =>
-              capturedOrEffectiveElapsedMs({
-                capturedElapsedMs: incident.slaAckElapsedMs,
-                startedAt: incident.createdAt,
-                evaluationAt,
-                pauses: incident.slaPauses,
-              });
-            const resolveElapsedAt = (evaluationAt: Date) =>
-              capturedOrEffectiveElapsedMs({
-                capturedElapsedMs: incident.slaResolveElapsedMs,
-                startedAt: incident.createdAt,
-                evaluationAt,
-                pauses: incident.slaPauses,
-              });
+            const perPriority: Record<'P1' | 'P2' | 'P3' | 'P4' | 'P5', PrioritySums> = {
+              P1: emptyPrioritySums(),
+              P2: emptyPrioritySums(),
+              P3: emptyPrioritySums(),
+              P4: emptyPrioritySums(),
+              P5: emptyPrioritySums(),
+            };
+            const priorityKeyOf = (
+              raw: string | null | undefined
+            ): keyof typeof perPriority | null => {
+              if (!raw) return null;
+              const s = raw.toUpperCase().trim();
+              const m = s.match(/^P?([1-5])$/);
+              return m ? (`P${m[1]}` as keyof typeof perPriority) : null;
+            };
 
-            // MTTA calculation
-            if (incident.acknowledgedAt || incident.slaAckElapsedMs !== null) {
-              const mtta = ackElapsedAt(incident.acknowledgedAt ?? incident.createdAt);
-              if (mtta >= 0) {
-                mttaSum += BigInt(mtta);
-                mttaCount++;
+            const getPrioritySums = (bucket: keyof typeof perPriority | null) => {
+              switch (bucket) {
+                case 'P1':
+                  return perPriority.P1;
+                case 'P2':
+                  return perPriority.P2;
+                case 'P3':
+                  return perPriority.P3;
+                case 'P4':
+                  return perPriority.P4;
+                case 'P5':
+                  return perPriority.P5;
+                default:
+                  return null;
+              }
+            };
 
-                const ackMet = target ? mtta <= target.ackTargetMs : null;
-                if (ackMet === true) ackSlaMet++;
-                else if (ackMet === false) ackSlaBreached++;
+            for await (const incidents of readRollupIncidentPages(tx, whereClause)) {
+              totalIncidents += incidents.length;
+              for (const incident of incidents) {
+                // Status counts
+                switch (incident.status) {
+                  case 'OPEN':
+                    openIncidents++;
+                    break;
+                  case 'ACKNOWLEDGED':
+                    acknowledgedIncidents++;
+                    break;
+                  case 'RESOLVED':
+                    resolvedIncidents++;
+                    break;
+                }
 
+                // Urgency counts
+                switch (incident.urgency) {
+                  case 'HIGH':
+                    highUrgencyIncidents++;
+                    break;
+                  case 'MEDIUM':
+                    mediumUrgencyIncidents++;
+                    break;
+                  case 'LOW':
+                    lowUrgencyIncidents++;
+                    break;
+                }
+
+                // Priority bucket (normalized to canonical "P1".."P5" or null
+                // for unprioritized incidents).
+                const priorityBucket = priorityKeyOf(incident.priority);
+                if (priorityBucket === 'P1') p1Incidents++;
+                else if (priorityBucket === 'P2') p2Incidents++;
+                else if (priorityBucket === 'P3') p3Incidents++;
+                else if (priorityBucket === 'P4') p4Incidents++;
+                else if (priorityBucket === 'P5') p5Incidents++;
+                const priorityRecord = getPrioritySums(priorityBucket);
                 if (priorityRecord) {
-                  priorityRecord.mttaSum += BigInt(mtta);
-                  priorityRecord.mttaCount++;
-                  if (ackMet === true) priorityRecord.ackSlaMet++;
-                  else if (ackMet === false) priorityRecord.ackSlaBreached++;
+                  priorityRecord.incidents++;
+                }
+
+                const resolvedTime =
+                  incident.resolvedAt ??
+                  (incident.status === 'RESOLVED' ? incident.updatedAt : null);
+                const target = resolveFrozenSlaTarget({
+                  ackTargetMs: incident.slaAckTargetMs,
+                  resolveTargetMs: incident.slaResolveTargetMs,
+                  source: incident.slaTargetSource,
+                  capturedAt: incident.slaTargetCapturedAt,
+                });
+                const elapsedAt = (evaluationAt: Date) =>
+                  effectiveElapsedMs({
+                    startedAt: incident.createdAt,
+                    evaluationAt,
+                    pauses: incident.slaPauses,
+                  });
+                const ackElapsedAt = (evaluationAt: Date) =>
+                  capturedOrEffectiveElapsedMs({
+                    capturedElapsedMs: incident.slaAckElapsedMs,
+                    startedAt: incident.createdAt,
+                    evaluationAt,
+                    pauses: incident.slaPauses,
+                  });
+                const resolveElapsedAt = (evaluationAt: Date) =>
+                  capturedOrEffectiveElapsedMs({
+                    capturedElapsedMs: incident.slaResolveElapsedMs,
+                    startedAt: incident.createdAt,
+                    evaluationAt,
+                    pauses: incident.slaPauses,
+                  });
+
+                // MTTA calculation
+                if (incident.acknowledgedAt || incident.slaAckElapsedMs !== null) {
+                  const mtta = ackElapsedAt(incident.acknowledgedAt ?? incident.createdAt);
+                  if (mtta >= 0) {
+                    mttaSum += BigInt(mtta);
+                    mttaCount++;
+
+                    const ackMet = target ? mtta <= target.ackTargetMs : null;
+                    if (ackMet === true) ackSlaMet++;
+                    else if (ackMet === false) ackSlaBreached++;
+
+                    if (priorityRecord) {
+                      priorityRecord.mttaSum += BigInt(mtta);
+                      priorityRecord.mttaCount++;
+                      if (ackMet === true) priorityRecord.ackSlaMet++;
+                      else if (ackMet === false) priorityRecord.ackSlaBreached++;
+                    }
+                  }
+                } else if (target && incident.status === 'RESOLVED' && resolvedTime) {
+                  const recoveryElapsed = resolveElapsedAt(resolvedTime);
+                  const timelySourceRecovery =
+                    incident.resolutionKind === 'SOURCE_RECOVERY' &&
+                    recoveryElapsed <= target.ackTargetMs;
+                  if (timelySourceRecovery) {
+                    ackSlaNotRequired++;
+                    autoResolvedBeforeAck++;
+                    if (priorityRecord) {
+                      priorityRecord.ackSlaNotRequired++;
+                      priorityRecord.autoResolvedBeforeAck++;
+                    }
+                  } else {
+                    ackSlaBreached++;
+                    if (incident.resolutionKind === 'SOURCE_RECOVERY') {
+                      sourceRecoveryAfterAckDeadline++;
+                      if (priorityRecord) priorityRecord.sourceRecoveryAfterAckDeadline++;
+                    } else {
+                      manualResolvedWithoutAck++;
+                      if (priorityRecord) priorityRecord.manualResolvedWithoutAck++;
+                    }
+                    if (priorityRecord) priorityRecord.ackSlaBreached++;
+                  }
+                } else if (target && incident.status !== 'RESOLVED') {
+                  const snapshotTime = Math.min(Date.now(), nextDayStart.getTime());
+                  const elapsed = elapsedAt(new Date(snapshotTime));
+                  if (elapsed > target.ackTargetMs) {
+                    ackSlaBreached++;
+                    if (priorityRecord) priorityRecord.ackSlaBreached++;
+                  }
+                }
+
+                // MTTR calculation
+                if (incident.status === 'RESOLVED' && resolvedTime) {
+                  const mttr = resolveElapsedAt(resolvedTime);
+                  if (mttr >= 0) {
+                    mttrSum += BigInt(mttr);
+                    mttrCount++;
+
+                    const resolveMet = target ? mttr <= target.resolveTargetMs : null;
+                    if (resolveMet === true) resolveSlaMet++;
+                    else if (resolveMet === false) resolveSlaBreached++;
+
+                    if (priorityRecord) {
+                      priorityRecord.mttrSum += BigInt(mttr);
+                      priorityRecord.mttrCount++;
+                      if (resolveMet === true) priorityRecord.resolveSlaMet++;
+                      else if (resolveMet === false) priorityRecord.resolveSlaBreached++;
+                    }
+                  }
+                } else if (target && incident.status !== 'RESOLVED') {
+                  const snapshotTime = Math.min(Date.now(), nextDayStart.getTime());
+                  const elapsed = elapsedAt(new Date(snapshotTime));
+                  if (elapsed > target.resolveTargetMs) {
+                    resolveSlaBreached++;
+                    if (priorityRecord) priorityRecord.resolveSlaBreached++;
+                  }
+                }
+
+                // After-hours classification.
+                //
+                // Uses the tenant-configured `businessHoursTimeZone` (defaults
+                // to UTC) so this matches the live aggregate path
+                // (`calculateDbAggregateMetrics`) and the in-memory classifier
+                // in `sla-server.ts`. All three paths must agree on the same
+                // incident's classification or rollup/live numbers diverge.
+                if (
+                  isIncidentAfterHours(
+                    incident.createdAt,
+                    businessHoursTimeZone,
+                    DEFAULT_BUSINESS_HOURS_START,
+                    DEFAULT_BUSINESS_HOURS_END
+                  )
+                ) {
+                  afterHoursCount++;
                 }
               }
-            } else if (target && incident.status === 'RESOLVED' && resolvedTime) {
-              const recoveryElapsed = resolveElapsedAt(resolvedTime);
-              const timelySourceRecovery =
-                incident.resolutionKind === 'SOURCE_RECOVERY' &&
-                recoveryElapsed <= target.ackTargetMs;
-              if (timelySourceRecovery) {
-                ackSlaNotRequired++;
-                autoResolvedBeforeAck++;
-                if (priorityRecord) {
-                  priorityRecord.ackSlaNotRequired++;
-                  priorityRecord.autoResolvedBeforeAck++;
-                }
-              } else {
-                ackSlaBreached++;
-                if (incident.resolutionKind === 'SOURCE_RECOVERY') {
-                  sourceRecoveryAfterAckDeadline++;
-                  if (priorityRecord) priorityRecord.sourceRecoveryAfterAckDeadline++;
-                } else {
-                  manualResolvedWithoutAck++;
-                  if (priorityRecord) priorityRecord.manualResolvedWithoutAck++;
-                }
-                if (priorityRecord) priorityRecord.ackSlaBreached++;
-              }
-            } else if (target && incident.status !== 'RESOLVED') {
-              const snapshotTime = Math.min(Date.now(), nextDayStart.getTime());
-              const elapsed = elapsedAt(new Date(snapshotTime));
-              if (elapsed > target.ackTargetMs) {
-                ackSlaBreached++;
-                if (priorityRecord) priorityRecord.ackSlaBreached++;
-              }
+
+              // The typed/legacy classifier and lifetime event semantics stay the
+              // same. Group in PostgreSQL so event storms do not create unbounded
+              // JS arrays; each incident belongs to exactly one keyset page.
+              const incidentIds = incidents.map(incident => incident.id);
+              const [escalations, reopens, autoResolves] = await Promise.all(
+                (['ESCALATED', 'REOPENED', 'AUTO_RESOLVED'] as const).map(kind =>
+                  tx.incidentEvent.groupBy({
+                    by: ['incidentId'],
+                    where: { incidentId: { in: incidentIds }, ...incidentEventWhereFor(kind) },
+                    _count: { _all: true },
+                  })
+                )
+              );
+              escalationEventCount += escalations.reduce((sum, row) => sum + row._count._all, 0);
+              escalatedIncidentCount += escalations.length;
+              reopenEventCount += reopens.reduce((sum, row) => sum + row._count._all, 0);
+              reopenedIncidentCount += reopens.length;
+              autoResolveEventCount += autoResolves.reduce((sum, row) => sum + row._count._all, 0);
+              autoResolvedIncidentCount += autoResolves.length;
             }
+            // Preserve the established alert scope independently of paging.
+            const alertCount = totalIncidents
+              ? await tx.alert.count({
+                  where: {
+                    createdAt: { gte: dayStart, lt: nextDayStart },
+                    ...(serviceId ? { serviceId } : {}),
+                  },
+                })
+              : 0;
+            // Compatibility aliases retain their historic event-throughput meaning.
+            const escalationCount = escalationEventCount;
+            const reopenCount = reopenEventCount;
+            const autoResolveCount = autoResolveEventCount;
 
-            // MTTR calculation
-            if (incident.status === 'RESOLVED' && resolvedTime) {
-              const mttr = resolveElapsedAt(resolvedTime);
-              if (mttr >= 0) {
-                mttrSum += BigInt(mttr);
-                mttrCount++;
-
-                const resolveMet = target ? mttr <= target.resolveTargetMs : null;
-                if (resolveMet === true) resolveSlaMet++;
-                else if (resolveMet === false) resolveSlaBreached++;
-
-                if (priorityRecord) {
-                  priorityRecord.mttrSum += BigInt(mttr);
-                  priorityRecord.mttrCount++;
-                  if (resolveMet === true) priorityRecord.resolveSlaMet++;
-                  else if (resolveMet === false) priorityRecord.resolveSlaBreached++;
-                }
-              }
-            } else if (target && incident.status !== 'RESOLVED') {
-              const snapshotTime = Math.min(Date.now(), nextDayStart.getTime());
-              const elapsed = elapsedAt(new Date(snapshotTime));
-              if (elapsed > target.resolveTargetMs) {
-                resolveSlaBreached++;
-                if (priorityRecord) priorityRecord.resolveSlaBreached++;
-              }
-            }
-
-            // After-hours classification.
-            //
-            // Uses the tenant-configured `businessHoursTimeZone` (defaults
-            // to UTC) so this matches the live aggregate path
-            // (`calculateDbAggregateMetrics`) and the in-memory classifier
-            // in `sla-server.ts`. All three paths must agree on the same
-            // incident's classification or rollup/live numbers diverge.
-            if (
-              isIncidentAfterHours(
-                incident.createdAt,
-                businessHoursTimeZone,
-                DEFAULT_BUSINESS_HOURS_START,
-                DEFAULT_BUSINESS_HOURS_END
-              )
-            ) {
-              afterHoursCount++;
-            }
-          }
-
-          // The typed/legacy classifier and lifetime event semantics stay the
-          // same. Group in PostgreSQL so event storms do not create unbounded
-          // JS arrays; each incident belongs to exactly one keyset page.
-          const incidentIds = incidents.map(incident => incident.id);
-          const [escalations, reopens, autoResolves] = await Promise.all(
-            (['ESCALATED', 'REOPENED', 'AUTO_RESOLVED'] as const).map(kind =>
-              tx.incidentEvent.groupBy({
-                by: ['incidentId'],
-                where: { incidentId: { in: incidentIds }, ...incidentEventWhereFor(kind) },
-                _count: { _all: true },
-              })
-            )
-          );
-          escalationEventCount += escalations.reduce((sum, row) => sum + row._count._all, 0);
-          escalatedIncidentCount += escalations.length;
-          reopenEventCount += reopens.reduce((sum, row) => sum + row._count._all, 0);
-          reopenedIncidentCount += reopens.length;
-          autoResolveEventCount += autoResolves.reduce((sum, row) => sum + row._count._all, 0);
-          autoResolvedIncidentCount += autoResolves.length;
-        }
-        // Preserve the established alert scope independently of paging.
-        const alertCount = totalIncidents
-          ? await tx.alert.count({
+            // Upsert the rollup - use a unique approach since composite key has nullable fields
+            const existingRollup = await tx.incidentMetricRollup.findFirst({
               where: {
-                createdAt: { gte: dayStart, lt: nextDayStart },
-                ...(serviceId ? { serviceId } : {}),
-              },
-            })
-          : 0;
-        // Compatibility aliases retain their historic event-throughput meaning.
-        const escalationCount = escalationEventCount;
-        const reopenCount = reopenEventCount;
-        const autoResolveCount = autoResolveEventCount;
-
-        // Upsert the rollup - use a unique approach since composite key has nullable fields
-        const existingRollup = await tx.incidentMetricRollup.findFirst({
-          where: {
-            date: dayStart,
-            granularity: 'daily',
-            serviceId: serviceId ?? null,
-            teamId: teamId ?? null,
-          },
-        });
-
-        let rollupId: string;
-        if (existingRollup) {
-          rollupId = existingRollup.id;
-          await tx.incidentMetricRollup.update({
-            where: { id: existingRollup.id },
-            data: {
-              totalIncidents,
-              openIncidents,
-              acknowledgedIncidents,
-              resolvedIncidents,
-              highUrgencyIncidents,
-              mediumUrgencyIncidents,
-              lowUrgencyIncidents,
-              p1Incidents,
-              p2Incidents,
-              p3Incidents,
-              p4Incidents,
-              p5Incidents,
-              mttaSum,
-              mttaCount,
-              mttrSum,
-              mttrCount,
-              ackSlaMet,
-              ackSlaBreached,
-              ackSlaNotRequired,
-              autoResolvedBeforeAck,
-              manualResolvedWithoutAck,
-              sourceRecoveryAfterAckDeadline,
-              resolveSlaMet,
-              resolveSlaBreached,
-              escalationCount,
-              escalationEventCount,
-              escalatedIncidentCount,
-              reopenCount,
-              reopenEventCount,
-              reopenedIncidentCount,
-              autoResolveCount,
-              autoResolveEventCount,
-              autoResolvedIncidentCount,
-              alertCount,
-              afterHoursCount,
-            },
-          });
-        } else {
-          const created = await tx.incidentMetricRollup.create({
-            data: {
-              date: dayStart,
-              granularity: 'daily',
-              serviceId: serviceId ?? null,
-              teamId: teamId ?? null,
-              totalIncidents,
-              openIncidents,
-              acknowledgedIncidents,
-              resolvedIncidents,
-              highUrgencyIncidents,
-              mediumUrgencyIncidents,
-              lowUrgencyIncidents,
-              p1Incidents,
-              p2Incidents,
-              p3Incidents,
-              p4Incidents,
-              p5Incidents,
-              mttaSum,
-              mttaCount,
-              mttrSum,
-              mttrCount,
-              ackSlaMet,
-              ackSlaBreached,
-              ackSlaNotRequired,
-              autoResolvedBeforeAck,
-              manualResolvedWithoutAck,
-              sourceRecoveryAfterAckDeadline,
-              resolveSlaMet,
-              resolveSlaBreached,
-              escalationCount,
-              escalationEventCount,
-              escalatedIncidentCount,
-              reopenCount,
-              reopenEventCount,
-              reopenedIncidentCount,
-              autoResolveCount,
-              autoResolveEventCount,
-              autoResolvedIncidentCount,
-              alertCount,
-              afterHoursCount,
-            },
-          });
-          rollupId = created.id;
-        }
-
-        // Upsert the per-priority side rows. One row per P1..P5 bucket.
-        // Always writing all 5 rows (even all-zero) lets readers
-        // distinguish "no priority data for this rollup yet" (no rows)
-        // from "no incidents in this priority on this day" (row with
-        // zeros). Tolerates the side table not existing (e.g., pre-
-        // migration) by wrapping in try/catch — readers fall back to
-        // aggregate-only when per-priority rows aren't found.
-        try {
-          for (const priority of ['P1', 'P2', 'P3', 'P4', 'P5'] as const) {
-            const sums = getPrioritySums(priority)!;
-            await tx.incidentMetricRollupByPriority.upsert({
-              where: { rollupId_priority: { rollupId, priority } },
-              create: {
-                rollupId,
-                priority,
-                incidents: sums.incidents,
-                mttaSum: sums.mttaSum,
-                mttaCount: sums.mttaCount,
-                mttrSum: sums.mttrSum,
-                mttrCount: sums.mttrCount,
-                ackSlaMet: sums.ackSlaMet,
-                ackSlaBreached: sums.ackSlaBreached,
-                ackSlaNotRequired: sums.ackSlaNotRequired,
-                autoResolvedBeforeAck: sums.autoResolvedBeforeAck,
-                manualResolvedWithoutAck: sums.manualResolvedWithoutAck,
-                sourceRecoveryAfterAckDeadline: sums.sourceRecoveryAfterAckDeadline,
-                resolveSlaMet: sums.resolveSlaMet,
-                resolveSlaBreached: sums.resolveSlaBreached,
-              },
-              update: {
-                incidents: sums.incidents,
-                mttaSum: sums.mttaSum,
-                mttaCount: sums.mttaCount,
-                mttrSum: sums.mttrSum,
-                mttrCount: sums.mttrCount,
-                ackSlaMet: sums.ackSlaMet,
-                ackSlaBreached: sums.ackSlaBreached,
-                ackSlaNotRequired: sums.ackSlaNotRequired,
-                autoResolvedBeforeAck: sums.autoResolvedBeforeAck,
-                manualResolvedWithoutAck: sums.manualResolvedWithoutAck,
-                sourceRecoveryAfterAckDeadline: sums.sourceRecoveryAfterAckDeadline,
-                resolveSlaMet: sums.resolveSlaMet,
-                resolveSlaBreached: sums.resolveSlaBreached,
+                date: dayStart,
+                granularity: 'daily',
+                serviceId: serviceId ?? null,
+                teamId: teamId ?? null,
               },
             });
-          }
-        } catch (perPriorityErr) {
-          // Pre-migration deploy (side table doesn't exist yet) — log
-          // and continue. The main rollup is already written; readers
-          // fall back to aggregate-only lifecycle in that case.
-          logger.warn(
-            '[MetricRollup] Per-priority rollup write failed (likely pre-migration); skipping',
-            {
-              error:
-                perPriorityErr instanceof Error ? perPriorityErr.message : String(perPriorityErr),
-              date: dayStart.toISOString(),
-              rollupId,
-            }
-          );
-        }
 
-        logger.info('[MetricRollup] Daily rollup generated', {
-          date: dayStart.toISOString(),
-          serviceId,
-          teamId,
-          totalIncidents,
-        });
-      },
-      {
-        timeout: 30000, // 30 second timeout for large datasets
-        isolationLevel: 'Serializable' as const, // Prevent concurrent conflicts
+            let rollupId: string;
+            if (existingRollup) {
+              rollupId = existingRollup.id;
+              await tx.incidentMetricRollup.update({
+                where: { id: existingRollup.id },
+                data: {
+                  totalIncidents,
+                  openIncidents,
+                  acknowledgedIncidents,
+                  resolvedIncidents,
+                  highUrgencyIncidents,
+                  mediumUrgencyIncidents,
+                  lowUrgencyIncidents,
+                  p1Incidents,
+                  p2Incidents,
+                  p3Incidents,
+                  p4Incidents,
+                  p5Incidents,
+                  mttaSum,
+                  mttaCount,
+                  mttrSum,
+                  mttrCount,
+                  ackSlaMet,
+                  ackSlaBreached,
+                  ackSlaNotRequired,
+                  autoResolvedBeforeAck,
+                  manualResolvedWithoutAck,
+                  sourceRecoveryAfterAckDeadline,
+                  resolveSlaMet,
+                  resolveSlaBreached,
+                  escalationCount,
+                  escalationEventCount,
+                  escalatedIncidentCount,
+                  reopenCount,
+                  reopenEventCount,
+                  reopenedIncidentCount,
+                  autoResolveCount,
+                  autoResolveEventCount,
+                  autoResolvedIncidentCount,
+                  alertCount,
+                  afterHoursCount,
+                },
+              });
+            } else {
+              const created = await tx.incidentMetricRollup.create({
+                data: {
+                  date: dayStart,
+                  granularity: 'daily',
+                  serviceId: serviceId ?? null,
+                  teamId: teamId ?? null,
+                  totalIncidents,
+                  openIncidents,
+                  acknowledgedIncidents,
+                  resolvedIncidents,
+                  highUrgencyIncidents,
+                  mediumUrgencyIncidents,
+                  lowUrgencyIncidents,
+                  p1Incidents,
+                  p2Incidents,
+                  p3Incidents,
+                  p4Incidents,
+                  p5Incidents,
+                  mttaSum,
+                  mttaCount,
+                  mttrSum,
+                  mttrCount,
+                  ackSlaMet,
+                  ackSlaBreached,
+                  ackSlaNotRequired,
+                  autoResolvedBeforeAck,
+                  manualResolvedWithoutAck,
+                  sourceRecoveryAfterAckDeadline,
+                  resolveSlaMet,
+                  resolveSlaBreached,
+                  escalationCount,
+                  escalationEventCount,
+                  escalatedIncidentCount,
+                  reopenCount,
+                  reopenEventCount,
+                  reopenedIncidentCount,
+                  autoResolveCount,
+                  autoResolveEventCount,
+                  autoResolvedIncidentCount,
+                  alertCount,
+                  afterHoursCount,
+                },
+              });
+              rollupId = created.id;
+            }
+
+            // Upsert the per-priority side rows. One row per P1..P5 bucket.
+            // Always writing all 5 rows (even all-zero) lets readers
+            // distinguish "no priority data for this rollup yet" (no rows)
+            // from "no incidents in this priority on this day" (row with
+            // zeros). Tolerates the side table not existing (e.g., pre-
+            // migration) by wrapping in try/catch — readers fall back to
+            // aggregate-only when per-priority rows aren't found.
+            try {
+              for (const priority of ['P1', 'P2', 'P3', 'P4', 'P5'] as const) {
+                const sums = getPrioritySums(priority)!;
+                await tx.incidentMetricRollupByPriority.upsert({
+                  where: { rollupId_priority: { rollupId, priority } },
+                  create: {
+                    rollupId,
+                    priority,
+                    incidents: sums.incidents,
+                    mttaSum: sums.mttaSum,
+                    mttaCount: sums.mttaCount,
+                    mttrSum: sums.mttrSum,
+                    mttrCount: sums.mttrCount,
+                    ackSlaMet: sums.ackSlaMet,
+                    ackSlaBreached: sums.ackSlaBreached,
+                    ackSlaNotRequired: sums.ackSlaNotRequired,
+                    autoResolvedBeforeAck: sums.autoResolvedBeforeAck,
+                    manualResolvedWithoutAck: sums.manualResolvedWithoutAck,
+                    sourceRecoveryAfterAckDeadline: sums.sourceRecoveryAfterAckDeadline,
+                    resolveSlaMet: sums.resolveSlaMet,
+                    resolveSlaBreached: sums.resolveSlaBreached,
+                  },
+                  update: {
+                    incidents: sums.incidents,
+                    mttaSum: sums.mttaSum,
+                    mttaCount: sums.mttaCount,
+                    mttrSum: sums.mttrSum,
+                    mttrCount: sums.mttrCount,
+                    ackSlaMet: sums.ackSlaMet,
+                    ackSlaBreached: sums.ackSlaBreached,
+                    ackSlaNotRequired: sums.ackSlaNotRequired,
+                    autoResolvedBeforeAck: sums.autoResolvedBeforeAck,
+                    manualResolvedWithoutAck: sums.manualResolvedWithoutAck,
+                    sourceRecoveryAfterAckDeadline: sums.sourceRecoveryAfterAckDeadline,
+                    resolveSlaMet: sums.resolveSlaMet,
+                    resolveSlaBreached: sums.resolveSlaBreached,
+                  },
+                });
+              }
+            } catch (perPriorityErr) {
+              // Pre-migration deploy (side table doesn't exist yet) — log
+              // and continue. The main rollup is already written; readers
+              // fall back to aggregate-only lifecycle in that case.
+              logger.warn(
+                '[MetricRollup] Per-priority rollup write failed (likely pre-migration); skipping',
+                {
+                  error:
+                    perPriorityErr instanceof Error
+                      ? perPriorityErr.message
+                      : String(perPriorityErr),
+                  date: dayStart.toISOString(),
+                  rollupId,
+                }
+              );
+            }
+
+            logger.info('[MetricRollup] Daily rollup generated', {
+              date: dayStart.toISOString(),
+              serviceId,
+              teamId,
+              totalIncidents,
+            });
+          },
+          {
+            maxWait: 10000,
+            timeout: 30000, // 30 second timeout for large datasets
+            isolationLevel: 'Serializable' as const, // Prevent concurrent conflicts
+          }
+        );
+        return;
+      } catch (txError) {
+        if (attempt < maxAttempts - 1 && isRetryableTransactionError(txError)) {
+          const baseDelay =
+            ROLLUP_RETRY_DELAYS_MS[Math.min(attempt, ROLLUP_RETRY_DELAYS_MS.length - 1)];
+          await new Promise(resolve => setTimeout(resolve, baseDelay + Math.random() * baseDelay));
+          continue;
+        }
+        throw txError;
       }
-    );
+    }
   } catch (error) {
     logger.error('[MetricRollup] Failed to generate daily rollup', {
       error,
@@ -693,12 +718,12 @@ export async function generateDailyRollup(
 /**
  * Generates rollups for all services for a given date.
  *
- * Performance: per-service rollups are generated with bounded
- * concurrency (default 5) so a tenant with 50+ services doesn't
- * serialize through a single Prisma connection. The global rollup
- * runs first so it's always present even if some per-service
- * rollups fail. The global row is the completeness marker and is removed after
- * a partial run so gap detection retries the day instead of reporting it complete.
+ * Concurrency defaults to 1 because `generateDailyRollup` acquires the global
+ * `LOCK_KEYS.ROLLUP_WRITE` advisory lock inside a `Serializable` transaction;
+ * running multiple workers simultaneously would open overlapping snapshots before
+ * acquiring the lock and cause PostgreSQL serialization conflicts. The global row
+ * is the completeness marker and is removed after a partial run so gap detection
+ * retries the day instead of reporting it complete.
  *
  * Failure handling: each per-service rollup is wrapped so one
  * service failing doesn't abort the others. Aggregate success/failure
@@ -709,7 +734,7 @@ export async function generateAllDailyRollups(
   options: { concurrency?: number } = {}
 ): Promise<{ services: number; successes: number; failures: number; durationMs: number }> {
   const { default: prisma } = await import('./prisma');
-  const concurrency = Math.max(1, Math.min(options.concurrency ?? 5, 16));
+  const concurrency = Math.max(1, Math.min(options.concurrency ?? 1, 16));
   const started = Date.now();
 
   // Global rollup first (no service/team filter).

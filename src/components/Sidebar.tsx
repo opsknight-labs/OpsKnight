@@ -620,7 +620,7 @@ export default function Sidebar({
               onClick={() => toggleSection(sectionKey)}
               aria-expanded={open}
               aria-controls={listId}
-              className="group/section flex w-full min-h-6 items-center gap-1.5 mb-1 px-2.5 rounded-md hover:bg-white/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/30"
+              className="group/section flex w-full min-h-6 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 items-center gap-1.5 mb-1 px-2.5 rounded-md hover:bg-white/[0.05] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/30"
             >
               {heading}
               <ChevronDown

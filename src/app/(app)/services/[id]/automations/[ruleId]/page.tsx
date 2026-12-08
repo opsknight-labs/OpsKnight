@@ -100,12 +100,19 @@ export default async function AutomationRulePage({
   await requirePageAccess('/services/[id]/automations/[ruleId]');
   const [rawParams, resolvedSearch] = await Promise.all([params, searchParams]);
   const input = z.object({ id: z.string().cuid(), ruleId: z.string().cuid() }).parse(rawParams);
-  const [user] = await Promise.all([
+  const [user, , , permissions, canModifyService] = await Promise.all([
     getCurrentUser(),
     assertCanViewService(input.id),
     assertCapability(CAPABILITIES.RUNBOOK_READ_ALL),
+    getUserPermissions(),
+    assertCanModifyService(input.id).then(
+      () => true,
+      () => false
+    ),
   ]);
   const userTimeZone = getUserTimeZone(user);
+  const canManage =
+    canModifyService && permissions.capabilities.includes(CAPABILITIES.RUNBOOK_MANAGE);
   const rule = await prisma.serviceAutomationRule.findFirst({
     where: { id: input.ruleId, serviceId: input.id },
     include: {
@@ -136,35 +143,33 @@ export default async function AutomationRulePage({
 
   const selectedVersion =
     rule.versionStrategy === 'PINNED' ? rule.runbookVersion : rule.runbook.publishedVersion;
-  const readiness = await getBindingReadiness(rule.detachedAt ? rule : { ...rule, enabled: true });
-  const certifiedAgents = readiness.checks.filter(
-    check => check.code.startsWith('AGENT_POLICY_') && check.state === 'passed'
-  ).length;
-  const permissions = await getUserPermissions();
-  const canManage = await assertCanModifyService(input.id)
-    .then(() => permissions.capabilities.includes(CAPABILITIES.RUNBOOK_MANAGE))
-    .catch(() => false);
   const presentation = describeBinding(
     rule,
     rule.defaultAgent ? [rule.defaultAgent] : [],
     rule.defaultAgentPool ? [rule.defaultAgentPool] : []
   );
-  const checks = await prisma.runbookPolicyCheck.findMany({
-    where: { ruleId: rule.id },
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-    select: {
-      id: true,
-      agentId: true,
-      versionId: true,
-      checksum: true,
-      status: true,
-      checkedAt: true,
-      expiresAt: true,
-      policyHash: true,
-      agent: { select: { name: true } },
-    },
-  });
+  const [readiness, checks] = await Promise.all([
+    getBindingReadiness(rule.detachedAt ? rule : { ...rule, enabled: true }),
+    prisma.runbookPolicyCheck.findMany({
+      where: { ruleId: rule.id },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        agentId: true,
+        versionId: true,
+        checksum: true,
+        status: true,
+        checkedAt: true,
+        expiresAt: true,
+        policyHash: true,
+        agent: { select: { name: true } },
+      },
+    }),
+  ]);
+  const certifiedAgents = readiness.checks.filter(
+    check => check.code.startsWith('AGENT_POLICY_') && check.state === 'passed'
+  ).length;
 
   const ruleName = rule.name || rule.runbook.name;
   const configureHref = `/services/${input.id}?tab=runbooks`;

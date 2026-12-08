@@ -19,19 +19,22 @@ export default async function GlobalJiraIntegrationPage() {
   if (!permissions) redirect(await currentLoginRedirectUrl());
   if (!permissions.isAdmin) forbidden();
 
-  const config = await prisma.jiraConfig.findUnique({
-    where: { id: 'default' },
-    select: {
-      baseUrl: true,
-      userEmail: true,
-      enabled: true,
-      webhookSecretEncrypted: true,
-      updatedAt: true,
-      updatedByUser: {
-        select: { name: true, email: true },
+  const [config, appUrl] = await Promise.all([
+    prisma.jiraConfig.findUnique({
+      where: { id: 'default' },
+      select: {
+        baseUrl: true,
+        userEmail: true,
+        enabled: true,
+        webhookSecretEncrypted: true,
+        updatedAt: true,
+        updatedByUser: {
+          select: { name: true, email: true },
+        },
       },
-    },
-  });
+    }),
+    getAppUrl(),
+  ]);
 
   let siteHostname = 'Not configured';
   let siteDisplayName = 'Not configured';
@@ -115,7 +118,7 @@ export default async function GlobalJiraIntegrationPage() {
         key={config?.updatedAt.toISOString() ?? 'jira-unconfigured'}
         config={config}
         isAdmin={permissions.isAdmin}
-        appUrl={await getAppUrl()}
+        appUrl={appUrl}
       />
       <ServiceIntegrationsLink description="Map each service to a Jira project and issue type on the service's Settings tab." />
     </div>

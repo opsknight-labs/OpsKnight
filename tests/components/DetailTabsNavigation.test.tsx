@@ -181,3 +181,13 @@ it('prefetches a server tab on hover', () => {
   fireEvent.pointerEnter(screen.getByRole('tab', { name: 'Runbooks' }));
   expect(navigation.prefetch).toHaveBeenCalledWith('/services/fixture?tab=runbooks');
 });
+
+it('uses replaceState instead of pushState when historyMode is replace', () => {
+  const pushStateSpy = vi.spyOn(window.history, 'pushState');
+  const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+  render(<DetailTabs tabs={tabs} historyMode="replace" />);
+  selectRunbooks();
+  expect(pushStateSpy).not.toHaveBeenCalled();
+  expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/services/fixture?tab=runbooks');
+  expect(window.location.search).toBe('?tab=runbooks');
+});

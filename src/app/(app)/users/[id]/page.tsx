@@ -1,8 +1,11 @@
 import prisma from '@/lib/prisma';
-import { notFound, redirect } from 'next/navigation';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import { assertCanViewUser, getCurrentAuthorizationActor, getUserPermissions } from '@/lib/rbac';
+import { notFound } from 'next/navigation';
+import {
+  assertCanViewUser,
+  getCurrentAuthorizationActor,
+  getCurrentUser,
+  getUserPermissions,
+} from '@/lib/rbac';
 import { incidentReadWhere } from '@/lib/authorization-filters';
 import { Badge } from '@/components/ui/shadcn/badge';
 import {
@@ -55,18 +58,18 @@ function formatLocalTimeInTz(timeZone: string): string {
 
 export default async function UserDetailPage({ params, searchParams }: UserDetailPageProps) {
   await requirePageAccess('/users/[id]');
-  const { id } = await params;
-  const resolvedSearchParams = await searchParams;
+  const [{ id }, resolvedSearchParams, actor, permissions, currentUser] = await Promise.all([
+    params,
+    searchParams,
+    getCurrentAuthorizationActor(),
+    getUserPermissions(),
+    getCurrentUser(),
+  ]);
   const defaultTab = resolvedSearchParams?.tab || 'overview';
 
-  const session = await getServerSession(await getAuthOptions());
-  if (!session?.user?.email) {
-    redirect(`/login?callbackUrl=/users/${id}`);
-  }
   await assertCanViewUser(id);
-  const actor = await getCurrentAuthorizationActor();
 
-  const [user, permissions, currentUser] = await Promise.all([
+  const [user, mcpViewer] = await Promise.all([
     prisma.user.findUnique({
       where: { id },
       include: {
@@ -118,11 +121,7 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
         _count: { select: { assignedIncidents: { where: incidentReadWhere(actor) } } },
       },
     }),
-    getUserPermissions(),
-    prisma.user.findUnique({
-      where: { email: session.user.email },
-      select: { id: true, role: true },
-    }),
+    permissions.isAdmin ? loadMcpViewer(permissions) : Promise.resolve(null),
   ]);
 
   if (!user) {
@@ -142,7 +141,6 @@ export default async function UserDetailPage({ params, searchParams }: UserDetai
   const localTimeStr = formatLocalTimeInTz(user.timeZone);
 
   // Administrators only: this person's MCP connections, from the same query as the settings list.
-  const mcpViewer = permissions.isAdmin ? await loadMcpViewer(permissions) : null;
   const mcpNow = new Date();
   const mcpGrants = mcpViewer
     ? await listMcpGrants(

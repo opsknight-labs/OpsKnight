@@ -61,12 +61,13 @@ export default function IntelligenceStrip({
       {chips.length > 0 && (
         <nav
           aria-label="Incident insights"
-          // Chips scroll sideways: the trailing edge fades so a cut-off chip reads as "more this way".
-          // Phones wrap instead: a sideways scroll hides chips nobody knows are there.
+          // Chips scroll sideways on phones so the strip stays on one line above the fold; dedicated touch views wrap, and wide cards wrap above sm.
           className={
-            bare || touch
+            touch
               ? 'flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1'
-              : 'flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 pr-6 scrollbar-none mask-[linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]'
+              : bare
+                ? 'flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 pr-6 scrollbar-none mask-[linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] sm:flex-wrap sm:overflow-visible sm:pr-0 sm:mask-none sm:py-1'
+                : 'flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5 pr-6 scrollbar-none mask-[linear-gradient(to_right,black_calc(100%-1.5rem),transparent)]'
           }
         >
           {firstSection && !bare && (
@@ -83,7 +84,11 @@ export default function IntelligenceStrip({
           )}
           <ul
             className={
-              bare || touch ? 'flex flex-wrap items-center gap-1.5' : 'flex items-center gap-1.5'
+              touch
+                ? 'flex flex-wrap items-center gap-1.5'
+                : bare
+                  ? 'flex items-center gap-1.5 sm:flex-wrap'
+                  : 'flex items-center gap-1.5'
             }
           >
             {chips.map(chip => (

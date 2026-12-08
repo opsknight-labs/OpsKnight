@@ -22,7 +22,8 @@ import {
   jiraCommentableIncidentLinksWhere,
 } from '@/lib/external-operations';
 import { evidenceChannelLines, evidencePackSchema, type EvidencePack } from './evidence';
-import { readVerdict } from './synthesize';
+import { INCONCLUSIVE_REASONS } from './claims';
+import { readVerdict, readVerdictReason } from './synthesize';
 
 /**
  * Posts an auto-investigation result where its rule's delivery plan says, after the original alert notification
@@ -42,6 +43,10 @@ export interface DeliveryInput {
   pack: EvidencePack | null;
   /** 1 for the first run; later runs are live re-assessments (display revision, separate from delivery id). */
   revision: number;
+  /** Fixed allow-listed reason when an AI verdict is inconclusive. */
+  verdictReason?: string | null;
+  /** True when a Full investigation could not complete and fell back to the Summary brief. */
+  fellBackToBrief?: boolean;
   /** Retry subset: when provided, only these destinations are attempted and prior states preserved. */
   onlyTargets?: ReadonlySet<DeliveryPlan['targets'][number]>;
   priorDestinations?: readonly DestinationDeliveryState[];
@@ -50,13 +55,7 @@ export interface DeliveryInput {
 }
 
 export type DeliveryOutcome =
-  | 'delivered'
-  | 'quiet'
-  | 'nothing'
-  | 'resolved'
-  | 'rate_limited'
-  | 'failed'
-  | 'partial';
+  'delivered' | 'quiet' | 'nothing' | 'resolved' | 'rate_limited' | 'failed' | 'partial';
 
 export type DestinationStatus = 'queued' | 'delivered' | 'suppressed' | 'failed';
 export type DeliveryTarget = DeliveryPlan['targets'][number];
@@ -189,7 +188,10 @@ export function destinationAuthorizedForRetry(
   }
   if (target === 'EMAIL') {
     const emailAuth = authorizedEmailsForRetry(prior, plan);
-    return { authorized: emailAuth.authorized, ...(emailAuth.reason ? { reason: emailAuth.reason } : {}) };
+    return {
+      authorized: emailAuth.authorized,
+      ...(emailAuth.reason ? { reason: emailAuth.reason } : {}),
+    };
   }
   if (target === 'CHANNEL' || target === 'WEBHOOK') {
     const currentDigest = destinationEndpointDigest(target, plan);
@@ -287,7 +289,13 @@ export function suppressDisallowedDeliveryTargets(
       (hasFailed || pendingDispatch) && receipt.attempts < DELIVERY_RETRY_MAX_ATTEMPTS
         ? receipt.nextRetryAt
         : null,
-    outcome: hasFailed ? (anySucceeded ? 'partial' : 'failed') : anySucceeded ? 'delivered' : 'nothing',
+    outcome: hasFailed
+      ? anySucceeded
+        ? 'partial'
+        : 'failed'
+      : anySucceeded
+        ? 'delivered'
+        : 'nothing',
   };
 }
 
@@ -322,20 +330,29 @@ export function readDeliveryReceipt(facts: unknown): DeliveryReceipt | null {
 export function readDeliverySnapshot(facts: unknown): {
   answer: string | null;
   pack: EvidencePack | null;
+  verdictReason: string | null;
+  fellBackToBrief: boolean;
 } | null {
   if (!facts || typeof facts !== 'object' || Array.isArray(facts)) return null;
   const raw = Reflect.get(facts, 'deliverySnapshot');
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const rawAnswer = Reflect.get(raw, 'answer');
   const rawPack = Reflect.get(raw, 'pack');
+  const rawReason = Reflect.get(raw, 'verdictReason');
   const parsedPack = rawPack ? evidencePackSchema.safeParse(rawPack) : null;
   return {
     answer: typeof rawAnswer === 'string' ? rawAnswer : null,
     pack: parsedPack?.success ? parsedPack.data : null,
+    verdictReason:
+      typeof rawReason === 'string' && INCONCLUSIVE_REASONS.has(rawReason) ? rawReason : null,
+    fellBackToBrief: Boolean(Reflect.get(raw, 'fellBackToBrief')),
   };
 }
 
-export function deliveryFactsWith(facts: unknown, delivery: DeliveryReceipt): Prisma.InputJsonValue {
+export function deliveryFactsWith(
+  facts: unknown,
+  delivery: DeliveryReceipt
+): Prisma.InputJsonValue {
   const base =
     facts && typeof facts === 'object' && !Array.isArray(facts)
       ? { ...(facts as Record<string, unknown>) }
@@ -353,9 +370,9 @@ export function isDeliveryReceiptOutstanding(
 ): receipt is DeliveryReceipt {
   return Boolean(
     receipt &&
-      (receipt.hasFailed || receipt.pendingDispatch) &&
-      receipt.attempts < DELIVERY_RETRY_MAX_ATTEMPTS &&
-      (forceDueCheck || !receipt.nextRetryAt || Date.parse(receipt.nextRetryAt) <= now.getTime())
+    (receipt.hasFailed || receipt.pendingDispatch) &&
+    receipt.attempts < DELIVERY_RETRY_MAX_ATTEMPTS &&
+    (forceDueCheck || !receipt.nextRetryAt || Date.parse(receipt.nextRetryAt) <= now.getTime())
   );
 }
 
@@ -424,12 +441,7 @@ export async function supersedePriorDeliveries(
   for (const row of rows) {
     const receipt = readDeliveryReceipt(row.facts);
     if (!receipt || (!receipt.hasFailed && !receipt.pendingDispatch)) continue;
-    const superseded = suppressDisallowedDeliveryTargets(
-      receipt,
-      null,
-      'superseded',
-      now
-    );
+    const superseded = suppressDisallowedDeliveryTargets(receipt, null, 'superseded', now);
     await client.autoInvestigationDecision.update({
       where: { id: row.id },
       data: { facts: deliveryFactsWith(row.facts, superseded) },
@@ -551,7 +563,14 @@ export function briefCard(input: DeliveryInput): SquireBriefCard {
       confidence: Number(match[2]) / 100,
     })
   );
-  const inconclusive = !input.answer || /Result: inconclusive/.test(safe) || causes.length === 0;
+  const verdict = input.answer ? readVerdict(input.answer) : null;
+  const inconclusive = !input.answer || Boolean(verdict?.inconclusive) || causes.length === 0;
+  const safeVerdictReason =
+    input.answer && inconclusive
+      ? input.verdictReason && INCONCLUSIVE_REASONS.has(input.verdictReason)
+        ? input.verdictReason
+        : readVerdictReason(input.answer)
+      : null;
   const seen = new Map<string, SquireBriefCard['sources'][number]>();
   for (const section of input.pack?.sections ?? []) {
     const label = section.connection?.name ?? (section.recipeId === 'changes' ? 'Changes' : null);
@@ -588,6 +607,8 @@ export function briefCard(input: DeliveryInput): SquireBriefCard {
       : 'Evidence gathered; no AI conclusion for this incident.',
     inconclusive,
     concluded: Boolean(input.answer),
+    ...(safeVerdictReason ? { verdictReason: safeVerdictReason } : {}),
+    ...(input.fellBackToBrief ? { fellBackToBrief: true } : {}),
     causes: causes.slice(0, 3),
     signals: input.pack ? evidenceChannelLines(input.pack, 5) : [],
     sources: [...seen.values()].slice(0, 12),
@@ -652,10 +673,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
   const previousMap = new Map((input.priorDestinations ?? []).map(item => [item.target, item]));
   const currentEmailHashes = destinationEmailHashes(plan);
 
-  const buildSuppressedReceipt = (
-    outcome: DeliveryOutcome,
-    reason: string
-  ): DeliveryReceipt => ({
+  const buildSuppressedReceipt = (outcome: DeliveryOutcome, reason: string): DeliveryReceipt => ({
     decisionId,
     outcome,
     destinations: plan.targets.map(target => {
@@ -711,7 +729,9 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       const endpointDigest = prior?.endpointDigest ?? destinationEndpointDigest(target, plan);
       const emailHashes =
         prior?.emailHashes ?? (target === 'EMAIL' ? currentEmailHashes : undefined);
-      const auth = prior ? destinationAuthorizedForRetry(prior, target, plan) : { authorized: true };
+      const auth = prior
+        ? destinationAuthorizedForRetry(prior, target, plan)
+        : { authorized: true };
       if (!auth.authorized) {
         return {
           target,
@@ -739,9 +759,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       };
     });
     const hasFailed = destinations.some(d => d.status === 'failed');
-    const pendingDispatch = destinations.some(d =>
-      isWorkerPendingDestination(d, true)
-    );
+    const pendingDispatch = destinations.some(d => isWorkerPendingDestination(d, true));
     const deferUntil = Math.max(deliveryLimit.resetAt, now.getTime() + 60_000);
     return {
       decisionId,
@@ -783,8 +801,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
       continue;
     }
     const endpointDigest = prior?.endpointDigest ?? destinationEndpointDigest(target, plan);
-    const emailHashes =
-      prior?.emailHashes ?? (target === 'EMAIL' ? currentEmailHashes : undefined);
+    const emailHashes = prior?.emailHashes ?? (target === 'EMAIL' ? currentEmailHashes : undefined);
     const idempotencyKey =
       prior?.idempotencyKey ?? destinationKey(incidentId, decisionId, target, endpointDigest);
 
@@ -845,8 +862,11 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
         if (resolved.reason) reason = resolved.reason;
         if (status === 'failed') errorMessage = resolved.reason;
       } else if (target === 'EMAIL' && plan.emails?.length) {
-        const { authorized, emails: targetEmails, reason: emailReason } =
-          authorizedEmailsForRetry(prior, plan);
+        const {
+          authorized,
+          emails: targetEmails,
+          reason: emailReason,
+        } = authorizedEmailsForRetry(prior, plan);
         if (!authorized || !targetEmails.length) {
           status = 'suppressed';
           reason = emailReason ?? 'destination_changed';
@@ -1020,9 +1040,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
     pendingDispatch: false,
     attempts: attempt,
     nextRetryAt:
-      hasFailed && attempt < DELIVERY_RETRY_MAX_ATTEMPTS
-        ? nextDeliveryRetryAt(now, attempt)
-        : null,
+      hasFailed && attempt < DELIVERY_RETRY_MAX_ATTEMPTS ? nextDeliveryRetryAt(now, attempt) : null,
     revision: input.revision,
   };
 }

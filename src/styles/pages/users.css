@@ -245,20 +245,6 @@
     color: var(--text-muted);
 }
 
-.filters-actions .glass-button {
-    min-width: 90px;
-}
-
-.glass-button.small {
-    padding: 0.35rem 0.7rem;
-}
-
-.glass-button.danger {
-    background: var(--color-neutral-100);
-    color: var(--text-secondary);
-    border: 1px solid var(--border);
-}
-
 .tiny {
     padding: 0.25rem 0.75rem;
     font-size: 0.7rem;

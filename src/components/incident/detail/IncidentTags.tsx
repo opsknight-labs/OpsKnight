@@ -129,7 +129,7 @@ export default function IncidentTags({
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 gap-1 rounded-md border-dashed border-border bg-background px-2.5 text-xs font-medium text-muted-foreground shadow-2xs transition-colors hover:text-foreground"
+          className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1 rounded-md border-dashed border-border bg-background px-2.5 text-xs font-medium text-muted-foreground shadow-2xs transition-colors hover:text-foreground"
         >
           <Plus className="h-3 w-3" />
           <span>{tags.length === 0 ? 'Add Tag' : 'Tag'}</span>
@@ -238,7 +238,7 @@ export default function IncidentTags({
               type="button"
               variant="outline"
               size="sm"
-              className="h-8 px-2.5 text-xs font-semibold text-muted-foreground border-input bg-background shadow-2xs hover:text-foreground"
+              className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 px-2.5 text-xs font-semibold text-muted-foreground border-input bg-background shadow-2xs hover:text-foreground"
             >
               +{overflowTags.length}
               <span className="sr-only"> more tags</span>

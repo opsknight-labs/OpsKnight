@@ -42,6 +42,7 @@ export const en = {
   'incidents.pastTitle': 'Past incidents',
   'incidents.recentOnly': 'Show recent only',
   'incidents.filterByService': 'Filter incidents by service',
+  'incidents.allServices': 'All services ({count})',
   'incidents.details': 'Incident details',
   'incidents.ongoing': 'Ongoing · {duration}',
   'incidents.resolvedIn': 'Resolved in {duration}',

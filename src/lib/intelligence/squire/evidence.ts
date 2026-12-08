@@ -1,5 +1,142 @@
 import 'server-only';
 import { evidenceSectionSchema, type EvidenceSection } from '../auto-investigation/evidence';
+import type { EvidenceSignal } from '../auto-investigation/contract';
+
+export interface IncidentReadScopeBinding {
+  connectionId: string;
+  connectionKind?: string | null;
+  source: 'MANUAL' | 'DISCOVERED' | 'IMPORTED';
+  reviewed: boolean;
+  environment: string | null;
+  selectorService: string | null;
+  selectorEnv: string | null;
+  selectorEntity: string | null;
+}
+
+export interface IncidentReadScope {
+  incidentId: string;
+  serviceId: string;
+  service: string | null;
+  alternates: string[];
+  env: string | null;
+  bindings: IncidentReadScopeBinding[];
+}
+
+const SCOPED_OBSERVABILITY_TOOLS: Readonly<
+  Record<string, { signal: EvidenceSignal; label: string }>
+> = {
+  query_metrics: { signal: 'golden', label: 'Metrics query' },
+  search_logs: { signal: 'logs', label: 'Log search' },
+  get_traces: { signal: 'traces', label: 'Trace lookup' },
+  get_error_events: { signal: 'errors', label: 'Error tracker' },
+  get_k8s_state: { signal: 'topology', label: 'Kubernetes state' },
+  get_apm_kpis: { signal: 'golden', label: 'APM KPIs' },
+};
+
+const isWordChar = (code: number) => (code >= 48 && code <= 57) || (code >= 97 && code <= 122);
+
+function mentionsScopeToken(haystack: string, token: string): boolean {
+  const normalizedToken = token.trim().toLowerCase();
+  if (normalizedToken.length < 2) return false;
+  const hay = haystack.toLowerCase();
+  let start = 0;
+  while (start <= hay.length - normalizedToken.length) {
+    const idx = hay.indexOf(normalizedToken, start);
+    if (idx === -1) return false;
+    const beforeOk = idx === 0 || !isWordChar(hay.charCodeAt(idx - 1));
+    const afterIdx = idx + normalizedToken.length;
+    const afterOk = afterIdx >= hay.length || !isWordChar(hay.charCodeAt(afterIdx));
+    if (beforeOk && afterOk) return true;
+    start = idx + 1;
+  }
+  return false;
+}
+
+function hasNonEmptyObservabilityData(toolName: string, object: Row): boolean {
+  switch (toolName) {
+    case 'query_metrics':
+      return rows(object.series).length > 0;
+    case 'search_logs':
+      return rows(object.lines).length > 0;
+    case 'get_traces':
+      return (
+        rows(object.traces).length > 0 ||
+        (typeof object.traceId === 'string' && rows(object.spans).length > 0)
+      );
+    case 'get_error_events':
+      return (
+        rows(object.issues).length > 0 ||
+        Boolean(object.event && typeof object.event === 'object' && !Array.isArray(object.event))
+      );
+    case 'get_k8s_state':
+      return (
+        rows(object.workloads).length + rows(object.pods).length + rows(object.events).length > 0
+      );
+    case 'get_apm_kpis':
+      return Object.keys(row(object.summary)).length > 0;
+    default:
+      return false;
+  }
+}
+
+function matchesIncidentScope(
+  toolName: string,
+  inputObj: Row,
+  scope: IncidentReadScope,
+  binding: IncidentReadScopeBinding
+): boolean {
+  if (scope.env) {
+    if (binding.environment && binding.environment !== scope.env) return false;
+    if (binding.selectorEnv && binding.selectorEnv !== scope.env) return false;
+  }
+  const names = [
+    ...new Set(
+      [binding.selectorService, scope.service, ...scope.alternates, binding.selectorEntity]
+        .filter((value): value is string => typeof value === 'string' && value.trim().length >= 2)
+        .map(value => value.trim().toLowerCase())
+    ),
+  ];
+  const query = typeof inputObj.query === 'string' ? inputObj.query.trim() : '';
+  const serviceArg = typeof inputObj.service === 'string' ? inputObj.service.trim() : '';
+  const namespace = typeof inputObj.namespace === 'string' ? inputObj.namespace.trim() : '';
+  const labelSelector =
+    typeof inputObj.labelSelector === 'string' ? inputObj.labelSelector.trim() : '';
+  const envInInput = scope.env
+    ? mentionsScopeToken(`${query} ${namespace} ${labelSelector}`, scope.env)
+    : true;
+  const envOk =
+    !scope.env ||
+    binding.environment === scope.env ||
+    binding.selectorEnv === scope.env ||
+    envInInput;
+  if (!envOk) return false;
+
+  switch (toolName) {
+    case 'get_apm_kpis':
+      return Boolean(serviceArg) && names.includes(serviceArg.toLowerCase());
+    case 'query_metrics':
+    case 'search_logs':
+      return Boolean(query) && names.some(token => mentionsScopeToken(query, token));
+    case 'get_traces':
+      return Boolean(query) && names.some(token => mentionsScopeToken(query, token));
+    case 'get_k8s_state':
+      return Boolean(
+        (namespace &&
+          ((binding.selectorEntity &&
+            namespace.toLowerCase() === binding.selectorEntity.trim().toLowerCase()) ||
+            names.some(token => mentionsScopeToken(namespace, token)))) ||
+        (labelSelector && names.some(token => mentionsScopeToken(labelSelector, token)))
+      );
+    case 'get_error_events':
+      return Boolean(
+        (query && names.some(token => mentionsScopeToken(query, token))) ||
+        binding.selectorService ||
+        binding.selectorEntity
+      );
+    default:
+      return false;
+  }
+}
 import { randomUUID } from 'node:crypto';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
 import { sha256 } from '../ai/digest';
@@ -204,6 +341,7 @@ export class SquireEvidenceRegistry {
     }
   >();
   private readonly packGenerations = new Map<string, string>();
+  private agentReadSeq = 0;
   private complete = true;
   private readonly coverageNotices = new Set<string>();
   notices(): string[] {
@@ -211,7 +349,8 @@ export class SquireEvidenceRegistry {
   }
   constructor(
     private readonly actor: AuthorizationActor,
-    private readonly dataClass: AiDataClass
+    private readonly dataClass: AiDataClass,
+    private readonly scope?: IncidentReadScope
   ) {}
 
   get verified(): boolean {
@@ -621,13 +760,110 @@ export class SquireEvidenceRegistry {
         kind: source.kind,
         id: source.id,
       }));
-    const displayed =
+    const rawDisplayed =
       name === 'get_telemetry_evidence' ? this.sectionCitations(input, result, evidence) : result;
+    const sectionHandle = this.mintScopedAgentSection(name, input, object, evidence);
+    const cleanedDisplayed =
+      rawDisplayed && typeof rawDisplayed === 'object' && !Array.isArray(rawDisplayed)
+        ? (() => {
+            const { evidenceHandle: _untrustedHandle, ...rest } = rawDisplayed as Row;
+            return rest;
+          })()
+        : rawDisplayed;
+    const displayed =
+      sectionHandle &&
+      cleanedDisplayed &&
+      typeof cleanedDisplayed === 'object' &&
+      !Array.isArray(cleanedDisplayed)
+        ? { ...(cleanedDisplayed as Row), evidenceHandle: sectionHandle }
+        : cleanedDisplayed;
     // Handles first: if the envelope cuts the text, the model still has what it may cite.
     return { evidence: refs, ...(truncated ? { truncated: true } : {}), data: displayed };
   }
 
-  /** Retire obsolete claims; an older read completing late must never roll back the ledger. */
+  /**
+   * Mints a verified EvidenceSection handle when an investigation read uses a bound observability
+   * connection, returns non-empty data, and targets the incident's resolved service and environment.
+   * Never trusts adapter return payloads for scope claims.
+   */
+  private mintScopedAgentSection(
+    name: string,
+    input: unknown,
+    object: Row,
+    verified: SourceReference[]
+  ): string | null {
+    const scope = this.scope;
+    const toolMeta = Reflect.get(SCOPED_OBSERVABILITY_TOOLS, name);
+    if (!scope || !toolMeta || object.error) return null;
+    const connectionId = typeof object.connectionId === 'string' ? object.connectionId : '';
+    if (!connectionId) return null;
+    const obsSource = verified.find(
+      source => source.kind === 'observability' && source.id === connectionId
+    );
+    if (!obsSource) return null;
+    const obsEntry = this.captured.get(sourceKey(obsSource));
+    if (!obsEntry) return null;
+    const eligibleBindings = scope.bindings.filter(
+      binding =>
+        binding.connectionId === connectionId &&
+        (binding.source === 'MANUAL' ||
+          binding.source === 'IMPORTED' ||
+          (binding.source === 'DISCOVERED' && binding.reviewed))
+    );
+    const matchingBinding = eligibleBindings.find(binding =>
+      matchesIncidentScope(name, row(input), scope, binding)
+    );
+    if (!matchingBinding || !hasNonEmptyObservabilityData(name, object)) return null;
+    if (this.sectionEvidence.size >= 40) {
+      this.coverageNotices.add(
+        'The section citation limit was reached; further reads cannot strengthen a claim without a section citation.'
+      );
+      return null;
+    }
+    const connName = String(object.connectionName ?? connectionId).slice(0, 64);
+    const sectionPayload = {
+      recipeId: `agent:${name}`.slice(0, 40),
+      signal: toolMeta.signal,
+      label: `${toolMeta.label} (${connName})`.slice(0, 120),
+      connection: {
+        id: connectionId.slice(0, 64),
+        name: connName,
+        kind: (matchingBinding.connectionKind ?? String(object.backend ?? 'CUSTOM')).slice(0, 32),
+      },
+      binding: matchingBinding.source,
+      status: 'ok' as const,
+      summary: `Scoped ${toolMeta.label.toLowerCase()} read verified for ${scope.service ?? 'incident service'}${scope.env ? ` (${scope.env})` : ''}.`,
+      scopeVerified: true,
+      identity: {
+        service: scope.service ? scope.service.slice(0, 128) : null,
+        environment: scope.env ? scope.env.slice(0, 128) : null,
+        ...(matchingBinding.selectorService
+          ? { vendorService: matchingBinding.selectorService.slice(0, 128) }
+          : {}),
+      },
+      dataClass: this.dataClass,
+    };
+    const parsed = evidenceSectionSchema.safeParse(sectionPayload);
+    if (!parsed.success) return null;
+    const seq = ++this.agentReadSeq;
+    const handle = `${obsEntry.ref}:r${seq}:${sha256(
+      JSON.stringify([scope.incidentId, name, input, connectionId, seq])
+    ).slice(0, 12)}`;
+    this.sectionEvidence.set(`${scope.incidentId}:agent:${seq}`, {
+      handle,
+      kind: 'incident',
+      id: scope.incidentId,
+      label: parsed.data.label,
+      href: `/incidents/${encodeURIComponent(scope.incidentId)}`,
+      tools: [name],
+      sections: [parsed.data],
+      incidentId: scope.incidentId,
+      generation: '0',
+    });
+    return handle;
+  }
+
+  /** Retire obsolete pack sections; live agent-executed reads stay valid across pack advances. */
   private advancePack(incidentId: string, generation: unknown): boolean {
     if (
       typeof generation !== 'string' ||
@@ -639,7 +875,10 @@ export class SquireEvidenceRegistry {
     if (previous && Date.parse(generation) < Date.parse(previous)) return false;
     if (previous && previous !== generation) {
       this.sectionEvidence = new Map(
-        [...this.sectionEvidence].filter(([, entry]) => entry.incidentId !== incidentId)
+        [...this.sectionEvidence].filter(
+          ([, entry]) =>
+            entry.incidentId !== incidentId || !entry.tools.includes('get_telemetry_evidence')
+        )
       );
       this.coverageNotices.add(
         'The evidence pack changed. Earlier section handles are obsolete; cite the latest section handles.'

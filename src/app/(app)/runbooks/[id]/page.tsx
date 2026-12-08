@@ -90,8 +90,8 @@ export default async function RunbookDetailPage({
 }) {
   await requirePageAccess('/runbooks/[id]');
   await assertCapability(CAPABILITIES.RUNBOOK_READ_ALL);
-  const { id } = await params;
-  const { query, page: rawVersionPage } = runbookPageQuery(await searchParams);
+  const [{ id }, resolvedSearchParams] = await Promise.all([params, searchParams]);
+  const { query, page: rawVersionPage } = runbookPageQuery(resolvedSearchParams);
   const rawBindingPage = Math.max(1, Math.min(10000, Number(query.bindingPage) || 1));
   const permissionsPromise = getUserPermissions();
   const userPromise = getCurrentUser();
@@ -238,24 +238,27 @@ export default async function RunbookDetailPage({
     'use server';
     return restoreRunbookAction(id);
   }
-  const selectedVersion = query.version
-    ? await prisma.runbookVersion.findFirst({
-        where: { id: query.version, runbookId: id },
-        include: { inputs: { orderBy: { sequence: 'asc' } } },
-      })
-    : null;
+  const [selectedVersion, fallbackDraftVersion] = await Promise.all([
+    query.version
+      ? prisma.runbookVersion.findFirst({
+          where: { id: query.version, runbookId: id },
+          include: { inputs: { orderBy: { sequence: 'asc' } } },
+        })
+      : Promise.resolve(null),
+    !runbook.draftVersion && !runbook.publishedVersion && versionPage !== 1
+      ? prisma.runbookVersion.findFirst({
+          where: { runbookId: id },
+          orderBy: { version: 'desc' },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
   const source = selectedVersion ?? runbook.draftVersion ?? runbook.publishedVersion;
   // Without a published version, clone the newest version, not the first one on this history page.
   const nextDraftSource = runbook.draftVersion
     ? null
     : (runbook.publishedVersion ??
-      (versionPage === 1
-        ? runbook.versions[0]
-        : await prisma.runbookVersion.findFirst({
-            where: { runbookId: id },
-            orderBy: { version: 'desc' },
-            select: { id: true },
-          })) ??
+      (versionPage === 1 ? runbook.versions[0] : fallbackDraftVersion) ??
       null);
   const exportHref = `/api/runbooks/${id}/export`;
   const draftExportHref =

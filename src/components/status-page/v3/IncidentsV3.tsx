@@ -576,13 +576,17 @@ export default function IncidentsV3({
             <label className="status-v3-filter">
               <span className="sr-only">{t('incidents.filterByService')}</span>
               <select
+                className="status-v3-filter__select"
+                aria-label={t('incidents.filterByService')}
                 value={service}
                 onChange={event => {
                   setService(event.target.value);
                   setVisible(INITIAL_VISIBLE);
                 }}
               >
-                <option value="all">All services ({incidents.length})</option>
+                <option value="all">
+                  {t('incidents.allServices', { count: incidents.length })}
+                </option>
                 {groups.length > 0 ? (
                   <>
                     <optgroup label={t('incidents.groups')}>

@@ -487,19 +487,22 @@ export function SectionTabWorkspace({
           </div>
 
           {/* Desktop (lg+): shared framed sticky left rail */}
-          <GroupedRailContainer ariaLabel={navLabel}>
-            {backHref && (
-              <div className="border-b border-border/80 pb-2.5">
-                <Link
-                  href={backHref}
-                  className="inline-flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {backLabel}
-                </Link>
-              </div>
-            )}
-
+          <GroupedRailContainer
+            ariaLabel={navLabel}
+            header={
+              backHref ? (
+                <div className="border-b border-border/80 pb-2.5">
+                  <Link
+                    href={backHref}
+                    className="inline-flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {backLabel}
+                  </Link>
+                </div>
+              ) : undefined
+            }
+          >
             {groups.map(group => (
               <GroupedRailGroup
                 key={group.label}

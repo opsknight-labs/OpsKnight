@@ -57,7 +57,8 @@ const RANGE_LABELS: Record<(typeof ANALYTICS_RANGES)[number], string> = {
   '1095d': '3 years',
 };
 const ALL = 'all';
-const TRIGGER = 'h-9 w-full text-sm sm:w-[150px]';
+const TRIGGER =
+  'h-9 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 w-full text-sm sm:w-[150px]';
 
 function MultiSelect({
   label,
@@ -94,7 +95,7 @@ function MultiSelect({
           role="combobox"
           aria-expanded={open}
           aria-label={`${label}: ${summary}`}
-          className="h-9 w-full justify-between bg-background px-3 text-sm font-normal hover:border-foreground/25 hover:bg-background sm:w-[180px]"
+          className="h-9 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 w-full justify-between bg-background px-3 text-sm font-normal hover:border-foreground/25 hover:bg-background sm:w-[180px]"
         >
           <span className="flex min-w-0 items-center gap-2">
             {icon}

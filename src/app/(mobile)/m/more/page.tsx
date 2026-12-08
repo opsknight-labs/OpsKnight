@@ -1,23 +1,16 @@
-import React from 'react';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
-import prisma from '@/lib/prisma';
+import React, { Suspense } from 'react';
 import MobileMoreContent from '@/components/mobile/MobileMoreContent';
 import NoiseSettings from '@/components/settings/NoiseSettings';
+import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import { requirePageAccess } from '@/lib/access/server';
+import { getRequestActorContext } from '@/lib/request-actor-context';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MobileMorePage() {
-  await requirePageAccess('/m/more');
-  const session = await getServerSession(await getAuthOptions());
+  const [, context] = await Promise.all([requirePageAccess('/m/more'), getRequestActorContext()]);
 
-  const user = session?.user?.email
-    ? await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { id: true, name: true, email: true, role: true, gender: true, avatarUrl: true },
-      })
-    : null;
+  const user = context?.user ?? null;
 
   return (
     <MobileMoreContent
@@ -27,7 +20,13 @@ export default async function MobileMorePage() {
       role={user?.role || 'User'}
       gender={user?.gender}
       avatarUrl={user?.avatarUrl}
-      noise={user ? <NoiseSettings viewer={{ id: user.id }} variant="mobile" /> : null}
+      noise={
+        user ? (
+          <Suspense fallback={<Skeleton className="h-24 w-full rounded-xl" />}>
+            <NoiseSettings viewer={{ id: user.id }} variant="mobile" />
+          </Suspense>
+        ) : null
+      }
     />
   );
 }

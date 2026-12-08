@@ -1,8 +1,7 @@
 import { sessionAuthenticationLabel } from '@/lib/session-authentication-label';
 import { getAuthenticationPolicy, checkAuthenticationPolicy } from '@/lib/authentication-policy';
 import prisma from '@/lib/prisma';
-import { getAuthOptions } from '@/lib/auth';
-import { getServerSession } from 'next-auth';
+import { getRequestActorContext } from '@/lib/request-actor-context';
 import SecurityForm from '@/components/settings/SecurityForm';
 import ActiveSessionsSection from '@/components/settings/ActiveSessionsSection';
 import SecurityRecentActivity, {
@@ -30,72 +29,72 @@ function formatRole(role: string | null | undefined): string {
 
 export default async function SecuritySettingsPage() {
   await requirePageAccess('/settings/security');
-  const session = await getServerSession(await getAuthOptions());
-  const email = session?.user?.email ?? null;
+  const context = await getRequestActorContext();
+  const session = context?.session ?? null;
+  const email = context?.user.email ?? null;
+  const userId = context?.user.id ?? null;
 
-  const user = email
-    ? await prisma.user.findUnique({
-        where: { email },
-        select: {
-          id: true,
-          email: true,
-          role: true,
-          tokenVersion: true,
-          passwordHash: true,
-          lastOidcSync: true,
-          createdAt: true,
-          updatedAt: true,
-          oidcIdentities: {
-            select: {
-              issuer: true,
-              email: true,
-              createdAt: true,
+  const [user, mcpInForce, passwordPolicy, systemPolicy, auditLogsResult] = await Promise.all([
+    email
+      ? prisma.user.findUnique({
+          where: { email },
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            tokenVersion: true,
+            passwordHash: true,
+            lastOidcSync: true,
+            createdAt: true,
+            updatedAt: true,
+            oidcIdentities: {
+              select: {
+                issuer: true,
+                email: true,
+                createdAt: true,
+              },
             },
           },
-        },
-      })
-    : null;
+        })
+      : Promise.resolve(null),
+    loadMcpInForce(),
+    checkAuthenticationPolicy('PASSWORD_WRITE'),
+    getAuthenticationPolicy(),
+    userId
+      ? prisma.auditLog
+          .findMany({
+            where: {
+              OR: [{ actorId: userId }, { entityId: userId }],
+            },
+            take: 5,
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              action: true,
+              createdAt: true,
+              details: true,
+            },
+          })
+          .catch(() => [])
+      : Promise.resolve([]),
+  ]);
 
-  const mcpInForce = await loadMcpInForce();
-  const passwordOperationsAllowed = (await checkAuthenticationPolicy('PASSWORD_WRITE')).allowed;
-  const systemPolicy = await getAuthenticationPolicy();
+  const passwordOperationsAllowed = passwordPolicy.allowed;
   const hasPassword = Boolean(user?.passwordHash);
   const isSsoLinked = Boolean(
     user?.lastOidcSync || (user?.oidcIdentities && user.oidcIdentities.length > 0)
   );
   const isAdmin = user?.role === 'ADMIN';
 
-  // Fetch recent user-specific audit logs
-  let recentAuditLogs: SecurityAuditItem[] = [];
-  if (user?.id) {
-    try {
-      const logs = await prisma.auditLog.findMany({
-        where: {
-          OR: [{ actorId: user.id }, { entityId: user.id }],
-        },
-        take: 5,
-        orderBy: { createdAt: 'desc' },
-        select: {
-          id: true,
-          action: true,
-          createdAt: true,
-          details: true,
-        },
-      });
-
-      recentAuditLogs = logs.map(l => ({
-        id: l.id,
-        action: l.action,
-        timestamp: l.createdAt.toISOString(),
-        details:
-          typeof l.details === 'object' && l.details !== null
-            ? (l.details as Record<string, unknown>)
-            : null,
-      }));
-    } catch {
-      recentAuditLogs = [];
-    }
-  }
+  const recentAuditLogs: SecurityAuditItem[] = auditLogsResult.map(l => ({
+    id: l.id,
+    action: l.action,
+    timestamp: l.createdAt.toISOString(),
+    details:
+      typeof l.details === 'object' && l.details !== null
+        ? (l.details as Record<string, unknown>)
+        : null,
+  }));
 
   // Format issuer for clean presentation (e.g., https://accounts.google.com -> Google)
   const formatIssuerName = (issuerUrl: string) => {

@@ -39,11 +39,14 @@ try {
   await db.$executeRaw`INSERT INTO "ScimGroupMembership" ("groupId","userId") SELECT ${id} || '-' || g, ${id} || '-user-' || u FROM generate_series(1,100) g CROSS JOIN generate_series(1,10000) u`;
   const before = process.memoryUsage().rss;
   const cpuBefore = process.cpuUsage();
+  const oversized = await request('Groups?count=100&startIndex=1');
+  assert.equal(oversized.response.status, 413);
   const samples = [];
   let maxBytes = 0;
   for (let i = 0; i < 30; i++) {
     const started = performance.now();
-    const { response, body, text } = await request(`Groups?count=100&startIndex=${(i % 100) + 1}`);
+    // Omit `count` so the server caps each response at the 10,000-member budget cleanly (`itemsPerPage === 1`).
+    const { response, body, text } = await request(`Groups?startIndex=${(i % 100) + 1}`);
     assert.equal(response.status, 200);
     assert.equal(body.totalResults, 100);
     assert.equal(body.itemsPerPage, 1);

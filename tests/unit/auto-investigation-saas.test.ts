@@ -290,7 +290,53 @@ describe('chat brief card', () => {
       BASE,
       true
     );
-    expect(JSON.stringify(evidenceOnly.blocks)).not.toContain('squire_brief_helpful');
+    const evidenceOnlySlackText = JSON.stringify(evidenceOnly.blocks);
+    expect(evidenceOnlySlackText).not.toContain('squire_brief_helpful');
+    expect(evidenceOnlySlackText).toContain('Evidence collected');
+    expect(evidenceOnlySlackText).not.toContain('Inconclusive');
+
+    const evidenceOnlyTeams = JSON.stringify(
+      renderTeamsSquireUpdate(
+        { ...update, card: briefCard({ ...input, answer: null }) },
+        identity,
+        BASE
+      )
+    );
+    expect(evidenceOnlyTeams).toContain('Evidence collected: Evidence gathered; no AI conclusion');
+    expect(evidenceOnlyTeams).not.toContain('Inconclusive:');
+
+    const fallbackInconclusiveCard = briefCard({
+      ...input,
+      answer: [
+        '## Summary',
+        '**Result: inconclusive.** The evidence read so far does not establish a cause.',
+        '### Ranked hypotheses',
+        '1. **Database latency elevated** — confidence 39% (low)',
+        '   The cited scope is not verified. Raw secret token=abc',
+        '### Next checks',
+        '- Verify prod service tag',
+      ].join('\n'),
+      fellBackToBrief: true,
+    });
+    expect(fallbackInconclusiveCard.inconclusive).toBe(true);
+    expect(fallbackInconclusiveCard.verdictReason).toBe('The cited scope is not verified.');
+    expect(fallbackInconclusiveCard.fellBackToBrief).toBe(true);
+
+    const fallbackSlack = JSON.stringify(
+      renderSlackSquireUpdate({ ...update, card: fallbackInconclusiveCard }, identity, BASE, true)
+        .blocks
+    );
+    expect(fallbackSlack).toContain('Inconclusive');
+    expect(fallbackSlack).toContain('The cited scope is not verified.');
+    expect(fallbackSlack).toContain('Full investigation could not complete');
+    expect(fallbackSlack).not.toContain('Raw secret token=abc');
+
+    const fallbackTeams = JSON.stringify(
+      renderTeamsSquireUpdate({ ...update, card: fallbackInconclusiveCard }, identity, BASE)
+    );
+    expect(fallbackTeams).toContain('Inconclusive: The evidence read so far does not establish');
+    expect(fallbackTeams).toContain('Reason: The cited scope is not verified.');
+    expect(fallbackTeams).toContain('Full investigation could not complete');
 
     const teams = JSON.stringify(renderTeamsSquireUpdate(update, identity, BASE));
     expect(teams).toContain('Release 42 broke payment calls');

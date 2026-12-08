@@ -34,32 +34,6 @@
     transform: translateY(-1px);
 }
 
-.glass-button {
-    background: rgba(255, 255, 255, 0.6);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid var(--border);
-    color: var(--text-primary);
-    padding: 0.75rem 1.4rem;
-    border-radius: 999px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 40px;
-    box-shadow: var(--shadow-sm);
-}
-
-.glass-button:hover {
-    background: rgb(var(--ink-50));
-    border-color: var(--border-hover);
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-md);
-}
-
 .text-gradient {
     background: none;
     -webkit-background-clip: initial;

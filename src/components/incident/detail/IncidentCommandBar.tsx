@@ -404,7 +404,7 @@ export default function IncidentCommandBar({
           type="button"
           variant="outline"
           size="sm"
-          className="h-8 w-8 p-0 shrink-0 border-border/80 bg-background hover:bg-muted/40 text-muted-foreground hover:text-foreground shadow-2xs transition-colors"
+          className="h-8 w-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 [@media(hover:none)_and_(pointer:coarse)]:min-w-11 p-0 shrink-0 border-border/80 bg-background hover:bg-muted/40 text-muted-foreground hover:text-foreground shadow-2xs transition-colors"
           aria-label="More incident actions"
         >
           <MoreHorizontal className="h-4 w-4" />
@@ -446,7 +446,7 @@ export default function IncidentCommandBar({
           {collaboration?.visible && (
             <WarRoomLauncher
               collaboration={collaboration}
-              className="h-8 gap-1.5 px-2.5 border-input"
+              className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-2.5 border-input"
             />
           )}
 
@@ -457,7 +457,7 @@ export default function IncidentCommandBar({
                 <button
                   type="button"
                   aria-label={`Jira issues: ${primaryJira.externalKey}${primaryJira.externalStatus ? `, ${primaryJira.externalStatus}` : ''}${jiraLinks.length > 1 ? `, and ${jiraLinks.length - 1} more` : ''}`}
-                  className="group inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs font-semibold text-foreground shadow-2xs transition-colors hover:bg-muted/60 data-[state=open]:bg-muted/60"
+                  className="group inline-flex h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 min-w-0 items-center gap-1.5 rounded-md border border-input bg-background px-2 text-xs font-semibold text-foreground shadow-2xs transition-colors hover:bg-muted/60 data-[state=open]:bg-muted/60"
                 >
                   <JiraLogo className="h-3.5 w-3.5 shrink-0" />
                   <span className="font-mono">{primaryJira.externalKey}</span>
@@ -578,7 +578,7 @@ export default function IncidentCommandBar({
               variant="outline"
               size="sm"
               onClick={() => setShowJiraDialog(true)}
-              className="h-8 gap-1.5 border-dashed border-border bg-background px-2.5 text-xs font-medium text-muted-foreground shadow-2xs hover:text-foreground"
+              className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 border-dashed border-border bg-background px-2.5 text-xs font-medium text-muted-foreground shadow-2xs hover:text-foreground"
             >
               <JiraLogo className="h-3.5 w-3.5 shrink-0" />
               <span>Link Jira Issue</span>
@@ -607,7 +607,7 @@ export default function IncidentCommandBar({
                     variant="outline"
                     size="sm"
                     data-incident-action="reopen"
-                    className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
                     onClick={() => setShowReopenDialog(true)}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
@@ -617,7 +617,7 @@ export default function IncidentCommandBar({
                 <Button
                   asChild
                   size="sm"
-                  className="h-8 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold"
+                  className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 shadow-2xs text-xs font-semibold"
                 >
                   <Link href={postmortemHref}>
                     <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -639,7 +639,7 @@ export default function IncidentCommandBar({
                       type="submit"
                       size="sm"
                       data-incident-action="acknowledge"
-                      className="h-8 gap-1.5 px-3.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold shadow-2xs text-xs transition-colors"
+                      className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold shadow-2xs text-xs transition-colors"
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>Acknowledge</span>
@@ -652,7 +652,7 @@ export default function IncidentCommandBar({
                       type="submit"
                       variant="outline"
                       size="sm"
-                      className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                      className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
                     >
                       <Bell className="h-3.5 w-3.5" />
                       <span>Unsnooze</span>
@@ -665,7 +665,7 @@ export default function IncidentCommandBar({
                     variant="outline"
                     size="sm"
                     data-incident-action="resolve"
-                    className="h-8 gap-1.5 px-3.5 border-emerald-500/40 bg-emerald-500/[0.06] text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/12 font-semibold shadow-2xs text-xs transition-colors"
+                    className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 border-emerald-500/40 bg-emerald-500/[0.06] text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/12 font-semibold shadow-2xs text-xs transition-colors"
                     onClick={() => setShowResolveModal(true)}
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
@@ -680,7 +680,7 @@ export default function IncidentCommandBar({
                     variant="outline"
                     size="sm"
                     data-incident-action="escalate"
-                    className="h-8 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
                     onClick={() => setShowEscalateDialog(true)}
                   >
                     <ArrowUpCircle className="h-3.5 w-3.5" />
@@ -693,7 +693,7 @@ export default function IncidentCommandBar({
                     variant="outline"
                     size="sm"
                     disabled={isTakingCommand}
-                    className="h-8 gap-1.5 px-3 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
+                    className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
                     onClick={handleTakeCommand}
                   >
                     {isTakingCommand ? (

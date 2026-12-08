@@ -3,6 +3,30 @@ import { deploymentCauseVerified } from './correlate';
 import { sanitizeUrl } from '@/lib/html-sanitize';
 import { redactSecrets } from '../ai/redact';
 
+/** Fixed policy reasons surfaced in verdict metadata and chat briefs (never free-form model prose). */
+export const CLAIM_REASON = {
+  CONFLICT: 'Cited evidence describes different services or environments.',
+  UNVERIFIED_SCOPE: 'The cited scope is not verified.',
+  UNVERIFIED_DEPLOYMENT:
+    'Deployment causality is unverified; timing or a build alone is insufficient.',
+  NO_RUNTIME_OBSERVATION: 'No scoped runtime observation supports this interpretation.',
+  SCOPED_OBSERVATION:
+    'Scoped runtime observations are available; this interpretation, its causal mechanism and alternatives still need verification.',
+  NO_HYPOTHESIS_SUPPORTED: 'No hypothesis was supported by the read evidence.',
+  BELOW_THRESHOLD: 'Hypothesis confidence remained below 40% based on available evidence.',
+  GENERAL_INCONCLUSIVE: 'The evidence read so far does not establish a cause.',
+} as const;
+
+export const INCONCLUSIVE_REASONS: ReadonlySet<string> = new Set([
+  CLAIM_REASON.CONFLICT,
+  CLAIM_REASON.UNVERIFIED_SCOPE,
+  CLAIM_REASON.UNVERIFIED_DEPLOYMENT,
+  CLAIM_REASON.NO_RUNTIME_OBSERVATION,
+  CLAIM_REASON.NO_HYPOTHESIS_SUPPORTED,
+  CLAIM_REASON.BELOW_THRESHOLD,
+  CLAIM_REASON.GENERAL_INCONCLUSIVE,
+]);
+
 /** Model categories describe intent, never grant authority to validate a claim. */
 export const CLAIM_TYPES = ['observation', 'fault_domain', 'cause', 'deployment'] as const;
 export type ClaimType = (typeof CLAIM_TYPES)[number];
@@ -58,14 +82,14 @@ export function assessClaim(claim: ClaimInput, sections: readonly EvidenceSectio
     !conflict && !ambiguous && runtime.length > 0 && (type !== 'deployment' || deploymentJoined);
   const ceiling = supported ? 0.69 : 0.39;
   const reason = conflict
-    ? 'Cited evidence describes different services or environments.'
+    ? CLAIM_REASON.CONFLICT
     : ambiguous
-      ? 'The cited scope is not verified.'
+      ? CLAIM_REASON.UNVERIFIED_SCOPE
       : type === 'deployment' && !deploymentJoined
-        ? 'Deployment causality is unverified; timing or a build alone is insufficient.'
+        ? CLAIM_REASON.UNVERIFIED_DEPLOYMENT
         : !runtime.length
-          ? 'No scoped runtime observation supports this interpretation.'
-          : 'Scoped runtime observations are available; this interpretation, its causal mechanism and alternatives still need verification.';
+          ? CLAIM_REASON.NO_RUNTIME_OBSERVATION
+          : CLAIM_REASON.SCOPED_OBSERVATION;
   return { type, supported, confidence: Math.min(claim.confidence, ceiling), reason };
 }
 

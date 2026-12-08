@@ -1,6 +1,4 @@
 import { Prisma, type ActionItemStatus, type ActionItemPriority } from '@prisma/client';
-import { getServerSession } from 'next-auth';
-import { getAuthOptions } from '@/lib/auth';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
@@ -57,10 +55,9 @@ export default async function ActionItemsPage({
 }) {
   await requirePageAccess('/action-items');
   await redirectWithoutIncidentRead();
-  const session = await getServerSession(await getAuthOptions());
-  if (!session) redirect(await currentLoginRedirectUrl());
+  const [params, permissions] = await Promise.all([searchParams, getUserPermissions()]);
+  if (!permissions.authenticated) redirect(await currentLoginRedirectUrl());
 
-  const params = await searchParams;
   const status = parseEnumValue(params.status, ALLOWED_STATUSES);
   const owner = params.owner;
   const priority = parseEnumValue(params.priority, ALLOWED_PRIORITIES);
@@ -68,10 +65,7 @@ export default async function ActionItemsPage({
   const requestedPage = parsePageParam(params.page);
   const searchQuery = (params.search || params.q || '').trim();
 
-  const [permissions, actor] = await Promise.all([
-    getUserPermissions(),
-    getCurrentAuthorizationActor(),
-  ]);
+  const actor = await getCurrentAuthorizationActor();
 
   const baseWhere: Prisma.ActionItemWhereInput = {
     postmortem: postmortemReadWhere(actor),
@@ -266,31 +260,32 @@ export default async function ActionItemsPage({
     completedAt: record.completedAt,
   });
 
-  // Unified 100% database-level pagination in true global createdAt: 'desc' order
-  const records = await prisma.actionItem.findMany({
-    where: filterWhere,
-    include: actionItemInclude,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    skip: pagination.skip,
-    take: pagination.take,
-  });
-  const [recurred, helpersOn, aiStatus] = await Promise.all([
-    recurredActionItemIds(records.map(record => record.id)),
+  // Fetch current page of items concurrently with helper status flags
+  const [records, helpersOn, aiStatus] = await Promise.all([
+    prisma.actionItem.findMany({
+      where: filterWhere,
+      include: actionItemInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: pagination.skip,
+      take: pagination.take,
+    }),
     opsHelpersOn().catch(() => false),
     getAiPublicStatus().catch(() => null),
+  ]);
+  const canManage = permissions.isResponderOrAbove;
+  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
+  const openFollowUpCount = stats.open + stats.inProgress + stats.blocked;
+  const [recurred, jiraCapabilitiesByServiceId] = await Promise.all([
+    recurredActionItemIds(records.map(record => record.id)),
+    getJiraCapabilitiesByServiceIds(
+      records.map(record => record.postmortem.incident.service.id),
+      canManage
+    ),
   ]);
   const filteredItems = records.map(record => ({
     ...mapRecordToBoardItem(record),
     causeRecurred: recurred.has(record.id),
   }));
-
-  const canManage = permissions.isResponderOrAbove;
-  const canManageAi = actorHasCapability(actor, CAPABILITIES.INTELLIGENCE_MANAGE);
-  const openFollowUpCount = stats.open + stats.inProgress + stats.blocked;
-  const jiraCapabilitiesByServiceId = await getJiraCapabilitiesByServiceIds(
-    filteredItems.map(item => item.serviceId),
-    canManage
-  );
 
   const buildStatUrl = ({
     targetStatus,

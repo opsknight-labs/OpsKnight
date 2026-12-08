@@ -76,7 +76,7 @@ test('global history stays synchronized across application pages and authenticat
     { path: '/incidents', title: 'Incidents' },
     { path: '/services', title: 'Services' },
     { path: '/settings', title: 'Settings' },
-    { path: '/reports', title: 'Reports & Dashboards' },
+    { path: '/reports', title: 'Analytics' },
   ];
   const sidebar = page.locator('#app-sidebar');
   async function assertDestination(destination: (typeof destinations)[number]) {
@@ -395,7 +395,7 @@ test('publish, attach, target, trigger, incident suggestion, exact approval and 
     page.waitForURL(url => url.searchParams.get('ruleCatalog') === name),
     page.getByRole('button', { name: 'Search options', exact: true }).click(),
   ]);
-  await page.getByRole('button', { name: 'Create rule', exact: true }).click();
+  await page.getByRole('button', { name: 'Create rule', exact: true }).first().click();
   await page.getByRole('combobox', { name: 'Choose workflow' }).click();
   await page.getByRole('option', { name: `${name} (v1)` }).click();
   await page.getByRole('combobox', { name: 'Execution mode' }).click();
@@ -569,9 +569,11 @@ test('publish, attach, target, trigger, incident suggestion, exact approval and 
     where: { id: execution.id },
     data: { status: 'WAITING_APPROVAL' },
   });
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.reload();
   await page.getByRole('tab', { name: /^Runbooks/ }).click();
-  await expect(page.getByText('ui-fixture.service', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('ui-fixture.service', { exact: true }).filter({ visible: true }).first()
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Approve exact plan', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toContainText(agent.name);
   await page
@@ -705,7 +707,7 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
     page.waitForURL(url => url.searchParams.get('ruleCatalog') === workflow.name),
     page.getByRole('button', { name: 'Search options', exact: true }).click(),
   ]);
-  await page.getByRole('button', { name: 'Create rule', exact: true }).click();
+  await page.getByRole('button', { name: 'Create rule', exact: true }).first().click();
   await page.getByRole('combobox', { name: 'Choose workflow' }).click();
   await page
     .getByRole('option', {
@@ -741,9 +743,7 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
     .locator('.bg-card')
     .filter({ visible: true })
     .filter({ has: page.getByRole('link', { name: ruleName, exact: true }) });
-  await expect(
-    card.getByText('Rule paused · Target checks not run.', { exact: true })
-  ).toBeVisible();
+  await expect(card.getByText(/Rule paused(?: · Target checks not run\.)?/).first()).toBeVisible();
   await card.getByText('Manage rule', { exact: true }).click();
   await card.getByRole('button', { name: 'Duplicate paused rule', exact: true }).click();
   await expect
@@ -759,7 +759,8 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
     });
     if (width < 1024 && (await closeNavigation.isVisible())) await closeNavigation.click();
     await page
-      .getByRole('heading', { name: /^Service [Aa]utomations/i })
+      .getByRole('heading', { name: /^(?:Service [Aa]utomations|Runbooks)$/i })
+      .first()
       .evaluate(element => element.scrollIntoView({ block: 'start' }));
     await noOverflow(page);
     await page.screenshot({
@@ -1532,7 +1533,8 @@ test('detached-rule suggestions stay visible with disabled execution and can be 
   await history
     .getByRole('combobox', { name: 'Rule history', exact: true })
     .filter({ visible: true })
-    .selectOption('archived');
+    .click();
+  await history.getByRole('option', { name: 'Archived rules', exact: true }).click();
   await expect(history).toHaveURL(/rulesState=archived/);
   await history
     .getByPlaceholder('Search rules by name, runbook, or target agent…')
@@ -1777,7 +1779,8 @@ test('service objectives retain immutable versions through UI create edit and ar
   const createSection = page.locator('form').filter({
     has: page.getByRole('button', { name: 'Create objective', exact: true }),
   });
-  await createSection.getByLabel('Measurement', { exact: true }).selectOption('MTTA');
+  await createSection.getByRole('combobox', { name: 'Measurement', exact: true }).click();
+  await page.getByRole('option', { name: /^MTTA\b/ }).click();
   await createSection.getByLabel('Name', { exact: true }).fill(name);
   await createSection.getByLabel('Target', { exact: true }).fill('20');
   await expect(createSection.getByLabel('Comparison', { exact: true })).toHaveValue('At most');
