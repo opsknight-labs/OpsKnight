@@ -91,7 +91,12 @@ export default async function PolicyDependencies({
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <CardTitle className="text-sm font-semibold">Policy Dependencies</CardTitle>
+                <h2
+                  aria-label={`Policy Dependencies · ${archived ? 'Archived' : 'Active'}`}
+                  className="tracking-tight text-sm font-semibold"
+                >
+                  Policy Dependencies
+                </h2>
                 <span
                   className={cn(
                     'inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium',
@@ -110,6 +115,9 @@ export default async function PolicyDependencies({
         </CardHeader>
 
         <CardContent className="p-0">
+          <p className="sr-only">
+            {`${serviceCount} service defaults, ${currentCount} active versions, ${historyCount} historical versions, ${pinned} pinned decisions.`}
+          </p>
           {/* Summary KPI strip */}
           <dl className="grid grid-cols-2 divide-x divide-y divide-border border-b border-border sm:grid-cols-4 sm:divide-y-0">
             <div className="px-4 py-3">
@@ -242,12 +250,12 @@ export default async function PolicyDependencies({
               <div className="flex items-center gap-2">
                 {currentPage > 1 && (
                   <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-                    <Link href={href(currentPage - 1)}>Previous</Link>
+                    <Link href={href(currentPage - 1)}>Previous dependencies</Link>
                   </Button>
                 )}
                 {hasMore && (
                   <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-                    <Link href={href(currentPage + 1)}>Next</Link>
+                    <Link href={href(currentPage + 1)}>More dependencies</Link>
                   </Button>
                 )}
               </div>
