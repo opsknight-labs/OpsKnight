@@ -11,10 +11,20 @@ import {
   Paragraph,
 } from '../components';
 
+const OUTCOME_LABEL = {
+  collected: 'Evidence collected',
+  inconclusive: 'Inconclusive',
+  concluded: 'Likely causes',
+} as const;
+
 export type SquireAutoInvestigationEmailProps = {
   incidentTitle: string;
   /** "summary", "investigation" or "evidence". */
   depth: string;
+  /** What the run reached: `collected` when no AI conclusion exists. */
+  outcome: 'collected' | 'inconclusive' | 'concluded';
+  /** Why the result is inconclusive, or that a Full investigation fell back to the brief. */
+  notes?: string[];
   /** Channel-safe verdict lines: hypothesis titles with confidence, or "inconclusive". */
   verdict: string[];
   /** Metric changes, e.g. "Request errors (Datadog): 20 (+300% vs last week)". */
@@ -27,13 +37,14 @@ export type SquireAutoInvestigationEmailProps = {
 export function SquireAutoInvestigationEmail({
   incidentTitle,
   depth,
+  outcome,
+  notes = [],
   verdict,
   signals,
   incidentUrl,
   revision = 1,
 }: SquireAutoInvestigationEmailProps) {
-  const inconclusive = verdict.length === 0 || /inconclusive/i.test(verdict[0] ?? '');
-  const tone = inconclusive ? 'neutral' : 'elevated';
+  const tone = outcome === 'concluded' ? 'elevated' : 'neutral';
   const label = revision > 1 ? `Squire ${depth} (update ${revision - 1})` : `Squire ${depth}`;
   return (
     <EmailLayout
@@ -45,21 +56,28 @@ export function SquireAutoInvestigationEmail({
     >
       <HeaderBand tone={tone} eyebrow="Auto-investigation" title={label} subtitle={incidentTitle} />
       <Content>
-        <Badge tone={tone}>{inconclusive ? 'Inconclusive' : 'Likely causes'}</Badge>
+        {/* eslint-disable-next-line security/detect-object-injection -- outcome is a closed union */}
+        <Badge tone={tone}>{OUTCOME_LABEL[outcome]}</Badge>
         <Heading>{incidentTitle}</Heading>
         {verdict.length > 0 && (
           <Callout tone={tone} surface="muted" title="Verdict" preformatted>
             {verdict.join('\n')}
           </Callout>
         )}
+        {notes.map(note => (
+          <Paragraph key={note} small>
+            {note}
+          </Paragraph>
+        ))}
         {signals.length > 0 && (
           <Callout tone="info" surface="muted" title="Key signals" preformatted>
             {signals.join('\n')}
           </Callout>
         )}
         <Paragraph muted small>
-          Hypotheses are the model&apos;s estimate from the evidence, not proof. Details and the
-          evidence are on the incident, shown according to your access.
+          {outcome !== 'collected' &&
+            "Hypotheses are the model's estimate from the evidence, not proof. "}
+          Details and the evidence are on the incident, shown according to your access.
         </Paragraph>
         <Button href={incidentUrl} tone={tone}>
           Open the incident
@@ -73,6 +91,7 @@ export function SquireAutoInvestigationEmail({
 SquireAutoInvestigationEmail.PreviewProps = {
   incidentTitle: 'Checkout 500s',
   depth: 'investigation',
+  outcome: 'concluded',
   verdict: ['1. Release 42 broke payment calls — confidence 75%'],
   signals: ['Request errors (Datadog): 20 (+300% vs last week)'],
   incidentUrl: 'https://opsknight.example/incidents/inc_123',
