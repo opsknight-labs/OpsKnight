@@ -46,7 +46,32 @@ import {
   initialDeliveryReceipt,
   suppressDisallowedDeliveryTargets,
 } from '@/lib/intelligence/auto-investigation/deliver';
+import { CLAIM_REASON } from '@/lib/intelligence/auto-investigation/claims';
 import { deliverySchema } from '@/lib/intelligence/auto-investigation/contract';
+import type { EvidencePack } from '@/lib/intelligence/auto-investigation/evidence';
+
+/** Without an AI answer a brief is only sent when there is a metric to show. */
+const emailPack = {
+  v: 1,
+  generatedAt: '2026-12-06T10:00:00Z',
+  window: { start: '2026-12-06T09:00:00Z', end: '2026-12-06T10:00:00Z' },
+  baselineWindow: null,
+  resolution: { service: 'checkout', env: 'prod', entity: null, source: null },
+  sections: [
+    {
+      recipeId: 'errors',
+      signal: 'golden',
+      label: 'Request errors',
+      binding: 'MANUAL',
+      status: 'ok',
+      connection: { id: 'dd', name: 'Datadog', kind: 'DATADOG' },
+      metric: { mean: 20, last: 20, max: 30, baselineMean: 5, deltaPct: 300 },
+      summary: 'Errors up.',
+    },
+  ],
+  missing: [],
+  digest: 'd',
+} satisfies EvidencePack;
 
 describe('auto-investigation delivery receipts and retries', () => {
   beforeEach(() => {
@@ -167,9 +192,9 @@ describe('auto-investigation delivery receipts and retries', () => {
 
     expect(receipt.outcome).toBe('quiet');
     expect(receipt.hasFailed).toBe(false);
-    expect(receipt.destinations.every(d => d.status === 'suppressed' && d.reason === 'quiet_hours')).toBe(
-      true
-    );
+    expect(
+      receipt.destinations.every(d => d.status === 'suppressed' && d.reason === 'quiet_hours')
+    ).toBe(true);
     expect(publishMock).not.toHaveBeenCalled();
     expect(enqueueNotificationMock).not.toHaveBeenCalled();
   });
@@ -412,8 +437,12 @@ describe('auto-investigation delivery receipts and retries', () => {
 
     expect(enqueueNotificationMock).toHaveBeenCalledTimes(1);
     expect(enqueueNotificationMock.mock.calls[0]?.[0].recipientAddress).toBe('orig-b@example.com');
-    expect(retried.destinations.find(d => d.target === 'CHANNEL')?.reason).toBe('destination_changed');
-    expect(retried.destinations.find(d => d.target === 'WEBHOOK')?.reason).toBe('destination_changed');
+    expect(retried.destinations.find(d => d.target === 'CHANNEL')?.reason).toBe(
+      'destination_changed'
+    );
+    expect(retried.destinations.find(d => d.target === 'WEBHOOK')?.reason).toBe(
+      'destination_changed'
+    );
   });
 
   it('recovers existing Notification delivery truth without duplicates if worker crashed after enqueue', async () => {
@@ -447,5 +476,53 @@ describe('auto-investigation delivery receipts and retries', () => {
     expect(recovered.destinations.find(d => d.target === 'WEBHOOK')?.status).toBe('delivered');
     expect(recovered.pendingDispatch).toBe(false);
     expect(recovered.hasFailed).toBe(false);
+  });
+
+  it.each([
+    {
+      run: 'no AI conclusion',
+      input: { answer: null },
+      shows: ['Evidence collected', 'Full investigation could not complete'],
+      hides: ['Likely causes', 'Inconclusive', 'Hypotheses are', 'Reason:'],
+    },
+    {
+      run: 'an inconclusive one',
+      input: {
+        answer: '**Result: inconclusive.** Not enough.',
+        verdictReason: CLAIM_REASON.UNVERIFIED_SCOPE,
+      },
+      shows: [
+        'Inconclusive',
+        `Reason: ${CLAIM_REASON.UNVERIFIED_SCOPE}`,
+        'Full investigation could not complete',
+        'Hypotheses are',
+      ],
+      hides: ['Likely causes', 'Evidence collected'],
+    },
+    {
+      run: 'a real one',
+      input: { answer: '1. **Bad deploy** — confidence 90%', fellBackToBrief: false },
+      shows: ['Likely causes', 'Bad deploy', 'Hypotheses are'],
+      hides: ['Inconclusive', 'Evidence collected', 'Reason:', 'could not complete'],
+    },
+  ])('labels the email by outcome for a run with $run', async ({ input, shows, hides }) => {
+    enqueueNotificationMock.mockResolvedValue({ id: 'n1', created: true });
+    await deliverAutoInvestigation({
+      incidentId: 'inc-email',
+      decisionId: 'dec-email',
+      title: 'Checkout 500s',
+      depth: 'INVESTIGATE',
+      plan: deliverySchema.parse({ targets: ['EMAIL'], emails: ['a@example.com'] }),
+      pack: emailPack,
+      revision: 1,
+      fellBackToBrief: true,
+      ...input,
+    });
+    const sent = JSON.stringify(enqueueNotificationMock.mock.calls[0]?.[0]).replace(
+      /&#x27;|&apos;/g,
+      "'"
+    );
+    for (const text of shows) expect(sent).toContain(text);
+    for (const text of hides) expect(sent).not.toContain(text);
   });
 });
