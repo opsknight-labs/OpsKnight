@@ -4,6 +4,7 @@ import type { AuthorizationActor } from '@/lib/authorization-policy';
 import type { AiDataClass } from '../ai/port';
 import { AZURE_SEGMENT } from '../connectors/adapters/git';
 import { CONNECTOR_BOUNDS, type ConnectorCapability } from '../connectors/contract';
+import { windowView } from '../connectors/normalize';
 import {
   resolveWindow,
   type ConnectorToolAdder,
@@ -191,8 +192,13 @@ export function buildDeliveryTools(
       if (!parsed.success) return { error: 'Invalid input' };
       const window = await resolveWindow(actor, parsed.data);
       if (!window) return NOT_FOUND;
-      return run('get_apm_kpis', parsed.data.connectionId, 'apm', (adapter, context) =>
-        adapter.apm?.(context, { view: 'kpis', service: parsed.data.service, window })
+      return run(
+        'get_apm_kpis',
+        parsed.data.connectionId,
+        'apm',
+        (adapter, context) =>
+          adapter.apm?.(context, { view: 'kpis', service: parsed.data.service, window }),
+        { window: windowView(window) }
       );
     }
   );
