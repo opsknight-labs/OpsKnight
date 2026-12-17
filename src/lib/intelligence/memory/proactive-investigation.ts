@@ -12,7 +12,13 @@ import { AI_SETTINGS_DEFAULTS } from '../ai/contract';
 import { listEligibleConnections } from '../connectors/service';
 import { evidencePackSchema } from '../auto-investigation/evidence';
 import { selectorSchema } from '../auto-investigation/recipes';
-import { buildFacts, DEFAULT_EXTRACTION, loadIncidentForFacts } from '../auto-investigation/facts';
+import { alertContext } from '../auto-investigation/alert-context';
+import {
+  buildFacts,
+  DEFAULT_EXTRACTION,
+  leadAlert,
+  loadIncidentForFacts,
+} from '../auto-investigation/facts';
 import {
   OVER_CAP_NOTICE,
   SquireEvidenceRegistry,
@@ -110,12 +116,23 @@ export async function loadIncidentReadScope(
       ? [parsedPack.data.resolution.entity]
       : [];
   let env = parsedPack?.success ? parsedPack.data.resolution.env : null;
+  let since = parsedPack?.success ? parsedPack.data.window.start : null;
   if (!parsedPack?.success) {
-    const facts = await loadIncidentForFacts(prisma, incidentId)
-      .then(row => (row ? buildFacts(row, 'CREATED', DEFAULT_EXTRACTION) : null))
+    const loaded = await loadIncidentForFacts(prisma, incidentId)
+      .then(row => {
+        if (!row) return null;
+        // The same onset and half-hour lead as the read tools' default window.
+        const fired = alertContext(leadAlert(row.alerts)).startsAt;
+        const onset = fired && fired.getTime() <= Date.now() ? fired : row.createdAt;
+        return {
+          facts: buildFacts(row, 'CREATED', DEFAULT_EXTRACTION),
+          since: new Date(onset.getTime() - 30 * 60_000).toISOString(),
+        };
+      })
       .catch(() => null);
-    service = facts?.serviceName ?? options.serviceName ?? null;
-    env = facts?.environment ?? null;
+    service = loaded?.facts.serviceName ?? options.serviceName ?? null;
+    env = loaded?.facts.environment ?? null;
+    since = loaded?.since ?? null;
   }
   if (options.serviceName && options.serviceName !== service) {
     alternates.push(options.serviceName);
@@ -164,6 +181,7 @@ export async function loadIncidentReadScope(
     service,
     alternates: [...new Set(alternates)],
     env,
+    since,
     bindings,
   };
 }

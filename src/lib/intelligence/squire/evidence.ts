@@ -19,6 +19,8 @@ export interface IncidentReadScope {
   service: string | null;
   alternates: string[];
   env: string | null;
+  /** Start of the incident's evidence window (ISO); a read that ends before it says nothing about the incident. */
+  since: string | null;
   bindings: IncidentReadScopeBinding[];
 }
 
@@ -32,25 +34,6 @@ const SCOPED_OBSERVABILITY_TOOLS: Readonly<
   get_k8s_state: { signal: 'topology', label: 'Kubernetes state' },
   get_apm_kpis: { signal: 'golden', label: 'APM KPIs' },
 };
-
-const isWordChar = (code: number) => (code >= 48 && code <= 57) || (code >= 97 && code <= 122);
-
-function mentionsScopeToken(haystack: string, token: string): boolean {
-  const normalizedToken = token.trim().toLowerCase();
-  if (normalizedToken.length < 2) return false;
-  const hay = haystack.toLowerCase();
-  let start = 0;
-  while (start <= hay.length - normalizedToken.length) {
-    const idx = hay.indexOf(normalizedToken, start);
-    if (idx === -1) return false;
-    const beforeOk = idx === 0 || !isWordChar(hay.charCodeAt(idx - 1));
-    const afterIdx = idx + normalizedToken.length;
-    const afterOk = afterIdx >= hay.length || !isWordChar(hay.charCodeAt(afterIdx));
-    if (beforeOk && afterOk) return true;
-    start = idx + 1;
-  }
-  return false;
-}
 
 function hasNonEmptyObservabilityData(toolName: string, object: Row): boolean {
   switch (toolName) {
@@ -96,46 +79,48 @@ function matchesIncidentScope(
         .map(value => value.trim().toLowerCase())
     ),
   ];
-  const query = typeof inputObj.query === 'string' ? inputObj.query.trim() : '';
-  const serviceArg = typeof inputObj.service === 'string' ? inputObj.service.trim() : '';
-  const namespace = typeof inputObj.namespace === 'string' ? inputObj.namespace.trim() : '';
-  const labelSelector =
-    typeof inputObj.labelSelector === 'string' ? inputObj.labelSelector.trim() : '';
-  const envInInput = scope.env
-    ? mentionsScopeToken(`${query} ${namespace} ${labelSelector}`, scope.env)
-    : true;
-  const envOk =
-    !scope.env ||
-    binding.environment === scope.env ||
-    binding.selectorEnv === scope.env ||
-    envInInput;
-  if (!envOk) return false;
+  const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+  const query = text(toolName === 'get_k8s_state' ? inputObj.labelSelector : inputObj.query);
+  const named = readQueryScope(query, names, scope.env);
+  if (named.unclear) return false;
+  const env = scope.env?.toLowerCase();
+  const namespace = text(inputObj.namespace).toLowerCase();
+  const namespaceNamesEnv = Boolean(
+    env && (namespace === env || names.some(name => namespace === `${name}-${env}`))
+  );
+  if (
+    scope.env &&
+    binding.environment !== scope.env &&
+    binding.selectorEnv !== scope.env &&
+    !named.env &&
+    !namespaceNamesEnv
+  )
+    return false;
 
   switch (toolName) {
     case 'get_apm_kpis':
-      return Boolean(serviceArg) && names.includes(serviceArg.toLowerCase());
+      return names.includes(text(inputObj.service).toLowerCase());
     case 'query_metrics':
     case 'search_logs':
-      return Boolean(query) && names.some(token => mentionsScopeToken(query, token));
     case 'get_traces':
-      return Boolean(query) && names.some(token => mentionsScopeToken(query, token));
+      return named.service;
     case 'get_k8s_state':
-      return Boolean(
-        (namespace &&
-          ((binding.selectorEntity &&
-            namespace.toLowerCase() === binding.selectorEntity.trim().toLowerCase()) ||
-            names.some(token => mentionsScopeToken(namespace, token)))) ||
-        (labelSelector && names.some(token => mentionsScopeToken(labelSelector, token)))
+      // A namespace that is neither the service's nor the environment's could be any other deployment of it.
+      return (
+        names.includes(namespace) || (namespaceNamesEnv && (named.service || namespace !== env))
       );
     case 'get_error_events':
-      return Boolean(
-        (query && names.some(token => mentionsScopeToken(query, token))) ||
-        binding.selectorService ||
-        binding.selectorEntity
-      );
+      // The binding scopes the tracker; a query that names no service only narrows it.
+      return named.service || Boolean(binding.selectorService || binding.selectorEntity);
     default:
       return false;
   }
+}
+
+/** The window the read really used, as the tool reported it. Kubernetes state is live and has none. */
+function readsIncidentWindow(toolName: string, object: Row, since: string | null): boolean {
+  if (toolName === 'get_k8s_state') return true;
+  return Date.parse(String(row(object.window).end)) > Date.parse(since ?? '');
 }
 import { randomUUID } from 'node:crypto';
 import type { AuthorizationActor } from '@/lib/authorization-policy';
@@ -146,6 +131,7 @@ import type { SquireCitation } from './contract';
 import { readSourceStates, sourceKey, type SourceIdentity } from './evidence-access';
 import type { IncidentBriefing } from './prompt';
 import { catchUpEvidence, type SquireCatchUp } from './catch-up';
+import { readQueryScope } from './read-scope';
 
 export type EvidenceSnapshot = SourceIdentity & {
   data: unknown;
@@ -783,7 +769,7 @@ export class SquireEvidenceRegistry {
 
   /**
    * Mints a verified EvidenceSection handle when an investigation read uses a bound observability
-   * connection, returns non-empty data, and targets the incident's resolved service and environment.
+   * connection, returns non-empty data, and targets the incident's resolved service, environment and time.
    * Never trusts adapter return payloads for scope claims.
    */
   private mintScopedAgentSection(
@@ -795,6 +781,7 @@ export class SquireEvidenceRegistry {
     const scope = this.scope;
     const toolMeta = Reflect.get(SCOPED_OBSERVABILITY_TOOLS, name);
     if (!scope || !toolMeta || object.error) return null;
+    if (!readsIncidentWindow(name, object, scope.since)) return null;
     const connectionId = typeof object.connectionId === 'string' ? object.connectionId : '';
     if (!connectionId) return null;
     const obsSource = verified.find(
