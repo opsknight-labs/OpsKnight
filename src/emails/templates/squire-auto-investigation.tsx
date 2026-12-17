@@ -56,6 +56,7 @@ export function SquireAutoInvestigationEmail({
     >
       <HeaderBand tone={tone} eyebrow="Auto-investigation" title={label} subtitle={incidentTitle} />
       <Content>
+        {/* eslint-disable-next-line security/detect-object-injection -- outcome is a closed union */}
         <Badge tone={tone}>{OUTCOME_LABEL[outcome]}</Badge>
         <Heading>{incidentTitle}</Heading>
         {verdict.length > 0 && (
