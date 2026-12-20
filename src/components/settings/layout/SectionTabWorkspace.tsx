@@ -399,7 +399,7 @@ export function SectionTabWorkspace({
         <SectionQuerySync resolveId={resolveId} onSectionQuery={applySectionFromUrl} />
       </Suspense>
       <div ref={workspaceRef} className="scroll-mt-6 grid gap-5 lg:grid-cols-[228px_minmax(0,1fr)]">
-        <aside className="min-w-0">
+        <div className="min-w-0">
           {/* Mobile / Tablet (<lg): shared GroupedMobilePicker; backHref stays inside menu + breadcrumbs */}
           <div className="lg:hidden">
             <GroupedMobilePicker
@@ -437,10 +437,7 @@ export function SectionTabWorkspace({
                       >
                         <a
                           href={`#${section.id}`}
-                          onClick={event => {
-                            event.preventDefault();
-                            handleSelectSection(section.id);
-                          }}
+                          onClick={event => event.preventDefault()}
                           aria-current={isActive ? 'location' : undefined}
                           className={cn(isActive && 'bg-muted font-medium')}
                         >
@@ -502,6 +499,18 @@ export function SectionTabWorkspace({
                 </div>
               ) : undefined
             }
+            footer={
+              <div className="border-t border-border/80 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAll(currentVal => !currentVal)}
+                  className="inline-flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <LayoutList className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{showAll ? 'Focused view' : 'Show all sections'}</span>
+                </button>
+              </div>
+            }
           >
             {groups.map(group => (
               <GroupedRailGroup
@@ -546,7 +555,7 @@ export function SectionTabWorkspace({
               </GroupedRailGroup>
             ))}
           </GroupedRailContainer>
-        </aside>
+        </div>
 
         <div className="min-w-0 space-y-6" data-active-section={showAll ? 'all' : activeId}>
           {children}
@@ -737,10 +746,7 @@ export function InlineSectionWorkspace({
                   >
                     <a
                       href={`#${item.id}`}
-                      onClick={event => {
-                        event.preventDefault();
-                        setActiveId(item.id);
-                      }}
+                      onClick={event => event.preventDefault()}
                       aria-current={isActive ? 'location' : undefined}
                       className={cn(isActive && 'bg-muted font-medium')}
                     >

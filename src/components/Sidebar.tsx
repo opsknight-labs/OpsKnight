@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useSidebar } from '@/contexts/SidebarContext';
 import { Button } from '@/components/ui/shadcn/button';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import {
   Tooltip,
   TooltipContent,
@@ -452,7 +453,7 @@ export default function Sidebar({
           {showManageLink && (
             <Link
               href="/settings/status-pages"
-              className="absolute right-2 opacity-0 group-hover:opacity-100 transition-opacity text-zinc-400 hover:text-zinc-100 p-0.5 rounded"
+              className="absolute right-2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 [@media(hover:none)_and_(pointer:coarse)]:opacity-100 transition-opacity text-zinc-400 hover:text-zinc-100 p-0.5 rounded"
               title="Manage status pages"
               aria-label="Manage status pages"
             >
@@ -467,10 +468,10 @@ export default function Sidebar({
     const active = isOnStatusPage;
 
     if (isDesktopCollapsed) {
-      // Collapsed: globe icon with tooltip listing all pages
+      // Collapsed: globe icon with popover listing all pages (keyboard and touch accessible)
       return (
-        <Tooltip key="status-multi-collapsed" delayDuration={150}>
-          <TooltipTrigger asChild>
+        <Popover key="status-multi-collapsed">
+          <PopoverTrigger asChild>
             <button
               type="button"
               aria-label="Status Pages"
@@ -483,27 +484,27 @@ export default function Sidebar({
               )}
               <Globe className="h-4.5 w-4.5" />
             </button>
-          </TooltipTrigger>
-          <TooltipContent
+          </PopoverTrigger>
+          <PopoverContent
             side="right"
             sideOffset={12}
-            className="text-xs bg-zinc-900 text-white border-white/10 shadow-xl p-2 max-w-48"
+            className="w-auto max-w-48 border-white/10 bg-zinc-900 p-2 text-xs text-white shadow-xl"
           >
-            <p className="font-semibold mb-1.5 text-zinc-200">Status Pages</p>
+            <p className="mb-1.5 font-semibold text-zinc-200">Status Pages</p>
             <div className="flex flex-col gap-1">
               {statusPages.map(page => (
                 <Link
                   key={page.id}
                   href={statusPageHref(page)}
-                  className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors"
+                  className="flex items-center gap-1.5 rounded px-1 py-0.5 text-zinc-400 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-white/40"
                 >
                   <ExternalLink className="h-3 w-3 shrink-0" />
                   <span className="truncate">{page.name}</span>
                 </Link>
               ))}
             </div>
-          </TooltipContent>
-        </Tooltip>
+          </PopoverContent>
+        </Popover>
       );
     }
 
@@ -662,7 +663,7 @@ export default function Sidebar({
       {/* Main Sidebar Shell */}
       <aside
         id={sidebarId}
-        aria-label="Main navigation"
+        aria-label="Sidebar"
         aria-hidden={isMobile && !isMobileOpen}
         // Closed off-canvas: hidden from assistive tech AND out of the tab order.
         inert={isMobile && !isMobileOpen}

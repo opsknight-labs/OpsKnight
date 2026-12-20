@@ -47,6 +47,8 @@ type Notification = {
 
 interface NotificationListProps {
   items: Notification[];
+  error?: string | null;
+  onRetry?: () => void;
   emptyMessage?: string;
   emptySub?: string;
   onNavigate: (notification: Notification) => void;
@@ -55,11 +57,38 @@ interface NotificationListProps {
 
 const NotificationList = memo(function NotificationList({
   items,
+  error,
+  onRetry,
   emptyMessage = 'No notifications',
   emptySub = 'You are all caught up!',
   onNavigate,
   onMarkAsRead,
 }: NotificationListProps) {
+  if (error) {
+    return (
+      <div
+        className="flex flex-col items-center justify-center py-16 px-4 text-center"
+        role="alert"
+      >
+        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-status-critical-border/40 bg-status-critical-soft">
+          <AlertTriangle className="h-6 w-6 text-status-critical" aria-hidden="true" />
+        </div>
+        <p className="mb-1 text-sm font-semibold text-foreground">{error}</p>
+        {onRetry && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            className="mt-2 h-8 text-xs"
+          >
+            Retry
+          </Button>
+        )}
+      </div>
+    );
+  }
+
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
@@ -98,7 +127,10 @@ const NotificationList = memo(function NotificationList({
             <button
               type="button"
               onClick={() => onNavigate(notification)}
-              className="flex flex-1 min-w-0 items-start gap-3 p-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xl cursor-pointer"
+              className={cn(
+                'flex flex-1 min-w-0 items-start gap-3 p-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xl cursor-pointer',
+                notification.unread && 'pr-11'
+              )}
             >
               {/* Type Icon */}
               <div className="mt-0.5 shrink-0">
@@ -135,7 +167,9 @@ const NotificationList = memo(function NotificationList({
                           ? 'bg-status-critical-soft text-status-critical-deep border-status-critical-border/25 dark:bg-status-critical/15 dark:text-rose-300 dark:border-status-critical/30'
                           : isService
                             ? 'bg-status-info-soft text-status-info-deep border-status-info-border/25 dark:bg-status-info/15 dark:text-blue-300 dark:border-status-info/30'
-                            : 'bg-status-shift-soft text-status-shift-deep border-status-shift-border/25 dark:bg-status-shift/15 dark:text-violet-300 dark:border-status-shift/30'
+                            : isSchedule
+                              ? 'bg-status-shift-soft text-status-shift-deep border-status-shift-border/25 dark:bg-status-shift/15 dark:text-violet-300 dark:border-status-shift/30'
+                              : 'bg-status-elevated-soft text-status-elevated-deep border-status-elevated-border/25 dark:bg-status-elevated/15 dark:text-amber-300 dark:border-status-elevated/30'
                       )}
                     >
                       {isIncident
@@ -208,6 +242,7 @@ export default function TopbarNotifications() {
   const [open, setOpen] = useModalState('notifications');
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [pollingRequired, setPollingRequired] = useState(false);
   const hasLoadedRef = useRef(false);
@@ -215,6 +250,7 @@ export default function TopbarNotifications() {
   const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const response = await fetch('/api/notifications?limit=50');
       if (response.ok) {
         const data = await response.json();
@@ -224,12 +260,14 @@ export default function TopbarNotifications() {
         }
         hasLoadedRef.current = true;
       } else {
+        setLoadError('Could not load notifications right now.');
         logger.error('Failed to fetch notifications', {
           component: 'TopbarNotifications',
           status: response.status,
         });
       }
     } catch (error) {
+      setLoadError('Could not load notifications right now.');
       logger.error('Error fetching notifications', { component: 'TopbarNotifications', error });
     } finally {
       setLoading(false);
@@ -340,11 +378,14 @@ export default function TopbarNotifications() {
     );
     setUnreadCount(0);
     try {
-      await fetch('/api/notifications', {
+      const response = await fetch('/api/notifications', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ markAllAsRead: true }),
       });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
     } catch (error) {
       logger.error('Error marking all as read', { component: 'TopbarNotifications', error });
       fetchNotifications();
@@ -357,11 +398,14 @@ export default function TopbarNotifications() {
       setNotifications(prev => prev.map(n => (n.id === id ? { ...n, unread: false } : n)));
       setUnreadCount(prev => Math.max(0, prev - 1));
       try {
-        await fetch('/api/notifications', {
+        const response = await fetch('/api/notifications', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ notificationIds: [id] }),
         });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
       } catch (error) {
         logger.error('Error marking as read', { component: 'TopbarNotifications', error });
         fetchNotifications();
@@ -469,7 +513,9 @@ export default function TopbarNotifications() {
             {/* Second row: Subtitle + Action Toolbar (Mark all read) - completely clear of X close button */}
             <div className="relative z-10 flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-zinc-800/50">
               <p className="text-xs text-zinc-400 truncate">Incident alerts & schedule changes</p>
-              {unreadCount > 0 ? (
+              {loadError ? (
+                <span className="text-[11px] text-rose-400 font-mono shrink-0">Unavailable</span>
+              ) : unreadCount > 0 ? (
                 <button
                   type="button"
                   className="text-[11.5px] h-6 px-2 text-zinc-300 hover:text-white bg-zinc-800/90 hover:bg-zinc-700/90 border border-zinc-700/70 rounded-md font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-2xs"
@@ -541,6 +587,8 @@ export default function TopbarNotifications() {
                 <TabsContent value="all" className="m-0 border-0 h-full">
                   <NotificationList
                     items={notifications}
+                    error={loadError}
+                    onRetry={fetchNotifications}
                     onNavigate={onNavigate}
                     onMarkAsRead={markAsRead}
                   />
@@ -548,6 +596,8 @@ export default function TopbarNotifications() {
                 <TabsContent value="unread" className="m-0 border-0 h-full">
                   <NotificationList
                     items={unreadNotifications}
+                    error={loadError}
+                    onRetry={fetchNotifications}
                     onNavigate={onNavigate}
                     onMarkAsRead={markAsRead}
                     emptyMessage="No unread notifications"
@@ -557,6 +607,8 @@ export default function TopbarNotifications() {
                 <TabsContent value="incident" className="m-0 border-0 h-full">
                   <NotificationList
                     items={incidentNotifications}
+                    error={loadError}
+                    onRetry={fetchNotifications}
                     onNavigate={onNavigate}
                     onMarkAsRead={markAsRead}
                     emptyMessage="No incident alerts"
@@ -566,6 +618,8 @@ export default function TopbarNotifications() {
                 <TabsContent value="schedule" className="m-0 border-0 h-full">
                   <NotificationList
                     items={scheduleNotifications}
+                    error={loadError}
+                    onRetry={fetchNotifications}
                     onNavigate={onNavigate}
                     onMarkAsRead={markAsRead}
                     emptyMessage="No shift updates"

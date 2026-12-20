@@ -1477,23 +1477,21 @@ select.ui-select option {
 /* Touch-friendly improvements for mobile */
 @media (hover: none) and (pointer: coarse) {
   /* Ensure all interactive elements have minimum touch target size (44x44px) */
-  button,
-  a,
-  input[type='button'],
-  input[type='submit'],
-  input[type='checkbox'],
-  input[type='radio'],
-  select:not([aria-hidden='true']),
-  [role='button'],
-  [role='link'] {
+  button:not([aria-hidden='true']):not(.sr-only),
+  a:not([aria-hidden='true']):not(.sr-only),
+  input[type='button']:not([aria-hidden='true']):not(.sr-only),
+  input[type='submit']:not([aria-hidden='true']):not(.sr-only),
+  input[type='checkbox']:not([aria-hidden='true']):not(.sr-only),
+  input[type='radio']:not([aria-hidden='true']):not(.sr-only),
+  select:not([aria-hidden='true']):not(.sr-only),
+  [role='button']:not([aria-hidden='true']):not(.sr-only),
+  [role='link']:not([aria-hidden='true']):not(.sr-only) {
     min-height: 44px;
     min-width: 44px;
     padding: var(--spacing-3) var(--spacing-4);
   }
 
-  /* Increase spacing between touch targets */
-  button + button,
-  a + a,
+  /* Increase spacing between explicitly marked touch targets */
   .touch-target + .touch-target {
     margin-left: var(--spacing-3);
   }
@@ -1507,9 +1505,9 @@ select.ui-select option {
   }
 
   /* Better form inputs on mobile */
-  input,
-  textarea,
-  select:not([aria-hidden='true']) {
+  input:not([aria-hidden='true']):not(.sr-only):not([type='hidden']),
+  textarea:not([aria-hidden='true']):not(.sr-only),
+  select:not([aria-hidden='true']):not(.sr-only) {
     font-size: 16px;
     /* Prevents zoom on iOS */
     padding: var(--spacing-4);
@@ -1558,8 +1556,7 @@ select.ui-select option {
   }
 
   /* Card spacing on mobile */
-  .card,
-  [class*='card'] {
+  .card {
     padding: var(--spacing-4);
     margin-bottom: var(--spacing-4);
   }
@@ -1578,9 +1575,9 @@ select.ui-select option {
       a,
       input[type='button'],
       input[type='submit'],
-      input[type='checkbox'],
-      input[type='radio'],
-      select:not([aria-hidden='true']),
+      input[type='checkbox']:not([aria-hidden='true']):not(.sr-only),
+      input[type='radio']:not([aria-hidden='true']):not(.sr-only),
+      select:not([aria-hidden='true']):not(.sr-only),
       summary,
       [role='button'],
       [role='link'],
@@ -1727,6 +1724,8 @@ select.ui-select option {
   position: absolute;
   width: 1px;
   height: 1px;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
   margin: -1px;
   overflow: hidden;

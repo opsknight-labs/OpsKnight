@@ -61,19 +61,29 @@ export default function AuditDetailModal({
 }: AuditDetailModalProps) {
   const [copied, setCopied] = useState(false);
 
-  if (!log) return null;
+  const [lastLog, setLastLog] = useState<AuditLogEntry | null>(log);
+  if (log && log !== lastLog) {
+    setLastLog(log);
+  }
+  const activeLog = log ?? lastLog;
 
-  const entityHref = getEntityHref(log.entityType, log.entityId);
+  if (!activeLog) return null;
 
-  let formattedJson = log.details;
+  const entityHref = getEntityHref(activeLog.entityType, activeLog.entityId);
+
+  let formattedJson = activeLog.details;
   let parsedObject: unknown = null;
   try {
-    if (log.details && log.details !== '-' && log.details !== '[Details unavailable]') {
-      parsedObject = JSON.parse(log.details);
+    if (
+      activeLog.details &&
+      activeLog.details !== '-' &&
+      activeLog.details !== '[Details unavailable]'
+    ) {
+      parsedObject = JSON.parse(activeLog.details);
       formattedJson = JSON.stringify(parsedObject, null, 2);
     }
   } catch {
-    formattedJson = log.details;
+    formattedJson = activeLog.details;
   }
 
   const handleCopy = async () => {
@@ -92,7 +102,7 @@ export default function AuditDetailModal({
       : [];
 
   return (
-    <Sheet open={isOpen} onOpenChange={open => !open && onClose()}>
+    <Sheet open={isOpen && Boolean(log)} onOpenChange={open => !open && onClose()}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         {/* Header */}
         <SheetHeader className="border-b border-border bg-muted/20 px-6 py-5 pr-12 text-left">
@@ -103,11 +113,11 @@ export default function AuditDetailModal({
               </div>
               <SheetTitle className="text-base font-semibold">Audit Record Details</SheetTitle>
             </div>
-            <AuditActionBadge action={log.action} />
+            <AuditActionBadge action={activeLog.action} />
           </div>
           <SheetDescription className="mt-1.5 text-xs text-muted-foreground break-all">
-            Recorded {formatDateTime(log.createdAt, userTimeZone, { format: 'datetime' })} • ID{' '}
-            <span className="font-mono">{log.id}</span>
+            Recorded {formatDateTime(activeLog.createdAt, userTimeZone, { format: 'datetime' })} •
+            ID <span className="font-mono">{activeLog.id}</span>
           </SheetDescription>
         </SheetHeader>
 
@@ -122,11 +132,11 @@ export default function AuditDetailModal({
                 Actor
               </div>
               <div className="flex min-w-0 items-center gap-2.5 pt-0.5">
-                {log.actor ? (
+                {activeLog.actor ? (
                   <UserAvatar
-                    userId={log.actor.id || log.actor.name || 'user'}
-                    avatarUrl={log.actor.avatarUrl}
-                    name={log.actor.name}
+                    userId={activeLog.actor.id || activeLog.actor.name || 'user'}
+                    avatarUrl={activeLog.actor.avatarUrl}
+                    name={activeLog.actor.name}
                     size="sm"
                     aria-hidden
                   />
@@ -137,20 +147,26 @@ export default function AuditDetailModal({
                 )}
                 <div className="min-w-0 flex-1">
                   <div className="min-w-0 text-xs font-semibold text-foreground">
-                    {log.actor?.id ? (
+                    {activeLog.actor?.id ? (
                       <Link
-                        href={`/users/${log.actor.id}`}
+                        href={`/users/${activeLog.actor.id}`}
                         className="inline-flex min-w-0 max-w-full text-primary hover:underline"
                       >
-                        <TruncatedText text={log.actor?.name || log.actorName || 'System'} />
+                        <TruncatedText
+                          text={activeLog.actor?.name || activeLog.actorName || 'System'}
+                        />
                       </Link>
                     ) : (
-                      <TruncatedText text={log.actor?.name || log.actorName || 'System'} />
+                      <TruncatedText
+                        text={activeLog.actor?.name || activeLog.actorName || 'System'}
+                      />
                     )}
                   </div>
                   <TruncatedText
                     as="div"
-                    text={log.actor?.email || log.actorEmail || 'system@opsknight.internal'}
+                    text={
+                      activeLog.actor?.email || activeLog.actorEmail || 'system@opsknight.internal'
+                    }
                     className="text-xs text-muted-foreground"
                   />
                 </div>
@@ -166,25 +182,25 @@ export default function AuditDetailModal({
               <div className="min-w-0 pt-0.5">
                 <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-foreground">
                   <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-                    {log.entityType}
+                    {activeLog.entityType}
                   </span>
                   {entityHref ? (
                     <Link
                       href={entityHref}
                       className="inline-flex min-w-0 items-center gap-1 font-mono text-xs text-primary hover:underline"
                     >
-                      <TruncatedText text={log.entityId || ''} />
+                      <TruncatedText text={activeLog.entityId || ''} />
                       <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
                     </Link>
                   ) : (
                     <TruncatedText
-                      text={log.entityId || 'N/A'}
+                      text={activeLog.entityId || 'N/A'}
                       className="font-mono text-xs text-muted-foreground"
                     />
                   )}
                 </div>
                 <div className="mt-1 truncate text-xs text-muted-foreground">
-                  Scope: {log.entityType.replace(/_/g, ' ').toLowerCase()}
+                  Scope: {activeLog.entityType.replace(/_/g, ' ').toLowerCase()}
                 </div>
               </div>
             </div>

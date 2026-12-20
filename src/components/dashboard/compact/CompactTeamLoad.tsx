@@ -83,7 +83,7 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
   const maxLoad = Math.max(5, ...activeAssignees.map(assignee => assignee.count));
 
   return (
-    <div className="flex flex-col gap-2" role="list" aria-label="Team incident load">
+    <ul className="flex flex-col gap-2" aria-label="Team incident load">
       {activeAssignees.map(assignee => {
         const displayName = getDisplayName(assignee.name);
         const loadTone = getLoadTone(assignee.count);
@@ -92,55 +92,55 @@ const CompactTeamLoad = memo(function CompactTeamLoad({ assigneeLoad }: CompactT
         const pct = Math.max(6, Math.min(100, Math.round((assignee.count / maxLoad) * 100)));
 
         return (
-          <Link
-            key={assignee.id}
-            href={`/incidents?filter=all_open&assignee=${encodeURIComponent(assignee.id)}`}
-            title={`Inspect open incidents assigned to ${displayName}`}
-            className="group flex flex-col gap-2 rounded-md border border-border bg-card p-2.5 outline-hidden transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
-            role="listitem"
-            aria-label={`${displayName}: ${assignee.count} incidents, ${loadLabel}`}
-          >
-            <div className="flex items-center justify-between">
-              {/* Name */}
-              <div className="flex min-w-0 flex-1 items-center gap-2">
-                <UserAvatar userId={assignee.id} name={assignee.name} size="xs" aria-hidden />
-                <span
-                  className="truncate text-xs font-medium text-foreground group-hover:underline"
-                  title={displayName}
-                >
-                  {displayName}
-                </span>
-              </div>
-              {/* Count badge */}
-              <div className="flex items-center gap-1.5">
-                {assignee.count >= 5 && (
-                  <span className="text-[10px] font-medium text-status-critical">Overloaded</span>
-                )}
-                <div
-                  className={cn(
-                    'min-w-5 rounded-full border px-2 py-0.5 text-center text-2xs font-semibold tabular-nums',
-                    loadTone.soft
+          <li key={assignee.id}>
+            <Link
+              href={`/incidents?filter=all_open&assignee=${encodeURIComponent(assignee.id)}`}
+              title={`Inspect open incidents assigned to ${displayName}`}
+              className="group flex flex-col gap-2 rounded-md border border-border bg-card p-2.5 outline-hidden transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`${displayName}: ${assignee.count} incidents, ${loadLabel}`}
+            >
+              <div className="flex items-center justify-between">
+                {/* Name */}
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <UserAvatar userId={assignee.id} name={assignee.name} size="xs" aria-hidden />
+                  <span
+                    className="truncate text-xs font-medium text-foreground group-hover:underline"
+                    title={displayName}
+                  >
+                    {displayName}
+                  </span>
+                </div>
+                {/* Count badge */}
+                <div className="flex items-center gap-1.5">
+                  {assignee.count >= 5 && (
+                    <span className="text-[10px] font-medium text-status-critical">Overloaded</span>
                   )}
-                  aria-label={`${assignee.count} incidents`}
-                >
-                  {assignee.count}
+                  <div
+                    className={cn(
+                      'min-w-5 rounded-full border px-2 py-0.5 text-center text-2xs font-semibold tabular-nums',
+                      loadTone.soft
+                    )}
+                    aria-hidden="true"
+                  >
+                    {assignee.count}
+                  </div>
                 </div>
               </div>
-            </div>
-            {/* Relative workload bar with threshold tone */}
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted/80">
-              <div
-                className={cn(
-                  'h-full rounded-full transition-[width] duration-200',
-                  loadTone.solid
-                )}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </Link>
+              {/* Relative workload bar with threshold tone */}
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted/80">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-[width] duration-200',
+                    loadTone.solid
+                  )}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </Link>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 });
 

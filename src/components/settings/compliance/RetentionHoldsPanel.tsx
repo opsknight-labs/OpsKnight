@@ -113,9 +113,13 @@ export default function RetentionHoldsPanel() {
     setNextCursor(data.nextCursor || null);
   }, []);
 
-  const applyHoldsError = useCallback((generation: number, err: unknown) => {
+  const applyHoldsError = useCallback((generation: number, reset: boolean, err: unknown) => {
     if ((err as { name?: string })?.name === 'AbortError') return;
     if (generation !== requestGenRef.current) return;
+    if (reset) {
+      setHolds([]);
+      setNextCursor(null);
+    }
     notify.error(err instanceof Error ? err.message : 'Error loading retention holds');
   }, []);
 
@@ -136,7 +140,7 @@ export default function RetentionHoldsPanel() {
     try {
       applyHoldsPage(generation, reset, await response);
     } catch (err: unknown) {
-      applyHoldsError(generation, err);
+      applyHoldsError(generation, reset, err);
     } finally {
       finishHoldsRequest(generation);
     }
@@ -153,9 +157,12 @@ export default function RetentionHoldsPanel() {
     void response
       .then(
         data => applyHoldsPage(generation, true, data),
-        (err: unknown) => applyHoldsError(generation, err)
+        (err: unknown) => applyHoldsError(generation, true, err)
       )
       .finally(() => finishHoldsRequest(generation));
+    return () => {
+      abortControllerRef.current?.abort();
+    };
   }, [requestHolds, applyHoldsPage, applyHoldsError, finishHoldsRequest]);
 
   const handleCreateHold = async (e: React.FormEvent) => {
@@ -179,7 +186,10 @@ export default function RetentionHoldsPanel() {
         }),
       });
 
-      const data = await res.json();
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        error?: { userMessage?: string };
+      };
       if (!res.ok) {
         throw new Error(
           data.message || data.error?.userMessage || 'Failed to create retention hold'
@@ -209,7 +219,11 @@ export default function RetentionHoldsPanel() {
         method: 'POST',
       });
 
-      const data = await res.json();
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        error?: { userMessage?: string };
+        wasAlreadyReleased?: boolean;
+      };
       if (!res.ok) {
         throw new Error(data.message || data.error?.userMessage || 'Failed to release hold');
       }
@@ -270,6 +284,7 @@ export default function RetentionHoldsPanel() {
             key={st}
             variant={statusFilter === st ? 'secondary' : 'ghost'}
             size="sm"
+            aria-pressed={statusFilter === st}
             onClick={() => setStatusFilter(st)}
             className="text-xs h-7 px-2.5"
           >
@@ -285,6 +300,7 @@ export default function RetentionHoldsPanel() {
             key={sc}
             variant={scopeFilter === sc ? 'secondary' : 'ghost'}
             size="sm"
+            aria-pressed={scopeFilter === sc}
             onClick={() => setScopeFilter(sc)}
             className="text-xs h-7 px-2.5"
           >

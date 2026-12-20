@@ -36,8 +36,7 @@ import { resetModalState } from '@/hooks/useModalState';
 
 function getMockEventSourceInstance(index = 0): MockEventSourceInstance {
   const instance = mockEventSourceCtor.mock.results.at(index)?.value as
-    | MockEventSourceInstance
-    | undefined;
+    MockEventSourceInstance | undefined;
   if (!instance) throw new Error(`Missing EventSource instance ${index}`);
   return instance;
 }
@@ -206,5 +205,29 @@ describe('TopbarNotifications', () => {
     } finally {
       globalThis.EventSource = origEventSource;
     }
+  });
+
+  it('shows an error state and retries loading instead of claiming all caught up when fetch fails', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: 'Server error' }),
+    });
+
+    render(<TopbarNotifications />);
+
+    const triggerButton = screen.getByRole('button', { name: /notifications/i });
+    await act(async () => {
+      fireEvent.click(triggerButton);
+    });
+
+    expect(await screen.findByText('Could not load notifications right now.')).toBeInTheDocument();
+    expect(screen.queryByText(/caught up/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Retry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Critical DB Incident')).toBeInTheDocument();
+    });
   });
 });

@@ -474,9 +474,11 @@ export default function StatusPageDesignSection({
               </p>
             </div>
           ) : (
-            <div
+            <button
+              type="button"
+              aria-expanded={false}
               onClick={() => setCssExpanded(true)}
-              className="flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-border/70 p-2.5 text-xs text-muted-foreground hover:bg-muted/20 hover:text-foreground transition-colors"
+              className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-dashed border-border/70 p-2.5 text-left text-xs text-muted-foreground hover:bg-muted/20 hover:text-foreground transition-colors"
             >
               <span>
                 {customCss.trim()
@@ -484,7 +486,7 @@ export default function StatusPageDesignSection({
                   : 'No custom CSS applied. Click to add custom stylesheet overrides.'}
               </span>
               <span className="text-primary font-medium text-[11px]">Edit CSS &rarr;</span>
-            </div>
+            </button>
           )}
         </StatusPageSectionCard>
       )}

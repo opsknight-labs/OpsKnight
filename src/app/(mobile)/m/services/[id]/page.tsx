@@ -165,12 +165,14 @@ export default async function MobileServiceDetailPage({ params, searchParams }: 
         />
       )}
 
-      <Button asChild className="h-11 w-full rounded-xl">
-        <Link href={`/m/incidents/create?serviceId=${service.id}`}>
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          New incident
-        </Link>
-      </Button>
+      {hasCapability(context.actor.role, 'operations.manage') && (
+        <Button asChild className="h-11 w-full rounded-xl">
+          <Link href={`/m/incidents/create?serviceId=${service.id}`}>
+            <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            New incident
+          </Link>
+        </Button>
+      )}
 
       {service.incidents.length > 0 ? (
         <section className="space-y-2">

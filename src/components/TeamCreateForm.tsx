@@ -67,7 +67,10 @@ export default function TeamCreateForm({
     return res;
   };
 
-  const [state, formAction] = useActionState(handleAction, { error: null, success: false });
+  const [state, formAction, pending] = useActionState(handleAction, {
+    error: null,
+    success: false,
+  });
 
   if (!canCreate) {
     return null;
@@ -77,6 +80,7 @@ export default function TeamCreateForm({
     <HeroCreateSheet
       open={open}
       onOpenChange={onOpenChange}
+      dismissDisabled={pending}
       triggerLabel="New team"
       title="Create team"
       description="Create a team to group responders and own services. You can assign a lead and members next."
@@ -125,6 +129,7 @@ export default function TeamCreateForm({
             type="button"
             variant="outline"
             size="sm"
+            disabled={pending}
             onClick={() => onOpenChange(false)}
             className="h-9 px-4 text-xs font-medium cursor-pointer"
           >

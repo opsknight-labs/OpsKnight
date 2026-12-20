@@ -204,6 +204,17 @@ export function SettingsSelect({
   const flatOptions = groups ? groups.flatMap(group => group.options) : options;
   const hasEmptyOption = flatOptions.some(option => option.value === '');
 
+  useEffect(() => {
+    if (value !== undefined) return;
+    const form = triggerRef.current?.closest('form');
+    if (!form) return;
+    const handleReset = () => {
+      setInternalValue(defaultValue ?? '');
+    };
+    form.addEventListener('reset', handleReset);
+    return () => form.removeEventListener('reset', handleReset);
+  }, [value, defaultValue]);
+
   if (native) {
     const controlledProps = value !== undefined ? { value } : { defaultValue };
     return (
@@ -285,6 +296,19 @@ export function SettingsSelect({
   return (
     <>
       {hasEmptyOption && name && <input type="hidden" name={name} value={currentValue} />}
+      {hasEmptyOption && required && !disabled && (
+        <span className="relative block h-0 overflow-visible" aria-hidden="true">
+          <input
+            type="text"
+            tabIndex={-1}
+            aria-hidden="true"
+            required
+            value={currentValue}
+            onChange={() => {}}
+            className="sr-only pointer-events-none"
+          />
+        </span>
+      )}
       <Select
         name={hasEmptyOption ? undefined : name}
         value={radixValue}

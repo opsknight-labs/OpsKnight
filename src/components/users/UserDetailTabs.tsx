@@ -206,6 +206,7 @@ export default function UserDetailTabs({
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-foreground">{user.email}</span>
                   <button
+                    type="button"
                     onClick={() => copyToClipboard(user.email, 'email')}
                     className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted transition-colors"
                     title="Copy Email"
@@ -234,9 +235,11 @@ export default function UserDetailTabs({
                         {user.phoneNumber}
                       </a>
                       <button
+                        type="button"
                         onClick={() => copyToClipboard(user.phoneNumber!, 'phone')}
                         className="text-muted-foreground hover:text-foreground p-1 rounded-md hover:bg-muted transition-colors"
                         title="Copy Phone"
+                        aria-label="Copy phone number"
                       >
                         {copiedKey === 'phone' ? (
                           <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />

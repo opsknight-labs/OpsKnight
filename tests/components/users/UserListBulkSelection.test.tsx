@@ -213,4 +213,26 @@ describe('UserList bulk selection', () => {
     expect(screen.getAllByText('Invited').length).toBeGreaterThan(0);
     expect(screen.queryAllByText('Disabled')).toHaveLength(0);
   });
+
+  it('excludes currentUserId from select-all and bulk updates', async () => {
+    const bulkUpdateUsers = vi.fn(async (_prevState: unknown, _formData: FormData) => ({
+      success: true,
+      message: 'Activated 2 users',
+    }));
+    render(list([person('me', 'Current User'), ...pageOne], bulkUpdateUsers));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Actions/ }), {
+      button: 0,
+      pointerType: 'mouse',
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Activate' }));
+
+    await waitFor(() => expect(bulkUpdateUsers).toHaveBeenCalledTimes(1));
+    const formData = bulkUpdateUsers.mock.calls[0]?.[1];
+    expect(formData?.get('bulkAction')).toBe('activate');
+    expect(formData?.getAll('userIds')).toEqual(['u1', 'u2']);
+  });
 });

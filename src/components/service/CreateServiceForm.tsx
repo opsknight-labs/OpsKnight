@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useActionState, useState } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
+import { Alert, AlertDescription } from '@/components/ui/shadcn/alert';
 import {
   Select,
   SelectContent,
@@ -13,46 +14,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/shadcn/select';
-import { Loader2, Server } from 'lucide-react';
+import { AlertCircle, Loader2, Server } from 'lucide-react';
 import EscalationPolicyCombobox from '@/components/service/EscalationPolicyCombobox';
 import { HeroCreateSheet, useCreateParamState } from '@/components/patterns/CreateSheet';
 
 type CreateServiceFormProps = {
   teams: Array<{ id: string; name: string }>;
   policies: Array<{ id: string; name: string }>;
-  createAction: (formData: FormData) => void;
+  createAction: (formData: FormData) => void | Promise<void>;
   defaultOpen?: boolean;
 };
-
-function SubmitServiceButton({ onSettled }: { onSettled: () => void }) {
-  const { pending } = useFormStatus();
-  const wasPending = useRef(false);
-
-  useEffect(() => {
-    if (wasPending.current && !pending) {
-      onSettled();
-    }
-    wasPending.current = pending;
-  }, [pending, onSettled]);
-
-  return (
-    <Button
-      type="submit"
-      size="sm"
-      disabled={pending}
-      className="h-9 px-4 text-xs font-semibold cursor-pointer"
-    >
-      {pending ? (
-        <span className="flex items-center gap-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Creating...
-        </span>
-      ) : (
-        'Create Service'
-      )}
-    </Button>
-  );
-}
 
 export default function CreateServiceForm({
   teams,
@@ -65,16 +36,42 @@ export default function CreateServiceForm({
   const [slaTier, setSlaTier] = useState('');
   const [escalationPolicyId, setEscalationPolicyId] = useState('');
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next) {
+      setTeamId('');
+      setSlaTier('');
+      setEscalationPolicyId('');
+    }
+    onOpenChange(next);
+  };
+
+  const [state, formAction, pending] = useActionState<{ error?: string | null }, FormData>(
+    async (_prevState, formData) => {
+      try {
+        await createAction(formData);
+        handleOpenChange(false);
+        return { error: null };
+      } catch (error) {
+        unstable_rethrow(error);
+        return {
+          error: error instanceof Error ? error.message : 'Could not create service.',
+        };
+      }
+    },
+    { error: null }
+  );
+
   return (
     <HeroCreateSheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleOpenChange}
+      dismissDisabled={pending}
       triggerLabel="New service"
       title="Create New Service"
       description="Register a service to route incidents, assign an escalation policy, and track reliability."
       icon={<Server className="h-5 w-5" />}
     >
-      <form action={createAction} className="flex min-h-0 flex-1 flex-col">
+      <form action={formAction} className="flex min-h-0 flex-1 flex-col">
         <input type="hidden" name="teamId" value={teamId === 'unassigned' ? '' : teamId} />
         <input type="hidden" name="slaTier" value={slaTier} />
         <input
@@ -221,19 +218,41 @@ export default function CreateServiceForm({
               creation.
             </p>
           </div>
+
+          {state?.error && (
+            <Alert variant="destructive" className="py-2 text-xs">
+              <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              <AlertDescription>{state.error}</AlertDescription>
+            </Alert>
+          )}
         </div>
 
         <div className="sticky bottom-0 z-10 flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card px-5 py-3.5 sm:px-6">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onOpenChange(false)}
+            disabled={pending}
+            onClick={() => handleOpenChange(false)}
             type="button"
             className="h-9 px-4 text-xs font-medium cursor-pointer"
           >
             Cancel
           </Button>
-          <SubmitServiceButton onSettled={() => onOpenChange(false)} />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={pending}
+            className="h-9 px-4 text-xs font-semibold cursor-pointer"
+          >
+            {pending ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Creating...
+              </span>
+            ) : (
+              'Create Service'
+            )}
+          </Button>
         </div>
       </form>
     </HeroCreateSheet>

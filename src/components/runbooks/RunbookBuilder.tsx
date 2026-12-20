@@ -531,6 +531,8 @@ export default function RunbookBuilder({
           stepsToAdd,
           `Drafted ${stepsToAdd.length} steps locally (review before saving).`
         );
+      } else {
+        setDraftFeedback('Unable to draft steps right now. Try separating steps clearly.');
       }
     } finally {
       setDraftBusy(false);

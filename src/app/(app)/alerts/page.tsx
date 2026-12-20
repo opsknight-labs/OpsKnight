@@ -161,6 +161,7 @@ export default async function AlertsPage({
 
           {helpersOn && (
             <OnDemandExplain
+              key={filters.serviceId ?? ''}
               variant="inline"
               fullWidthExpand
               label={filters.serviceId ? 'Why is this source noisy?' : 'Why are my sources noisy?'}

@@ -34,15 +34,20 @@ export default function SnoozeDurationDialog({
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   const router = useRouter();
   const { showToast } = useToast();
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     if (dialogRef.current) {
-      const cleanup = trapFocus(dialogRef.current, onClose);
+      const cleanup = trapFocus(dialogRef.current, () => onCloseRef.current());
       return cleanup;
     }
-  }, [onClose]);
+  }, []);
 
   const presetDurations = [
     { label: '15 minutes', minutes: 15 },
@@ -174,6 +179,8 @@ export default function SnoozeDurationDialog({
             ) : (
               <div className="flex items-center gap-2.5">
                 <Input
+                  id="snooze-custom-duration"
+                  aria-label="Custom snooze duration in hours"
                   type="number"
                   min="0.25"
                   step="any"
@@ -182,7 +189,12 @@ export default function SnoozeDurationDialog({
                   placeholder="Hours"
                   className="w-28"
                 />
-                <span className="text-sm text-muted-foreground">hours</span>
+                <Label
+                  htmlFor="snooze-custom-duration"
+                  className="text-sm font-normal text-muted-foreground"
+                >
+                  hours
+                </Label>
               </div>
             )}
           </div>

@@ -86,7 +86,10 @@ export function IncidentInspector({
   // Keyboard shortcuts while inspector is open (Escape closes, R resolves when permitted).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const openDialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
       if (event.key === 'Escape') {
+        if (assigneeOpen || openDialog) return;
         const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') {
           (document.activeElement as HTMLElement).blur();
@@ -100,6 +103,8 @@ export function IncidentInspector({
         !event.metaKey &&
         !event.ctrlKey &&
         !event.altKey &&
+        !assigneeOpen &&
+        !openDialog &&
         !isShortcutBlocked(event) &&
         showResolve &&
         busy === null
@@ -110,7 +115,7 @@ export function IncidentInspector({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [busy, incident, onClose, onResolve, showResolve]);
+  }, [assigneeOpen, busy, incident, onClose, onResolve, showResolve]);
 
   const submitNote = async (event: FormEvent) => {
     event.preventDefault();

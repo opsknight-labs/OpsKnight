@@ -177,12 +177,15 @@ export default function AuditLogTable({
                           {entityHref && log.entityId ? (
                             <>
                               {' · '}
-                              <Link href={entityHref} className="font-mono hover:underline">
+                              <Link
+                                href={entityHref}
+                                className="break-all font-mono hover:underline"
+                              >
                                 {log.entityId}
                               </Link>
                             </>
                           ) : log.entityId ? (
-                            <span className="font-mono"> · {log.entityId}</span>
+                            <span className="break-all font-mono"> · {log.entityId}</span>
                           ) : null}
                         </div>
                       </div>

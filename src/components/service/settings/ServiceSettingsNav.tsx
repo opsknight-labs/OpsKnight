@@ -156,7 +156,7 @@ export function ServiceSettingsNav({
             }}
             placeholder="Filter settings…"
             aria-label="Filter service settings"
-            className="h-8 pl-8 pr-7 text-xs"
+            className="h-8 pl-8 pr-7 text-xs [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button

@@ -180,6 +180,7 @@ export default function SessionTimeoutWarning({
             {/* Actions */}
             <div className="mt-6 flex gap-3">
               <button
+                type="button"
                 onClick={handleLogout}
                 className="flex-1 rounded-lg border border-ink-200 bg-card px-4 py-2.5 text-sm font-semibold text-ink-700 transition hover:bg-ink-50"
               >
@@ -188,6 +189,7 @@ export default function SessionTimeoutWarning({
 
               {isAtHardCap ? (
                 <button
+                  type="button"
                   onClick={handleReauthenticate}
                   className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
                   autoFocus
@@ -196,6 +198,7 @@ export default function SessionTimeoutWarning({
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={handleExtendSession}
                   className="flex-1 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
                   autoFocus

@@ -383,16 +383,15 @@ function ActionItemCard({
         'hover:bg-muted/30 relative',
         isUpdating && 'opacity-60 pointer-events-none'
       )}
-      onClick={() => onInspect(item)}
-      onKeyDown={event => {
-        if (event.target !== event.currentTarget) return;
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          onInspect(item);
+      onClick={event => {
+        const target = event.target as HTMLElement;
+        if (
+          target.closest('a, button, input, select, textarea, [role="button"], [role="menuitem"]')
+        ) {
+          return;
         }
+        onInspect(item);
       }}
-      role="button"
-      tabIndex={0}
     >
       <div className="flex items-center justify-between gap-2 mb-1.5">
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -1261,7 +1260,12 @@ export default function ActionItemsBoard({
                     </div>
                   </div>
                   <div>
-                    <p className="text-muted-foreground">Status</p>
+                    <label
+                      htmlFor={`action-item-status-${inspectedItem.id}`}
+                      className="text-muted-foreground"
+                    >
+                      Status
+                    </label>
                     <div className="mt-1">
                       {canManage ? (
                         <Select
@@ -1271,7 +1275,11 @@ export default function ActionItemsBoard({
                           }
                           disabled={updatingIds.has(inspectedItem.id)}
                         >
-                          <SelectTrigger className="h-8 w-full text-xs">
+                          <SelectTrigger
+                            id={`action-item-status-${inspectedItem.id}`}
+                            aria-label={`Status of ${inspectedItem.title}`}
+                            className="h-8 w-full text-xs"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>

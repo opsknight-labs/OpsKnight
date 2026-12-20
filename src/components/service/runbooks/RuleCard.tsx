@@ -315,7 +315,7 @@ export function RuleCard({
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden />
                 <span>
                   {check.message}{' '}
-                  <Link href={`${rulePath}#checks`} className="font-medium underline">
+                  <Link href={`${rulePath}?tab=readiness`} className="font-medium underline">
                     Fix
                   </Link>
                 </span>

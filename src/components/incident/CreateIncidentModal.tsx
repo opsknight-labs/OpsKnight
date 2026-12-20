@@ -373,9 +373,13 @@ function renderMarkdown(content: string): React.ReactNode {
 
 function CreateIncidentModalContent({
   onClose,
+  onForceClose,
+  onPendingChange,
   openOptions,
 }: {
   onClose: () => void;
+  onForceClose: () => void;
+  onPendingChange?: (pending: boolean) => void;
   openOptions: OpenOptions;
 }) {
   const router = useRouter();
@@ -534,16 +538,21 @@ function CreateIncidentModalContent({
   );
 
   useEffect(() => {
+    onPendingChange?.(isPending);
+    return () => onPendingChange?.(false);
+  }, [isPending, onPendingChange]);
+
+  useEffect(() => {
     if (state?.id) {
       submitInFlightRef.current = false;
       submitKeyRef.current = newSubmitKey();
       // Dedup can land the report on an existing incident; say so instead of a silent jump.
       if (state.outcome === 'MERGED') toast.info('Report merged into the existing incident');
       else if (state.outcome === 'REOPENED') toast.info('Incident reopened from your report');
-      onClose();
+      onForceClose();
       router.push(`/incidents/${state.id}`);
     }
-  }, [state, router, onClose]);
+  }, [state, router, onForceClose]);
 
   const onInvalid = useCallback((errors: FieldErrors<FormValues>) => {
     const missingFields: string[] = [];
@@ -638,12 +647,13 @@ function CreateIncidentModalContent({
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
+      if (isPending || submitInFlightRef.current) return;
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         event.preventDefault();
         form.handleSubmit(onSubmit, onInvalid)();
       }
     },
-    [form, onSubmit, onInvalid]
+    [form, isPending, onSubmit, onInvalid]
   );
 
   const selectedService = useMemo(
@@ -715,6 +725,7 @@ function CreateIncidentModalContent({
           <Button
             variant="ghost"
             size="icon"
+            disabled={isPending}
             className="h-9 w-9 sm:h-7 sm:w-7 shrink-0 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
             aria-label="Close create incident dialog"
             title="Close (Esc)"
@@ -1828,6 +1839,7 @@ function CreateIncidentModalContent({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={isPending}
                   onClick={onClose}
                   className="h-9 px-4 text-xs font-medium cursor-pointer"
                 >
@@ -1859,18 +1871,26 @@ function CreateIncidentModalContent({
 
 export default function CreateIncidentModal() {
   const { isOpen, openOptions, closeCreateIncident } = useCreateIncidentModal();
+  const [submitting, setSubmitting] = useState(false);
 
   return (
     <DialogPrimitive.Root
       open={isOpen}
       onOpenChange={open => {
-        if (!open) closeCreateIncident();
+        if (!open && !submitting) closeCreateIncident();
       }}
     >
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         {isOpen && (
-          <CreateIncidentModalContent onClose={closeCreateIncident} openOptions={openOptions} />
+          <CreateIncidentModalContent
+            onClose={() => {
+              if (!submitting) closeCreateIncident();
+            }}
+            onForceClose={closeCreateIncident}
+            onPendingChange={setSubmitting}
+            openOptions={openOptions}
+          />
         )}
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

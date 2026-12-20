@@ -172,6 +172,7 @@ export default async function BusinessImpactPage({
 
             {helpersOn && impacted.length > 0 && (
               <OnDemandExplain
+                key={search}
                 variant="inline"
                 fullWidthExpand
                 label="What drove this period"

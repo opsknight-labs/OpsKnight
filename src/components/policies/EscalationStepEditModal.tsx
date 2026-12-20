@@ -142,7 +142,7 @@ export default function EscalationStepEditModal({
   };
 
   return (
-    <Sheet open={isOpen} onOpenChange={open => !open && onClose()}>
+    <Sheet open={isOpen} onOpenChange={open => !open && !isPending && onClose()}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
         <SheetHeader className="border-b border-border px-6 py-5 pr-12 text-left">
           <div className="flex items-center gap-3">
@@ -165,13 +165,15 @@ export default function EscalationStepEditModal({
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             {/* Target Type */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Target Type</Label>
+              <Label htmlFor={`edit-step-target-type-${step.id}`} className="text-xs font-semibold">
+                Target Type
+              </Label>
               <Select
                 value={targetType}
                 onValueChange={(val: 'USER' | 'TEAM' | 'SCHEDULE') => setTargetType(val)}
                 disabled={isPending}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger id={`edit-step-target-type-${step.id}`} className="h-9 text-xs">
                   <SelectValue placeholder="Select target type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -290,8 +292,11 @@ export default function EscalationStepEditModal({
             {/* Delay Minutes & Quick Presets */}
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between">
-                <Label className="flex items-center gap-1.5 text-xs font-semibold">
-                  <Clock className="h-3.5 w-3.5 text-muted-foreground" />
+                <Label
+                  htmlFor={`edit-step-delay-${step.id}`}
+                  className="flex items-center gap-1.5 text-xs font-semibold"
+                >
+                  <Clock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                   Wait Time (Minutes)
                 </Label>
                 <span className="text-xs font-semibold text-primary">
@@ -300,6 +305,7 @@ export default function EscalationStepEditModal({
               </div>
 
               <Input
+                id={`edit-step-delay-${step.id}`}
                 type="number"
                 min="0"
                 value={delayMinutes}
@@ -316,6 +322,7 @@ export default function EscalationStepEditModal({
                     key={preset}
                     type="button"
                     size="sm"
+                    disabled={isPending}
                     variant={delayMinutes === preset ? 'default' : 'outline'}
                     className="h-7 rounded-lg px-2.5 text-xs"
                     onClick={() => setDelayMinutes(preset)}

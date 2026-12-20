@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import Link from 'next/link';
@@ -119,7 +120,9 @@ const cardHeader = 'mb-3 flex shrink-0 flex-wrap items-center justify-between ga
 
 function formatMinutes(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  if (value < 60) return `${Math.max(1, Math.round(value))}m`;
+  if (value <= 0) return '0m';
+  if (value < 1) return '<1m';
+  if (value < 60) return `${Math.round(value)}m`;
   if (value < 1440) return `${(value / 60).toFixed(1)}h`;
   return `${(value / 1440).toFixed(1)}d`;
 }
@@ -134,7 +137,13 @@ function TimeDelta({
   previous: number | null;
   range: string;
 }) {
-  if (current === null || previous === null || previous <= 0) {
+  if (
+    current === null ||
+    previous === null ||
+    !Number.isFinite(current) ||
+    !Number.isFinite(previous) ||
+    previous <= 0
+  ) {
     return <p className="text-xs text-muted-foreground">No prior baseline</p>;
   }
   const diff = current - previous;
@@ -197,7 +206,7 @@ function Kpi({
 }
 
 function ComplianceBar({ value }: { value: number | null }) {
-  const pct = value === null ? 0 : Math.max(0, Math.min(100, value));
+  const pct = value === null || !Number.isFinite(value) ? 0 : Math.max(0, Math.min(100, value));
   return (
     <div className="mt-1 space-y-1">
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
@@ -322,7 +331,7 @@ function FlowChart({
   const topPad = 14;
   const bottomPad = 10;
   const plotHeight = height - topPad - bottomPad;
-  const rawMax = Math.max(1, ...series.map(point => Math.max(point.count, point.resolveCount)));
+  const rawMax = Math.max(0, ...series.map(point => Math.max(point.count, point.resolveCount)));
   const scaleMax = rawMax <= 2 ? 2 : Math.ceil(rawMax / 2) * 2;
   const midTick = scaleMax / 2;
 
@@ -348,7 +357,13 @@ function FlowChart({
   const focusXPct = (displayIndex / (series.length - 1)) * 100;
   const createdYPct = (y(focusPoint.count) / height) * 100;
   const resolvedYPct = (y(focusPoint.resolveCount) / height) * 100;
-  const activeTooltipLeftPct = Math.min(84, Math.max(16, focusXPct));
+  const activeTooltipAnchor = focusXPct <= 22 ? 'start' : focusXPct >= 78 ? 'end' : 'center';
+  const activeTooltipStyle =
+    activeTooltipAnchor === 'start'
+      ? { left: '0px' }
+      : activeTooltipAnchor === 'end'
+        ? { right: '0px' }
+        : { left: `${focusXPct}%` };
   const midIndex = Math.floor((series.length - 1) / 2);
 
   const handlePointer = (clientX: number, rect: DOMRect) => {
@@ -416,8 +431,11 @@ function FlowChart({
             <div
               role="status"
               data-testid="flow-chart-tooltip"
-              style={{ left: `${activeTooltipLeftPct}%` }}
-              className="pointer-events-none absolute top-1 z-20 -translate-x-1/2 rounded-lg border border-border bg-popover/95 px-2.5 py-1.5 text-2xs shadow-lg backdrop-blur-xs whitespace-nowrap"
+              style={activeTooltipStyle}
+              className={cn(
+                'pointer-events-none absolute top-1 z-20 max-w-full rounded-lg border border-border bg-popover/95 px-2.5 py-1.5 text-2xs shadow-lg backdrop-blur-xs',
+                activeTooltipAnchor === 'center' && '-translate-x-1/2'
+              )}
             >
               <div className="flex items-center justify-between gap-3 font-semibold text-foreground">
                 <span>{formatTrendBucket(activePoint.key, activePoint.label)}</span>
@@ -617,9 +635,19 @@ function activityIcon(type: string | null): { icon: LucideIcon; tone: string } {
   }
 }
 
+function nextRadioIndex(index: number, key: string, length: number): number | null {
+  if (length <= 0) return null;
+  if (key === 'ArrowRight' || key === 'ArrowDown') return (index + 1) % length;
+  if (key === 'ArrowLeft' || key === 'ArrowUp') return (index - 1 + length) % length;
+  if (key === 'Home') return 0;
+  if (key === 'End') return length - 1;
+  return null;
+}
+
 function ActivityTimeline() {
   const { snapshot, now } = useLiveDashboard();
   const [filter, setFilter] = useState<(typeof ACTIVITY_FILTERS)[number]['key']>('all');
+  const radioRefs = useRef(new Map<(typeof ACTIVITY_FILTERS)[number]['key'], HTMLButtonElement>());
   const items: LiveActivityItem[] = snapshot?.rail.activity ?? [];
   const active = ACTIVITY_FILTERS.find(option => option.key === filter);
   const visible = items
@@ -629,6 +657,15 @@ function ActivityTimeline() {
         (item.type !== null && (active.types as readonly string[]).includes(item.type))
     )
     .slice(0, 10);
+  const handleFilterKeyDown = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+    const nextIndex = nextRadioIndex(index, event.key, ACTIVITY_FILTERS.length);
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const targetOption = ACTIVITY_FILTERS.at(nextIndex);
+    if (!targetOption) return;
+    setFilter(targetOption.key);
+    radioRefs.current.get(targetOption.key)?.focus();
+  };
   return (
     <div
       className={cn(card, 'flex min-h-[220px] flex-col p-4 lg:h-[395px]')}
@@ -637,13 +674,19 @@ function ActivityTimeline() {
       <div className={cardHeader}>
         <h3 className="dash-heading-sm">Recent activity</h3>
         <div role="radiogroup" aria-label="Activity type" className="flex flex-wrap gap-1">
-          {ACTIVITY_FILTERS.map(option => (
+          {ACTIVITY_FILTERS.map((option, index) => (
             <button
               key={option.key}
+              ref={el => {
+                if (el) radioRefs.current.set(option.key, el);
+                else radioRefs.current.delete(option.key);
+              }}
               type="button"
               role="radio"
               aria-checked={filter === option.key}
+              tabIndex={filter === option.key ? 0 : -1}
               onClick={() => setFilter(option.key)}
+              onKeyDown={event => handleFilterKeyDown(index, event)}
               className={cn(
                 'rounded-full border px-2.5 py-0.5 text-xs font-medium outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
                 filter === option.key
@@ -862,14 +905,22 @@ function InsightsContent() {
           <Kpi
             testId="insight-ack-sla"
             label="Ack SLA"
-            value={data.ackCompliance === null ? '—' : `${Math.round(data.ackCompliance)}%`}
+            value={
+              data.ackCompliance === null || !Number.isFinite(data.ackCompliance)
+                ? '—'
+                : `${Math.round(data.ackCompliance)}%`
+            }
             icon={<CheckCheck className="h-3.5 w-3.5" />}
             footer={<ComplianceBar value={data.ackCompliance} />}
           />
           <Kpi
             testId="insight-resolve-sla"
             label="Resolve SLA"
-            value={data.resolveCompliance === null ? '—' : `${Math.round(data.resolveCompliance)}%`}
+            value={
+              data.resolveCompliance === null || !Number.isFinite(data.resolveCompliance)
+                ? '—'
+                : `${Math.round(data.resolveCompliance)}%`
+            }
             icon={<Target className="h-3.5 w-3.5" />}
             footer={<ComplianceBar value={data.resolveCompliance} />}
           />
@@ -903,7 +954,18 @@ function InsightsContent() {
 export default function DashboardHistorySection() {
   const { query, setQuery } = useHistoryQuery();
   const { ref, visible } = useNearViewport<HTMLDivElement>();
+  const periodRefs = useRef(new Map<(typeof HISTORY_RANGES)[number], HTMLButtonElement>());
   useActivateDashboardAnalytics(visible);
+
+  const handlePeriodKeyDown = (index: number, event: KeyboardEvent<HTMLButtonElement>) => {
+    const nextIndex = nextRadioIndex(index, event.key, HISTORY_RANGES.length);
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const targetRange = HISTORY_RANGES.at(nextIndex);
+    if (!targetRange) return;
+    setQuery({ range: targetRange });
+    periodRefs.current.get(targetRange)?.focus();
+  };
   return (
     <section
       aria-labelledby="dashboard-history-heading"
@@ -930,14 +992,20 @@ export default function DashboardHistorySection() {
             data-testid="command-period"
             className="inline-flex items-center rounded-md border border-border bg-muted/60 p-0.5 text-xs font-medium sm:h-8"
           >
-            {HISTORY_RANGES.map(range => (
+            {HISTORY_RANGES.map((range, index) => (
               <button
                 key={range}
+                ref={el => {
+                  if (el) periodRefs.current.set(range, el);
+                  else periodRefs.current.delete(range);
+                }}
                 type="button"
                 role="radio"
                 aria-checked={query.range === range}
+                tabIndex={query.range === range ? 0 : -1}
                 data-testid={`period-${range}`}
                 onClick={() => setQuery({ range })}
+                onKeyDown={event => handlePeriodKeyDown(index, event)}
                 className={cn(
                   'min-h-11 sm:min-h-0 sm:h-full rounded-sm px-3 tabular-nums outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring',
                   query.range === range

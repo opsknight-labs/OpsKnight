@@ -87,6 +87,7 @@ export default function PolicyStepCreateForm({
   };
 
   const handleOpenChange = (next: boolean) => {
+    if (!next && isPending) return;
     setShowForm(next);
     if (next) {
       setTargetType('USER');
@@ -123,7 +124,9 @@ export default function PolicyStepCreateForm({
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
             <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Target Type</Label>
+              <Label htmlFor="create-step-target-type" className="text-xs font-semibold">
+                Target Type
+              </Label>
               <Select
                 name="targetType"
                 value={targetType}
@@ -134,7 +137,7 @@ export default function PolicyStepCreateForm({
                 }}
                 disabled={isPending}
               >
-                <SelectTrigger className="h-9 bg-card text-xs">
+                <SelectTrigger id="create-step-target-type" className="h-9 bg-card text-xs">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
@@ -220,12 +223,15 @@ export default function PolicyStepCreateForm({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-semibold">Wait Time (Minutes)</Label>
+                <Label htmlFor="create-step-delay-minutes" className="text-xs font-semibold">
+                  Wait Time (Minutes)
+                </Label>
                 <span className="text-xs font-semibold text-primary">
                   {delayMinutes === 0 ? 'Immediately' : `+${delayMinutes}m wait`}
                 </span>
               </div>
               <Input
+                id="create-step-delay-minutes"
                 name="delayMinutes"
                 type="number"
                 min="0"
@@ -270,7 +276,12 @@ export default function PolicyStepCreateForm({
                   ['WHATSAPP', 'WhatsApp'],
                 ].map(([value, label]) => (
                   <label key={value} className="flex min-h-8 items-center gap-2">
-                    <Checkbox name="notificationChannels" value={value} defaultChecked />
+                    <Checkbox
+                      name="notificationChannels"
+                      value={value}
+                      defaultChecked
+                      disabled={isPending}
+                    />
                     {label}
                   </label>
                 ))}

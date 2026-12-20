@@ -191,3 +191,15 @@ it('uses replaceState instead of pushState when historyMode is replace', () => {
   expect(replaceStateSpy).toHaveBeenCalledWith(null, '', '/services/fixture?tab=runbooks');
   expect(window.location.search).toBe('?tab=runbooks');
 });
+
+it('allows retrying the same server tab after a failed navigation call', async () => {
+  navigation.push.mockImplementationOnce(() => Promise.reject(new Error('navigation aborted')));
+  render(<DetailTabs tabs={tabs} navigationMode="server" />);
+  await act(async () => {
+    selectRunbooks();
+  });
+  expect(navigation.push).toHaveBeenCalledTimes(1);
+
+  selectRunbooks();
+  expect(navigation.push).toHaveBeenCalledTimes(2);
+});

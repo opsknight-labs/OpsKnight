@@ -66,7 +66,10 @@ export default function PolicyCreateForm({
     return res;
   };
 
-  const [state, formAction] = useActionState(handleAction, { error: null, success: false });
+  const [state, formAction, pending] = useActionState(handleAction, {
+    error: null,
+    success: false,
+  });
 
   if (!canCreate) {
     return null;
@@ -76,6 +79,7 @@ export default function PolicyCreateForm({
     <HeroCreateSheet
       open={open}
       onOpenChange={onOpenChange}
+      dismissDisabled={pending}
       triggerLabel="New policy"
       title="Create Escalation Policy"
       description="Configure policy details. Escalation steps and responder targets are configured next."
@@ -128,6 +132,7 @@ export default function PolicyCreateForm({
             type="button"
             variant="outline"
             size="sm"
+            disabled={pending}
             onClick={() => onOpenChange(false)}
             className="h-9 px-4 text-xs font-medium cursor-pointer"
           >

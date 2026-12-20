@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useTransition } from 'react';
+import React, { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Dialog,
@@ -53,23 +53,31 @@ export default function ResolveIncidentModal({
   const [draftFeedback, setDraftFeedback] = useState<string | null>(null);
   const [isDrafting, setIsDrafting] = useState(false);
   const draftSeqRef = useRef(0);
-  // The modal stays mounted between openings: start every opening from the priority default, not the last choice.
+  const [error, setError] = useState<string | null>(null);
+  // The modal stays mounted between openings: start every opening cleanly from priority defaults.
   const openedFor = open ? (incident?.id ?? null) : null;
   const [lastOpenedFor, setLastOpenedFor] = useState(openedFor);
+  useEffect(
+    () => () => {
+      draftSeqRef.current += 1;
+    },
+    [openedFor]
+  );
+
   if (openedFor !== lastOpenedFor) {
     setLastOpenedFor(openedFor);
-    if (openedFor) {
-      setStartPostmortem(postmortemByDefault);
-      setDraftFeedback(null);
-      setIsDrafting(false);
-    }
+    setStartPostmortem(postmortemByDefault);
+    setResolutionNote('');
+    setDraftFeedback(null);
+    setIsDrafting(false);
+    setError(null);
   }
-  const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const { showToast } = useToast();
   const router = useRouter();
 
   const handleClose = (nextOpen: boolean) => {
+    if (!nextOpen && isPending) return;
     if (!nextOpen) {
       draftSeqRef.current += 1;
       setResolutionNote('');
@@ -130,7 +138,12 @@ export default function ResolveIncidentModal({
         if (result?.changed && !result?.replayed) {
           celebrateSquire({ reason: 'resolved', incidentId: incident.id, count: 1 });
         }
-        handleClose(false);
+        draftSeqRef.current += 1;
+        setResolutionNote('');
+        setDraftFeedback(null);
+        setIsDrafting(false);
+        setError(null);
+        onOpenChange(false);
         onSuccess?.(incident.id);
         if (startPostmortem && incident.postmortemHref) router.push(incident.postmortemHref);
         else router.refresh();
@@ -143,15 +156,21 @@ export default function ResolveIncidentModal({
     });
   };
 
-  if (!incident) return null;
+  const [lastIncident, setLastIncident] = useState<ResolvingIncidentData | null>(incident);
+  if (incident && incident !== lastIncident) {
+    setLastIncident(incident);
+  }
+  const activeIncident = incident ?? lastIncident;
+
+  if (!activeIncident) return null;
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <Dialog open={open && Boolean(incident)} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md bg-card text-card-foreground border-border">
         <DialogHeader>
           <div className="flex items-center gap-2.5 mb-1">
             <div className="w-8 h-8 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
             </div>
             <DialogTitle className="text-lg font-bold text-foreground">
               Resolve Incident
@@ -160,7 +179,7 @@ export default function ResolveIncidentModal({
           <DialogDescription className="text-xs text-muted-foreground leading-normal">
             Mark incident{' '}
             <span className="font-mono font-semibold text-foreground">
-              #{incident.id.slice(-5).toUpperCase()}
+              #{activeIncident.id.slice(-5).toUpperCase()}
             </span>{' '}
             as resolved. A resolution note is required to provide context for postmortems and team
             auditing.
@@ -169,11 +188,13 @@ export default function ResolveIncidentModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-1">
           <div className="rounded-lg bg-muted/40 p-3 border border-border/60">
-            <p className="text-xs font-semibold text-foreground line-clamp-1">{incident.title}</p>
-            {incident.service?.name && (
+            <p className="text-xs font-semibold text-foreground line-clamp-1">
+              {activeIncident.title}
+            </p>
+            {activeIncident.service?.name && (
               <p className="text-[11px] text-muted-foreground mt-0.5">
                 Service:{' '}
-                <span className="font-medium text-foreground">{incident.service.name}</span>
+                <span className="font-medium text-foreground">{activeIncident.service.name}</span>
               </p>
             )}
           </div>
@@ -238,7 +259,7 @@ export default function ResolveIncidentModal({
             </p>
           </div>
 
-          {incident.postmortemHref && (
+          {activeIncident.postmortemHref && (
             <label className="flex cursor-pointer items-start gap-2.5 rounded-md border border-border/70 bg-muted/20 px-3 py-2.5 text-xs text-foreground">
               <Checkbox
                 checked={startPostmortem}

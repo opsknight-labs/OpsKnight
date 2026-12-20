@@ -33,7 +33,6 @@ export default function ActionItemJiraBadge({
   const [showLinkForm, setShowLinkForm] = useState(false);
   const [linkKey, setLinkKey] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [showActions, setShowActions] = useState(false);
   const [currentExternalIssue, setCurrentExternalIssue] = useState(externalIssue);
 
   const [syncedExternalIssue, setSyncedExternalIssue] = useState(externalIssue);
@@ -54,15 +53,15 @@ export default function ActionItemJiraBadge({
       <div
         className="inline-flex items-center gap-1.5 group relative"
         onClick={event => event.stopPropagation()}
-        onMouseEnter={() => setShowActions(true)}
-        onMouseLeave={() => setShowActions(false)}
       >
         <JiraReferenceBadge issue={currentExternalIssue} compact={compact} />
-        {showAnyAction && showActions && (
-          <div className="inline-flex items-center gap-0.5">
+        {showAnyAction && (
+          <div className="inline-flex items-center gap-0.5 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [@media(hover:none)_and_(pointer:coarse)]:opacity-100 [@media(hover:none)_and_(pointer:coarse)]:pointer-events-auto">
             {showSync && (
               <button
-                className="rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-ink-100 transition-colors"
+                type="button"
+                aria-label="Sync Jira status"
+                className="rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-ink-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   setError(null);
                   startTransition(async () => {
@@ -80,12 +79,17 @@ export default function ActionItemJiraBadge({
                 disabled={isPending}
                 title="Sync status"
               >
-                <RefreshCw className={`h-3 w-3 ${isPending ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`h-3 w-3 ${isPending ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
               </button>
             )}
             {showUnlink && (
               <button
-                className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                type="button"
+                aria-label="Unlink Jira issue"
+                className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   setError(null);
                   startTransition(async () => {
@@ -97,14 +101,13 @@ export default function ActionItemJiraBadge({
                       setError(res.error);
                     } else {
                       setCurrentExternalIssue(undefined);
-                      setShowActions(false);
                     }
                   });
                 }}
                 disabled={isPending}
                 title="Unlink"
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
               </button>
             )}
           </div>

@@ -439,6 +439,7 @@ export default async function ScheduleDetailPage({
         scheduleId={schedule.id}
         scheduleName={schedule.name}
         timeZone={schedule.timeZone}
+        nowIso={now.toISOString()}
         layers={schedule.layers.map(layer => ({
           id: layer.id,
           name: layer.name,

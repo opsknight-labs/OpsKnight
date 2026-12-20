@@ -227,7 +227,7 @@ export function IncidentHeatmapWidget({
                             type="button"
                             aria-label={dayLabel}
                             className={cn(
-                              'w-full cursor-pointer rounded-[2px] ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.05] transition-shadow duration-150 hover:ring-foreground/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                              'w-full min-h-0 min-w-0 p-0 cursor-pointer rounded-[2px] ring-1 ring-inset ring-black/[0.04] dark:ring-white/[0.05] transition-shadow duration-150 hover:ring-foreground/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                               (day.ms > todayMs || day.ms < windowStartMs) && 'opacity-35'
                             )}
                             style={{

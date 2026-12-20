@@ -198,62 +198,66 @@ export default function AssigneeSection({
   }
 
   // List/Detail Variant - Display as Card/Row Item
+  const listRowContent = assignee ? (
+    <>
+      <UserAvatar
+        userId={assignee.id}
+        name={assignee.name}
+        gender={assignee.gender}
+        avatarUrl={assignee.avatarUrl}
+        size="xs"
+        className="shrink-0 border-border/80"
+        aria-hidden
+      />
+      <TruncatedText
+        text={assignee.name}
+        className="max-w-[140px] text-sm font-medium text-foreground"
+      >
+        {assignee.name.split(' ')[0]}
+      </TruncatedText>
+    </>
+  ) : team ? (
+    <>
+      <div className="w-6 h-6 shrink-0 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-200/80 dark:border-indigo-800/60">
+        <UsersIcon className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
+      </div>
+      <TruncatedText
+        text={team.name}
+        className="max-w-[140px] text-sm font-medium text-foreground"
+      />
+    </>
+  ) : (
+    <>
+      <div className="w-6 h-6 shrink-0 rounded-full bg-muted flex items-center justify-center border border-border/80 text-muted-foreground">
+        <User className="h-3 w-3" />
+      </div>
+      <span className="text-sm italic text-muted-foreground">Unassigned</span>
+    </>
+  );
+
+  if (!canManage) {
+    return (
+      <div className="flex min-w-0 max-w-full items-center gap-2 rounded-lg px-2 py-1 cursor-default">
+        {listRowContent}
+      </div>
+    );
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild disabled={!canManage}>
-        <div
+      <PopoverTrigger asChild>
+        <button
+          type="button"
           data-no-row-nav="true"
           onClick={e => e.stopPropagation()}
-          className={cn(
-            'flex min-w-0 max-w-full items-center gap-2 px-2 py-1 rounded-lg transition-colors',
-            canManage ? 'cursor-pointer hover:bg-muted/60' : 'cursor-default'
-          )}
-          role="button"
-          tabIndex={canManage ? 0 : -1}
+          className="flex min-w-0 max-w-full items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {assignee ? (
-            <>
-              <UserAvatar
-                userId={assignee.id}
-                name={assignee.name}
-                gender={assignee.gender}
-                avatarUrl={assignee.avatarUrl}
-                size="xs"
-                className="shrink-0 border-border/80"
-                aria-hidden
-              />
-              <TruncatedText
-                text={assignee.name}
-                className="max-w-[140px] text-sm font-medium text-foreground"
-              >
-                {assignee.name.split(' ')[0]}
-              </TruncatedText>
-            </>
-          ) : team ? (
-            <>
-              <div className="w-6 h-6 shrink-0 rounded-full bg-indigo-500/10 flex items-center justify-center border border-indigo-200/80 dark:border-indigo-800/60">
-                <UsersIcon className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
-              </div>
-              <TruncatedText
-                text={team.name}
-                className="max-w-[140px] text-sm font-medium text-foreground"
-              />
-            </>
-          ) : (
-            <>
-              <div className="w-6 h-6 shrink-0 rounded-full bg-muted flex items-center justify-center border border-border/80 text-muted-foreground">
-                <User className="h-3 w-3" />
-              </div>
-              <span className="text-sm italic text-muted-foreground">Unassigned</span>
-            </>
-          )}
-        </div>
+          {listRowContent}
+        </button>
       </PopoverTrigger>
-      {canManage && (
-        <PopoverContent className="p-0 w-64" align="start">
-          {ReassignContent}
-        </PopoverContent>
-      )}
+      <PopoverContent className="p-0 w-64" align="start">
+        {ReassignContent}
+      </PopoverContent>
     </Popover>
   );
 }

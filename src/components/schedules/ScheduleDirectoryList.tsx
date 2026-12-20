@@ -336,7 +336,9 @@ export default function ScheduleDirectoryList({
               icon={<CheckCircle2 />}
               active={currentStatus === 'configured'}
               count={configuredCount}
-              onClick={() => updateFilters({ status: 'configured' })}
+              onClick={() =>
+                updateFilters({ status: currentStatus === 'configured' ? 'all' : 'configured' })
+              }
             >
               Configured
             </FilterChip>
@@ -346,7 +348,9 @@ export default function ScheduleDirectoryList({
                 icon={<AlertTriangle />}
                 active={currentStatus === 'needs-setup'}
                 count={needsSetupCount}
-                onClick={() => updateFilters({ status: 'needs-setup' })}
+                onClick={() =>
+                  updateFilters({ status: currentStatus === 'needs-setup' ? 'all' : 'needs-setup' })
+                }
               >
                 Needs setup
               </FilterChip>

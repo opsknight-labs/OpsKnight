@@ -152,15 +152,27 @@ export default function ShareDialog({
       router.refresh();
     });
 
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setSelected(visibility);
+      setTeam(teamId ?? myTeams[0]?.id ?? '');
+      setDays(30);
+      setCreated(null);
+    }
+  }
+
   return (
     <Dialog
       open={open}
       onOpenChange={next => {
+        if (!next && pending) return;
         if (!next) setCreated(null);
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Share “{dashboardName}”</DialogTitle>
           <DialogDescription>

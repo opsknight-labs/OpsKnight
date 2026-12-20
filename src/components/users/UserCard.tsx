@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/shadcn/button';
 import { Checkbox } from '@/components/ui/shadcn/checkbox';
 import { Skeleton } from '@/components/ui/shadcn/skeleton';
 import { errorFromResponse } from '@/lib/client-error';
+import { notify } from '@/lib/toast';
 import type { RotationImpact } from '@/lib/schedules/rotation-change-preview';
 import { toUserFacingError } from '@/lib/user-facing-error';
 import {
@@ -213,11 +214,14 @@ export function UserActionsMenu({
     }
   };
 
-  const copyLinkToClipboard = () => {
-    if (inviteLink) {
-      navigator.clipboard.writeText(inviteLink);
+  const copyLinkToClipboard = async () => {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      notify.error('Could not copy invite link. Copy it manually from the box below.');
     }
   };
 
@@ -248,10 +252,18 @@ export function UserActionsMenu({
     setShowDeleteDialog(true);
     setLoadingDependencies(true);
     setDependencyError(null);
-    const result = await onGetDependencies?.();
-    setDependencyReport(result?.report ?? null);
-    setDependencyError(result?.error ?? null);
-    setLoadingDependencies(false);
+    try {
+      const result = await onGetDependencies?.();
+      setDependencyReport(result?.report ?? null);
+      setDependencyError(result?.error ?? null);
+    } catch (err) {
+      setDependencyReport(null);
+      setDependencyError(
+        err instanceof Error ? err.message : 'Failed to inspect user dependencies'
+      );
+    } finally {
+      setLoadingDependencies(false);
+    }
   };
 
   const availableTeams = teams.filter(
@@ -661,13 +673,17 @@ const REVEAL_ON_HOVER =
 export function UserEmail({ user, showMeta = false }: { user: DirectoryUser; showMeta?: boolean }) {
   const [copied, setCopied] = useState(false);
   const meta = [user.jobTitle, user.department].filter(Boolean).join(' · ');
-  const copy = (e: React.MouseEvent) => {
+  const copy = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (!user.email) return;
-    void navigator.clipboard.writeText(user.email);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(user.email);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      notify.error('Could not copy email address.');
+    }
   };
   return (
     <span className="flex min-w-0 items-center gap-1" title={meta || undefined}>

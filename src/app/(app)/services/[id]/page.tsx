@@ -247,6 +247,16 @@ type ServiceDetailPageProps = {
   }>;
 };
 
+const KNOWN_SERVICE_TABS = new Set([
+  'overview',
+  'incidents',
+  'runbooks',
+  'automation',
+  'intelligence',
+  'maintenance',
+  'settings',
+]);
+
 export default async function ServiceDetailPage({ params, searchParams }: ServiceDetailPageProps) {
   await requirePageAccess('/services/[id]');
   const [, { id }, resolvedSearchParams] = await Promise.all([
@@ -270,7 +280,8 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     }
     redirect(`${serviceSettingsHref(id, legacySection)}${next.size ? `&${next}` : ''}`);
   }
-  const activeTab = resolvedSearchParams?.tab || 'overview';
+  const rawTab = resolvedSearchParams?.tab || 'overview';
+  const activeTab = KNOWN_SERVICE_TABS.has(rawTab) ? rawTab : 'overview';
   const settingsSection = parseServiceSettingsSection(resolvedSearchParams?.section);
   // Settings data loads only for the section on screen.
   const showsSection = (...sections: ServiceSettingsSection[]) =>
@@ -303,6 +314,11 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
   const currentUser = viewResult.value;
   const userTimeZone = getUserTimeZone(user);
   const canReadRunbooks = hasCapability(actor.role, CAPABILITIES.RUNBOOK_READ_ALL);
+  const canReadAutomation = hasCapability(actor.role, CAPABILITIES.AUTOMATION_READ);
+  if (activeTab === 'automation' && !canReadAutomation) {
+    redirect(`/services/${id}?tab=overview`);
+  }
+  const canCreateIncident = hasCapability(actor.role, CAPABILITIES.OPERATIONS_MANAGE);
   // The runbook library, agents and rules are heavy, so only the Runbooks tab loads them.
   const loadRunbookView =
     canReadRunbooks && (resolvedSearchParams?.tab ?? 'overview') === 'runbooks';
@@ -1086,7 +1102,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           icon={<ShieldCheck className="h-8 w-8 text-status-ok" />}
           title="All systems operational"
           description="There are currently no incidents affecting this service."
-          action={<CreateIncidentButton serviceId={id} />}
+          action={canCreateIncident ? <CreateIncidentButton serviceId={id} /> : undefined}
         />
       )}
     </div>
@@ -2236,7 +2252,6 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
         }
       />
     ) : null;
-  const canReadAutomation = hasCapability(actor.role, CAPABILITIES.AUTOMATION_READ);
 
   return (
     <div className="w-full space-y-6">
@@ -2278,14 +2293,16 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
           </>
         }
         primaryAction={
-          <CreateIncidentButton
-            serviceId={id}
-            size="sm"
-            className="h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
-          >
-            <Flame className="h-4 w-4" aria-hidden="true" />
-            Create incident
-          </CreateIncidentButton>
+          canCreateIncident ? (
+            <CreateIncidentButton
+              serviceId={id}
+              size="sm"
+              className="h-9 gap-1.5 bg-zinc-100 px-3.5 text-xs font-semibold text-zinc-950 shadow-2xs transition-colors hover:bg-white dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-zinc-100"
+            >
+              <Flame className="h-4 w-4" aria-hidden="true" />
+              Create incident
+            </CreateIncidentButton>
+          ) : undefined
         }
         badges={
           <>

@@ -129,11 +129,12 @@ export default function TimeZoneSelect({
   return (
     <div className="relative">
       {/* Hidden input for formData support */}
-      <input type="hidden" name={name} value={value} id={id} />
+      <input type="hidden" name={name} value={value} />
 
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
+            id={id}
             type="button"
             variant="outline"
             role="combobox"
