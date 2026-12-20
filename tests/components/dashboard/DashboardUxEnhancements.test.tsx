@@ -42,7 +42,9 @@ describe('Dashboard UX enhancements', () => {
 
     const bars = Array.from(container.querySelectorAll<HTMLElement>('[style*="width"]'));
     expect(bars.map(bar => bar.style.width)).toEqual(['100%', '25%']);
-    const links = screen.getAllByRole('listitem');
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    const links = screen.getAllByRole('link');
     expect(links[0]).toHaveAttribute('href', '/incidents?filter=all_open&assignee=u1');
     expect(links[1]).toHaveAttribute('href', '/incidents?filter=all_open&assignee=u2');
   });

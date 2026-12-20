@@ -170,7 +170,7 @@ export default function ServiceRunbooks({
   }, [bindings, modeFilter, searchQuery, availableAgents]);
 
   const countMode = (mode: Exclude<ModeFilter, 'ALL'>) =>
-    bindings.filter(b => b.enabled && b.mode === mode).length;
+    bindings.filter(b => b.mode === mode).length;
 
   const totalExecutions = bindings.reduce(
     (sum, b) => sum + (b._count?.executions ?? b.executions?.length ?? 0),
@@ -419,7 +419,7 @@ export default function ServiceRunbooks({
             <>
               <FilterChip
                 active={modeFilter === 'ALL' && !archived}
-                count={bindings.length}
+                count={archived ? undefined : bindings.length}
                 onClick={() => {
                   setModeFilter('ALL');
                   if (archived) {
@@ -687,11 +687,8 @@ export default function ServiceRunbooks({
               onClick={() => {
                 setSearchQuery('');
                 setModeFilter('ALL');
-                if (rulesSearch) {
-                  router.push(
-                    buildRunbooksHref({ rulesSearch: undefined, rulesAfter: undefined }),
-                    { scroll: false }
-                  );
+                if (rulesSearch || rulesState === 'archived' || catalogQuery || targetQuery) {
+                  router.push(`/services/${serviceId}?tab=runbooks`, { scroll: false });
                 }
               }}
             >

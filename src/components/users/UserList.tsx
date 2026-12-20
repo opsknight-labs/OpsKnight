@@ -237,10 +237,15 @@ export default function UserList({
     [users, optimisticOverrides]
   );
 
-  // Only users on screen count as selected, so a page or filter change cannot carry a hidden selection.
+  const selectableUsers = useMemo(
+    () => effectiveUsers.filter(user => user.id !== currentUserId),
+    [effectiveUsers, currentUserId]
+  );
+
+  // Only selectable users on screen count as selected, so a page/filter change or current user cannot be selected.
   const selectedIds = useMemo(
-    () => new Set(effectiveUsers.filter(user => pickedIds.has(user.id)).map(user => user.id)),
-    [effectiveUsers, pickedIds]
+    () => new Set(selectableUsers.filter(user => pickedIds.has(user.id)).map(user => user.id)),
+    [selectableUsers, pickedIds]
   );
   const inspectedUser = useMemo(
     () => (inspectedUserId ? (effectiveUsers.find(u => u.id === inspectedUserId) ?? null) : null),
@@ -262,27 +267,33 @@ export default function UserList({
     router.push(`/users?${params.toString()}`);
   };
 
-  const toggleUser = useCallback((id: string) => {
-    setPickedIds(prev => {
-      const newSelected = new Set(prev);
-      if (newSelected.has(id)) {
-        newSelected.delete(id);
-      } else {
-        newSelected.add(id);
-      }
-      return newSelected;
-    });
-  }, []);
+  const toggleUser = useCallback(
+    (id: string) => {
+      if (id === currentUserId) return;
+      setPickedIds(prev => {
+        const newSelected = new Set(prev);
+        if (newSelected.has(id)) {
+          newSelected.delete(id);
+        } else {
+          newSelected.add(id);
+        }
+        return newSelected;
+      });
+    },
+    [currentUserId]
+  );
 
   const toggleAll = useCallback(() => {
     setPickedIds(
-      selectedIds.size === users.length ? new Set() : new Set(users.map(user => user.id))
+      selectableUsers.length > 0 && selectedIds.size === selectableUsers.length
+        ? new Set()
+        : new Set(selectableUsers.map(user => user.id))
     );
-  }, [users, selectedIds.size]);
+  }, [selectableUsers, selectedIds.size]);
 
   const allSelected = useMemo(
-    () => users.length > 0 && selectedIds.size === users.length,
-    [users.length, selectedIds.size]
+    () => selectableUsers.length > 0 && selectedIds.size === selectableUsers.length,
+    [selectableUsers.length, selectedIds.size]
   );
   const someSelected = selectedIds.size > 0 && !allSelected;
 

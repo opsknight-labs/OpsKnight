@@ -54,6 +54,7 @@ export type HeroCreateSheetProps = {
   title: string;
   description: string;
   icon?: ReactNode;
+  dismissDisabled?: boolean;
   sheetClassName?: string;
   children: ReactNode;
 };
@@ -67,11 +68,20 @@ export function HeroCreateSheet({
   trigger,
   title,
   description,
+  dismissDisabled = false,
   sheetClassName,
   children,
 }: HeroCreateSheetProps) {
+  const handleOpenChange = useCallback(
+    (next: boolean) => {
+      if (!next && dismissDisabled) return;
+      onOpenChange(next);
+    },
+    [dismissDisabled, onOpenChange]
+  );
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
         {trigger ?? (
           <Button type="button" size="sm" className={cn(heroPrimaryActionClass, triggerClassName)}>

@@ -131,11 +131,7 @@ const PAGE_SUGGESTIONS: Partial<Record<SquirePageKind, { title: string; items: s
   },
   schedule: {
     title: 'For this schedule',
-    items: [
-      'Who is on call?',
-      'Who is on call tomorrow?',
-      'Are there gaps in coverage this week?',
-    ],
+    items: ['Who is on call?', 'Who is on call tomorrow?', 'Are there gaps in coverage this week?'],
   },
   team: {
     title: 'For this team',
@@ -1121,6 +1117,7 @@ export default function SquireLauncher({
     requestSeq.current += 1;
     abortRef.current?.abort();
     pendingRef.current = null;
+    liveRequestRef.current = null;
     setBusy(false);
   }, []);
 
@@ -1141,7 +1138,10 @@ export default function SquireLauncher({
     inputRef.current?.focus();
   }, [stopCurrent, clearEvidence]);
 
+  const failedOpenIdRef = useRef<string | null>(null);
+
   const loadSaved = useCallback(async (cursor?: string) => {
+    failedOpenIdRef.current = null;
     setHistoryLoading(true);
     setHistoryError('');
     try {
@@ -1174,6 +1174,7 @@ export default function SquireLauncher({
 
   const openSaved = useCallback(
     async (id: string, quiet = false) => {
+      failedOpenIdRef.current = null;
       setHistoryError('');
       const load = ++openSeq.current;
       const sendAt = requestSeq.current;
@@ -1250,7 +1251,10 @@ export default function SquireLauncher({
       } catch {
         if (stale()) return;
         if (quiet) storeConversation(undefined);
-        else setHistoryError('That conversation could not be opened.');
+        else {
+          failedOpenIdRef.current = id;
+          setHistoryError('That conversation could not be opened.');
+        }
       }
     },
     [stopCurrent]
@@ -1473,8 +1477,9 @@ export default function SquireLauncher({
           ? `fixed print:hidden ${open ? 'inset-0 z-70' : 'bottom-24 right-4 z-50'}`
           : dock.docked && open
             ? DOCK_WRAPPER_CLASS
-            : // Floating, the panel clears the desktop status bar like everything else pinned to the bottom.
-              `fixed z-40 print:hidden ${open ? 'inset-0 sm:inset-auto sm:bottom-[calc(var(--status-bar-height,0px)+1rem)]' : 'bottom-4 sm:bottom-[calc(var(--status-bar-height,0px)+1rem)] max-sm:[body:has([data-mobile-command-bar])_&]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'} ${open ? (side === 'left' ? 'left-0 sm:left-4' : 'right-0 sm:right-4') : side === 'left' ? 'left-4' : 'right-4'}`
+            : // Floating, the panel clears the desktop status bar like everything else pinned to the bottom;
+              // when open, lift above the mobile sidebar drawer (z-50).
+              `fixed ${open ? 'z-60' : 'z-40'} print:hidden ${open ? 'inset-0 sm:inset-auto sm:bottom-[calc(var(--status-bar-height,0px)+1rem)]' : 'bottom-4 sm:bottom-[calc(var(--status-bar-height,0px)+1rem)] max-sm:[body:has([data-mobile-command-bar])_&]:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'} ${open ? (side === 'left' ? 'left-0 sm:left-4' : 'right-0 sm:right-4') : side === 'left' ? 'left-4' : 'right-4'}`
       }
       data-side={side}
       data-presentation={fullscreen ? 'fullscreen' : dock.docked && open ? 'docked' : 'panel'}
@@ -1672,7 +1677,11 @@ export default function SquireLauncher({
                 <button
                   type="button"
                   disabled={historyLoading}
-                  onClick={() => void loadSaved()}
+                  onClick={() =>
+                    void (failedOpenIdRef.current
+                      ? openSaved(failedOpenIdRef.current)
+                      : loadSaved())
+                  }
                   className="min-h-11 underline"
                 >
                   Retry history

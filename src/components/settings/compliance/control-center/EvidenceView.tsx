@@ -260,10 +260,11 @@ export function EvidenceView({
       ) : (
         <div className="space-y-2.5">
           {filteredEvidence.map(item => (
-            <div
+            <button
               key={item.id}
+              type="button"
               onClick={() => setSelectedEvidence(item)}
-              className="p-3.5 rounded-lg border border-border/80 bg-card hover:border-primary/40 hover:bg-muted/30 transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 group"
+              className="w-full text-left p-3.5 rounded-lg border border-border/80 bg-card hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-3 group"
             >
               <div className="space-y-1.5 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -314,11 +315,11 @@ export function EvidenceView({
                   </Badge>
                 )}
 
-                <Button variant="outline" size="sm" className="text-xs h-8">
+                <span className="inline-flex h-8 items-center justify-center rounded-md border border-input bg-background px-3 text-xs font-medium shadow-2xs group-hover:bg-accent group-hover:text-accent-foreground transition-colors">
                   Inspect
-                </Button>
+                </span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}

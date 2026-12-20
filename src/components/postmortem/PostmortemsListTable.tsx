@@ -226,7 +226,9 @@ export default function PostmortemsListTable({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<
-    { kind: 'bulk'; ids: string[] } | { kind: 'single'; incidentId: string } | null
+    | { kind: 'bulk'; ids: string[] }
+    | { kind: 'single'; pmId: string; incidentId: string; status: PostmortemListItem['status'] }
+    | null
   >(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
@@ -248,8 +250,13 @@ export default function PostmortemsListTable({
     setDeleteDialogOpen(true);
   };
 
-  const handleDeleteSingle = (incidentId: string) => {
-    setPendingDelete({ kind: 'single', incidentId });
+  const handleDeleteSingle = (pm: PostmortemListItem) => {
+    setPendingDelete({
+      kind: 'single',
+      pmId: pm.id,
+      incidentId: pm.incidentId,
+      status: pm.status,
+    });
     setDeleteDialogOpen(true);
   };
 
@@ -276,10 +283,10 @@ export default function PostmortemsListTable({
       return;
     }
 
-    const { incidentId } = pendingDelete;
+    const { pmId, incidentId } = pendingDelete;
     try {
       await deletePostmortem(incidentId);
-      setSelectedIds(prev => prev.filter(id => id !== incidentId));
+      setSelectedIds(prev => prev.filter(id => id !== pmId));
       router.refresh();
     } catch (err) {
       notify.error(err instanceof Error ? err.message : 'Failed to delete postmortem');
@@ -289,7 +296,7 @@ export default function PostmortemsListTable({
   const rowMenu = (pm: PostmortemListItem) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+        <Button variant="ghost" size="sm" className="h-11 w-11 sm:h-7 sm:w-7 p-0">
           <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
           <span className="sr-only">Actions for {pm.title}</span>
         </Button>
@@ -306,10 +313,7 @@ export default function PostmortemsListTable({
               Edit
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => handleDeleteSingle(pm.incidentId)}
-            >
+            <DropdownMenuItem variant="destructive" onClick={() => handleDeleteSingle(pm)}>
               <Trash2 />
               Delete
             </DropdownMenuItem>
@@ -419,7 +423,7 @@ export default function PostmortemsListTable({
     <div className="space-y-4">
       {/* Bulk Action Bar */}
       {canManage && selectedIds.length > 0 && (
-        <div className="flex items-center justify-between bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-900 transition-all dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-red-900 transition-all dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <span>{selectedIds.length} postmortem(s) selected</span>
           </div>
@@ -471,7 +475,11 @@ export default function PostmortemsListTable({
                     <div className="min-w-0 flex-1 text-xs text-muted-foreground">
                       <DirectoryPrimaryCell
                         href={`/postmortems/${pm.incidentId}`}
-                        title={<span title={`${pm.title} (ID: ${pm.id})`}>{pm.title}</span>}
+                        title={
+                          <span title={`${decodeHtmlEntities(pm.title)} (ID: ${pm.id})`}>
+                            {decodeHtmlEntities(pm.title)}
+                          </span>
+                        }
                         subtitle={<IncidentLine pm={pm} />}
                       />
                     </div>
@@ -525,8 +533,8 @@ export default function PostmortemsListTable({
               <div className="min-w-0 space-y-1">
                 <DirectoryPrimaryCell
                   href={`/postmortems/${pm.incidentId}`}
-                  title={pm.title}
-                  subtitle={pm.incident.title}
+                  title={decodeHtmlEntities(pm.title)}
+                  subtitle={decodeHtmlEntities(pm.incident.title)}
                 />
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge
@@ -562,7 +570,9 @@ export default function PostmortemsListTable({
         description={
           pendingDelete?.kind === 'bulk'
             ? `Are you sure you want to delete ${pendingDelete.ids.length} selected postmortem(s)? This action cannot be undone.`
-            : 'Are you sure you want to delete this postmortem draft?'
+            : pendingDelete?.kind === 'single' && pendingDelete.status !== 'DRAFT'
+              ? `Are you sure you want to delete this ${pendingDelete.status.toLowerCase()} postmortem? This action cannot be undone.`
+              : 'Are you sure you want to delete this postmortem draft? This action cannot be undone.'
         }
         onConfirm={confirmPendingDelete}
       />

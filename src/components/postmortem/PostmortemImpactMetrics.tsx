@@ -39,7 +39,7 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
     metrics.usersAffected != null && metrics.usersAffected > 0
       ? {
           label: 'Users Affected',
-          value: metrics.usersAffected.toLocaleString(),
+          value: metrics.usersAffected.toLocaleString('en-US'),
           tone: 'info' as ToneKey,
         }
       : null,
@@ -60,7 +60,7 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
     metrics.slaBreaches != null && metrics.slaBreaches > 0
       ? {
           label: 'SLA Breaches',
-          value: metrics.slaBreaches.toLocaleString(),
+          value: metrics.slaBreaches.toLocaleString('en-US'),
           tone: 'critical' as ToneKey,
         }
       : null,
@@ -70,7 +70,7 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
     metrics.apiErrors != null && metrics.apiErrors > 0
       ? {
           label: 'API Errors',
-          value: metrics.apiErrors.toLocaleString(),
+          value: metrics.apiErrors.toLocaleString('en-US'),
           tone: 'elevated' as ToneKey,
         }
       : null,
@@ -84,7 +84,7 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
     metrics.revenueImpact != null && metrics.revenueImpact > 0
       ? {
           label: 'Revenue Impact',
-          value: `$${metrics.revenueImpact.toLocaleString()}`,
+          value: `$${metrics.revenueImpact.toLocaleString('en-US')}`,
           tone: 'critical' as ToneKey,
         }
       : null,
@@ -108,9 +108,9 @@ export default function PostmortemImpactMetrics({ metrics }: PostmortemImpactMet
       </CardHeader>
       <CardContent className="space-y-4">
         {allStats.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-border rounded-lg border border-border bg-muted/20 overflow-hidden">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-px rounded-lg border border-border bg-border overflow-hidden">
             {allStats.map(stat => (
-              <div key={stat.label} className="px-4 py-3 min-w-0">
+              <div key={stat.label} className="bg-muted/20 px-4 py-3 min-w-0">
                 <div className="text-xs font-medium text-muted-foreground truncate">
                   {stat.label}
                 </div>

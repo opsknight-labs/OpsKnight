@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, FileText, ListChecks, RotateCw, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
@@ -49,15 +49,26 @@ export default function OnDemandExplain({
   const [state, setState] = useState<State>('idle');
   const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState<OnDemandDetail | null>(null);
+  const seqRef = useRef(0);
+  const inFlightRef = useRef(false);
 
   const fetchAnswer = () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    const seq = ++seqRef.current;
     setState('loading');
     load()
       .then(result => {
+        if (seq !== seqRef.current) return;
+        inFlightRef.current = false;
         setAnswer(result);
         setState('done');
       })
-      .catch(() => setState('error'));
+      .catch(() => {
+        if (seq !== seqRef.current) return;
+        inFlightRef.current = false;
+        setState('error');
+      });
   };
 
   const toggle = () => {

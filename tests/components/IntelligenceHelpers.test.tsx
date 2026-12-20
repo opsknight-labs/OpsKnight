@@ -135,6 +135,27 @@ describe('MetricChangeWhy', () => {
     await act(async () => fireEvent.click(why));
     expect(explain).toHaveBeenCalledTimes(1);
   });
+
+  it('shows an error alert and allows retrying when explanation loading fails, and resets when scope changes', async () => {
+    explain.mockRejectedValueOnce(new Error('timeout'));
+    const { rerender } = render(
+      <MetricChangeWhy metric="incidents" line="Most of the rise: Payments +10" windowDays={7} />
+    );
+
+    const why = screen.getByRole('button', { name: 'Why?' });
+    await act(async () => fireEvent.click(why));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load details right now.');
+
+    explain.mockResolvedValueOnce({ detail: 'Recovered after retry.', phrasing: null });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /Retry/i })));
+    expect(await screen.findByText(/Recovered after retry\./)).toBeInTheDocument();
+
+    rerender(
+      <MetricChangeWhy metric="incidents" line="New scope summary" windowDays={30} teamId="t-2" />
+    );
+    expect(screen.getByRole('button', { name: 'Why?' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/Recovered after retry\./)).toBeNull();
+  });
 });
 
 describe('StatusDraftSuggestions', () => {

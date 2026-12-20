@@ -42,24 +42,25 @@ export default function ShiftHandoffTile({
       aria-label="Shift handoff summary"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           <h3 className="dash-eyebrow">Shift handoff</h3>
         </div>
         {catchUp.onCallNow ? (
           <span
+            title={`On call · ${catchUp.onCallNow.scheduleName}`}
             className={cn(
-              'inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-medium',
+              'inline-flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-2xs font-medium',
               shiftTone.soft
             )}
           >
-            <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-            On call · {catchUp.onCallNow.scheduleName}
+            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span className="truncate">On call · {catchUp.onCallNow.scheduleName}</span>
           </span>
         ) : catchUp.nextShift ? (
           <span
             className={cn(
-              'inline-flex items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
+              'inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium tabular-nums',
               shiftTone.soft
             )}
           >

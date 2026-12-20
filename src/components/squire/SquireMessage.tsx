@@ -338,7 +338,7 @@ export default memo(function SquireMessage({
                   aria-label="Helpful answer"
                   title="Helpful"
                   aria-pressed={feedback === 'UP'}
-                  disabled={feedback === 'UP'}
+                  disabled={feedback === 'UP' || sending}
                   onClick={() => {
                     setFeedback('UP');
                     setCheered(onCheer?.() ?? false);
@@ -355,6 +355,7 @@ export default memo(function SquireMessage({
                   aria-label="Unhelpful answer"
                   title="Not helpful"
                   aria-pressed={feedback === 'DOWN'}
+                  disabled={sending}
                   onClick={() => setFeedback(feedback === 'DOWN' ? null : 'DOWN')}
                 >
                   <ThumbsDown aria-hidden="true" />
@@ -416,6 +417,7 @@ export default memo(function SquireMessage({
                 size="sm"
                 variant="ghost"
                 type="button"
+                disabled={sending}
                 className="min-h-11 text-xs sm:min-h-8"
                 onClick={() => {
                   setFeedback(null);

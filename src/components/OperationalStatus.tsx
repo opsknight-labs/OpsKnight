@@ -35,8 +35,8 @@ export default function OperationalStatus({
   label: initialLabel,
   detail: initialDetail,
   criticalCount: criticalCountOverride,
-  mediumCount = 0,
-  lowCount = 0,
+  mediumCount: mediumCountProp,
+  lowCount: lowCountProp,
   countsUnavailable = false,
   scoped = false,
 }: Props) {
@@ -58,8 +58,8 @@ export default function OperationalStatus({
     : typeof criticalCountOverride === 'number'
       ? criticalCountOverride
       : 0;
-  const medium = realtimeMetrics ? (realtimeMetrics.mediumUrgency ?? 0) : (mediumCount ?? 0);
-  const low = realtimeMetrics ? (realtimeMetrics.lowUrgency ?? 0) : (lowCount ?? 0);
+  const medium = realtimeMetrics ? (realtimeMetrics.mediumUrgency ?? 0) : (mediumCountProp ?? 0);
+  const low = realtimeMetrics ? (realtimeMetrics.lowUrgency ?? 0) : (lowCountProp ?? 0);
   const active = realtimeMetrics
     ? (realtimeMetrics.active ?? critical + medium + low)
     : critical + medium + low;
@@ -77,6 +77,12 @@ export default function OperationalStatus({
   const isWarning = !isDanger && (medium > 0 || nonCriticalCount > 0);
   const _isOk = !isDanger && !isWarning;
 
+  const warningSignsCount = medium > 0 ? medium : Math.max(low, nonCriticalCount);
+  const warningDetail =
+    medium > 0
+      ? `${warningSignsCount} warning signs detected`
+      : `${warningSignsCount} low-urgency ${warningSignsCount === 1 ? 'incident' : 'incidents'} active`;
+
   // Derived Label/Detail: prioritize live stats if fetched, otherwise initial props
   const label = hasLiveStats
     ? isDanger
@@ -90,13 +96,13 @@ export default function OperationalStatus({
     ? isDanger
       ? `${critical} critical incidents active`
       : isWarning
-        ? `${medium} warning signs detected`
+        ? warningDetail
         : clearDetail
     : initialDetail ||
       (isDanger
         ? `${critical} critical incidents active`
         : isWarning
-          ? `${medium} warning signs detected`
+          ? warningDetail
           : clearDetail);
 
   interface ThemeConfig {
@@ -149,8 +155,8 @@ export default function OperationalStatus({
       dot: 'bg-emerald-500',
       dotBg: 'bg-emerald-500',
       icon: <ShieldCheck className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />,
-      title: 'Green Corridor',
-      desc: 'All systems fully operational. No active anomalies.',
+      title: clearLabel,
+      desc: scoped ? clearDetail : 'All systems fully operational. No active anomalies.',
     },
   };
 
@@ -173,8 +179,8 @@ export default function OperationalStatus({
 
   const hasInitialProps =
     typeof criticalCountOverride === 'number' ||
-    typeof mediumCount === 'number' ||
-    typeof lowCount === 'number';
+    typeof mediumCountProp === 'number' ||
+    typeof lowCountProp === 'number';
 
   if (!hasLiveStats && !initialTone && !hasInitialProps) {
     // Show loading only if no fallback

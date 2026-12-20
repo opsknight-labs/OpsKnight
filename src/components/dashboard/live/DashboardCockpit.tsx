@@ -56,6 +56,7 @@ export default function DashboardCockpit({ feed, rail }: { feed: ReactNode; rail
       >
         {selectedIncident ? (
           <IncidentInspector
+            key={selectedIncident.id}
             incident={selectedIncident}
             now={now}
             currentUserId={currentUserId}

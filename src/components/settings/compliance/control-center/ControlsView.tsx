@@ -180,10 +180,11 @@ export function ControlsView({
             const status = getEffectiveControlStatus(ctrl);
 
             return (
-              <div
+              <button
                 key={ctrl.controlId}
+                type="button"
                 onClick={() => handleOpenControl(ctrl)}
-                className="p-4 rounded-lg border border-border/80 bg-card hover:border-primary/40 hover:bg-muted/30 transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4 group"
+                className="w-full text-left p-4 rounded-lg border border-border/80 bg-card hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring transition-all cursor-pointer flex flex-col md:flex-row md:items-center justify-between gap-4 group"
               >
                 <div className="space-y-1.5 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +232,7 @@ export function ControlsView({
                   </div>
                   <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

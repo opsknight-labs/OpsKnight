@@ -2,14 +2,7 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CalendarX,
-  Clock,
-  Scale,
-  Users,
-} from 'lucide-react';
+import { AlertCircle, AlertTriangle, CalendarX, Clock, Scale, Users } from 'lucide-react';
 import CompactHealthStrip, { type CompactFinding } from '@/components/patterns/CompactHealthStrip';
 import type { ToneKey } from '@/components/patterns/status-tone';
 import type { OnDemandDetail } from '@/lib/intelligence/helpers/on-demand';
@@ -27,6 +20,7 @@ type ScheduleReviewPanelProps = {
   scheduleId: string;
   scheduleName: string;
   timeZone: string;
+  nowIso?: string;
   layers: ReviewLayer[];
   shifts: Array<{ start: string; end: string }>;
   activeOverrideCount: number;
@@ -47,6 +41,7 @@ export default function ScheduleReviewPanel({
   scheduleId,
   scheduleName,
   timeZone,
+  nowIso,
   layers,
   shifts,
   activeOverrideCount,
@@ -63,7 +58,7 @@ export default function ScheduleReviewPanel({
 
   const { findings, gapDays, uniqueResponderCount, restrictedCount } = useMemo(() => {
     const items: CompactFinding[] = [];
-    const now = new Date();
+    const now = nowIso ? new Date(nowIso) : new Date();
     const responders = new Set(layers.flatMap(layer => layer.users.map(user => user.userId)));
     const restricted = layers.filter(layer =>
       Boolean(
@@ -173,7 +168,7 @@ export default function ScheduleReviewPanel({
       uniqueResponderCount: responders.size,
       restrictedCount: restricted,
     };
-  }, [activeOverrideCount, layers, overridesHref, rotationHref, shifts, timeZone]);
+  }, [activeOverrideCount, layers, nowIso, overridesHref, rotationHref, shifts, timeZone]);
 
   const actionableCount = findings.filter(
     finding => finding.tone === 'critical' || finding.tone === 'elevated'

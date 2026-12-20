@@ -18,18 +18,22 @@ import {
 
 /** Wide side sheet for rule create/configure flows; body scrolls, header stays put. */
 export function RuleSheet({
+  open,
+  onOpenChange,
   title,
   description,
   trigger,
   children,
 }: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description: string;
   trigger: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>{trigger}</SheetTrigger>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
         <SheetHeader className="space-y-1 border-b border-border/80 bg-muted/25 px-6 py-4 pr-16 text-left dark:bg-muted/15">

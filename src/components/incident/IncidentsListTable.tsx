@@ -447,6 +447,12 @@ export default function IncidentsListTable({
   const [inspectedIncidentId, setInspectedIncidentId] = useState<string | null>(null);
   const [inspectNote, setInspectNote] = useState('');
   const [postingInspectNote, setPostingInspectNote] = useState(false);
+  const [prevInspectedId, setPrevInspectedId] = useState<string | null>(inspectedIncidentId);
+  if (inspectedIncidentId !== prevInspectedId) {
+    setPrevInspectedId(inspectedIncidentId);
+    setInspectNote('');
+    setPostingInspectNote(false);
+  }
 
   // Local displayed list for instant optimistic real-time updates
   const [displayedIncidents, setDisplayedIncidents] = useState<IncidentListItem[]>(incidents);
@@ -1564,21 +1570,6 @@ export default function IncidentsListTable({
                     if (target.closest('[data-no-row-nav="true"]')) return;
                     setInspectedIncidentId(incident.id);
                   }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={e => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      setNavigatingId(incident.id);
-                      startTransition(() => {
-                        router.push(`/incidents/${incident.id}`);
-                      });
-                    } else if (e.key === ' ') {
-                      e.preventDefault();
-                      setInspectedIncidentId(incident.id);
-                    }
-                  }}
                 >
                   {/* Left status indicator rail */}
                   <div
@@ -1951,7 +1942,9 @@ export default function IncidentsListTable({
       {/* Quick Inspect Slide-Over Drawer */}
       <Sheet
         open={Boolean(inspectedIncident)}
-        onOpenChange={open => !open && setInspectedIncidentId(null)}
+        onOpenChange={open => {
+          if (!open && !postingInspectNote) setInspectedIncidentId(null);
+        }}
       >
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-lg">
           {inspectedIncident && (
@@ -2058,10 +2051,11 @@ export default function IncidentsListTable({
                       event.preventDefault();
                       const trimmed = inspectNote.trim();
                       if (!trimmed || postingInspectNote) return;
+                      const submittedIncidentId = inspectedIncident.id;
                       setPostingInspectNote(true);
                       try {
                         const { addNote } = await import('@/app/(app)/incidents/actions');
-                        await addNote(inspectedIncident.id, trimmed);
+                        await addNote(submittedIncidentId, trimmed);
                         setInspectNote('');
                         showToast('Note added to incident timeline', 'success');
                         router.refresh();

@@ -112,9 +112,12 @@ export function EncryptionMigrationPanel({
         const data = await res.json();
         setKeyring(data.keyring);
         setActiveRun(data.activeRun);
+      } else {
+        setActionError('Failed to load encryption status.');
       }
     } catch (err) {
       console.error('Failed to load encryption status', err);
+      setActionError('Failed to load encryption status.');
     }
   }, []);
 
@@ -124,9 +127,12 @@ export function EncryptionMigrationPanel({
       if (res.ok) {
         const data = await res.json();
         setRetirementReport(data.report);
+      } else {
+        setActionError('Failed to load key retirement readiness.');
       }
     } catch (err) {
       console.error('Failed to load retirement readiness', err);
+      setActionError('Failed to load key retirement readiness.');
     }
   }, []);
 
@@ -136,13 +142,17 @@ export function EncryptionMigrationPanel({
       if (res.ok) {
         const data = await res.json();
         setRecentRuns(data.runs);
+      } else {
+        setActionError('Failed to load encryption migration runs.');
       }
     } catch (err) {
       console.error('Failed to load encryption runs', err);
+      setActionError('Failed to load encryption migration runs.');
     }
   }, []);
 
   const refreshAll = useCallback(async () => {
+    setActionError(null);
     setLoading(true);
     await Promise.all([fetchStatus(), fetchRetirementReadiness(), fetchRuns()]);
     setLoading(false);
@@ -179,7 +189,7 @@ export function EncryptionMigrationPanel({
       });
 
       if (!res.ok) {
-        const errData = await res.json();
+        const errData = (await res.json().catch(() => ({}))) as { message?: string };
         throw new Error(errData.message || `Failed to start ${mode} run`);
       }
 
@@ -202,7 +212,7 @@ export function EncryptionMigrationPanel({
       });
 
       if (!res.ok) {
-        const errData = await res.json();
+        const errData = (await res.json().catch(() => ({}))) as { message?: string };
         throw new Error(errData.message || 'Failed to cancel run');
       }
 
@@ -213,14 +223,18 @@ export function EncryptionMigrationPanel({
   };
 
   const viewRunDetails = async (runId: string) => {
+    setActionError(null);
     try {
       const res = await fetch(`/api/compliance/encryption/runs/${runId}`);
       if (res.ok) {
         const data = await res.json();
         setSelectedRun(data.run);
+      } else {
+        setActionError('Failed to load run details.');
       }
     } catch (err) {
       console.error('Failed to load run details', err);
+      setActionError('Failed to load run details.');
     }
   };
 
@@ -482,7 +496,7 @@ export function EncryptionMigrationPanel({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {!canManageEncryption && (
             <Badge variant="outline" className="text-2xs text-muted-foreground border-border/80">
               Requires ENCRYPTION_MANAGE

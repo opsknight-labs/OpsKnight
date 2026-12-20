@@ -62,7 +62,7 @@ export default function ScheduleCreateForm({
     return res;
   };
 
-  const [state, formAction] = useActionState<ScheduleActionState, FormData>(handleAction, {
+  const [state, formAction, pending] = useActionState<ScheduleActionState, FormData>(handleAction, {
     error: undefined,
     success: false,
   });
@@ -75,6 +75,7 @@ export default function ScheduleCreateForm({
     <HeroCreateSheet
       open={open}
       onOpenChange={onOpenChange}
+      dismissDisabled={pending}
       triggerLabel="New schedule"
       title="Create New Schedule"
       description="Define rotation name and base timezone. Layers and participants can be added after creation."
@@ -100,7 +101,7 @@ export default function ScheduleCreateForm({
             <Label htmlFor="timeZone" className="text-xs font-medium text-foreground">
               Base Time Zone <span className="text-destructive">*</span>
             </Label>
-            <TimeZoneSelect name="timeZone" defaultValue="UTC" />
+            <TimeZoneSelect id="timeZone" name="timeZone" defaultValue="UTC" />
           </div>
 
           <p className="text-2xs text-muted-foreground">
@@ -121,6 +122,7 @@ export default function ScheduleCreateForm({
             type="button"
             variant="outline"
             size="sm"
+            disabled={pending}
             onClick={() => onOpenChange(false)}
             className="h-9 px-4 text-xs font-medium cursor-pointer"
           >

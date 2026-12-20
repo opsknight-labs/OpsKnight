@@ -210,4 +210,16 @@ describe('OperationalStatus', () => {
       'hidden xl:inline-flex'
     );
   });
+
+  it('shows checking state when no initial props or realtime metrics exist', () => {
+    render(<OperationalStatus />);
+    expect(screen.getByText('Checking')).toBeInTheDocument();
+  });
+
+  it('shows low-urgency detail instead of 0 warning signs when only low incidents are active', () => {
+    render(<OperationalStatus criticalCount={0} mediumCount={0} lowCount={2} />);
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('2 low-urgency incidents active')).toBeInTheDocument();
+    expect(screen.queryByText(/0 warning signs/i)).toBeNull();
+  });
 });

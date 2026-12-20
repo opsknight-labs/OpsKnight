@@ -100,7 +100,9 @@ function Metric({
 
 function formatMinutes(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return '—';
-  if (value < 60) return `${Math.max(1, Math.round(value))}m`;
+  if (value <= 0) return '0m';
+  if (value < 1) return '<1m';
+  if (value < 60) return `${Math.round(value)}m`;
   if (value < 1440) return `${(value / 60).toFixed(1)}h`;
   return `${(value / 1440).toFixed(1)}d`;
 }

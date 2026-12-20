@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -266,14 +266,29 @@ export function OnCallCard() {
     </RailCard>
   );
 }
-function formatUntil(iso: string | null, now: number): string {
+const emptySubscribe = () => () => {};
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
+function formatUntil(iso: string | null, now: number, isClient: boolean): string {
   if (!iso) return '';
   const minutes = Math.round((Date.parse(iso) - now) / 60_000);
   if (minutes <= 0) return 'ending now';
   if (minutes < 60) return `for ${minutes}m more`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `for ${hours}h ${minutes % 60}m more`;
-  return `until ${new Date(iso).toLocaleDateString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`;
+  return `until ${new Date(iso).toLocaleDateString('en-US', {
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: isClient ? undefined : 'UTC',
+  })}`;
 }
 
 const ATTENTION_TONE: Record<'rose' | 'amber' | 'violet', string> = {
@@ -287,11 +302,9 @@ const ATTENTION_TONE: Record<'rose' | 'amber' | 'violet', string> = {
  * same authorized live snapshot, so it costs no extra queries. `aiops` is an optional server-rendered
  * row (the Intelligence pulse tile); the page omits it when there is nothing to show.
  */
-export function OpsPulsePanel({
-  aiops,
-  handoff,
-}: { aiops?: ReactNode; handoff?: ReactNode } = {}) {
+export function OpsPulsePanel({ aiops, handoff }: { aiops?: ReactNode; handoff?: ReactNode } = {}) {
   const { snapshot, now, currentUserId, query, setQuery, selectIncident } = useLiveDashboard();
+  const isClient = useIsClient();
   const [showAllAttention, setShowAllAttention] = useState(false);
   const shiftsUnavailable = isLiveSectionUnavailable(snapshot, 'onCall');
   const coverage =
@@ -366,7 +379,7 @@ export function OpsPulsePanel({
                     : 'Not on call'}
                 </p>
                 <p className="truncate text-2xs text-muted-foreground">
-                  {coverage?.me.onCall ? `${formatUntil(coverage.me.until, now)} · ` : ''}
+                  {coverage?.me.onCall ? `${formatUntil(coverage.me.until, now, isClient)} · ` : ''}
                   {mine === 0 ? 'Your queue is clear' : `${mine} in your queue`}
                 </p>
               </div>

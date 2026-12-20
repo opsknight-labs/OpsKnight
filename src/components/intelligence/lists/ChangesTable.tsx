@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Eye } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import {
   DirectoryHeader,
   DirectoryTable,
@@ -128,24 +128,14 @@ const buildColumns = (timeZone: string): readonly DirectoryColumn<ChangeListRow>
   },
 ];
 
-/** Phone row: summary as a 44 px target, then kind, source, service, time, risk and linked incidents. */
-function mobileRow(row: ChangeListRow, timeZone: string, onInspect: (row: ChangeListRow) => void) {
+/** Phone row: summary link, then kind, source, service, time, risk and linked incidents (`DirectoryTable` renders Inspect button). */
+function mobileRow(row: ChangeListRow, timeZone: string) {
   return (
     <div className="min-w-0 space-y-1">
       <div className="flex items-start justify-between gap-2">
         <Link href={`/changes/${encodeURIComponent(row.id)}`} className={listLinkClass}>
           {row.summary}
         </Link>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => onInspect(row)}
-          aria-label={`Inspect change ${row.summary}`}
-          className="h-11 w-11 shrink-0 p-0 text-muted-foreground hover:text-foreground"
-        >
-          <Eye className="h-4 w-4" aria-hidden="true" />
-        </Button>
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <ListChip>{kindLabel(row.kind)}</ListChip>
@@ -201,20 +191,8 @@ export default function ChangesTable({
           hiddenColumns={columns.hidden}
           label="Changes, newest first"
           onInspect={setInspected}
-          rowActions={row => (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setInspected(row)}
-              aria-label={`Inspect change ${row.summary}`}
-              className="h-8 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Inspect</span>
-            </Button>
-          )}
-          mobileRow={row => mobileRow(row, timeZone, setInspected)}
+          inspectLabel={row => `Inspect change ${row.summary}`}
+          mobileRow={row => mobileRow(row, timeZone)}
         />
       )}
       {footer}

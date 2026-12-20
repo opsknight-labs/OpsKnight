@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, useTransition, type ReactNode } from 'react';
+import { useId, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Search, Settings2, X } from 'lucide-react';
@@ -44,22 +44,26 @@ export default function AnalyticsAsk({
   // A question that is not a filter ("what was the last incident?") goes to Squire instead of a dead end.
   const [unfiltered, setUnfiltered] = useState('');
   const [pending, startTransition] = useTransition();
+  const seqRef = useRef(0);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (text.trim().length < 3 || pending) return;
+    const submittedText = text.trim();
+    if (submittedText.length < 3 || pending) return;
+    const seq = ++seqRef.current;
     setMessage('');
     setUnfiltered('');
     startTransition(async () => {
       const action = helpersOn ? interpretAnalyticsQueryAction : filterAnalyticsKeywordsAction;
       const result = await action(text).catch(() => null);
+      if (seq !== seqRef.current) return;
       if (!result || Object.keys(result.filters).length === 0) {
         // Squire may be switched off; then there is nothing to hand the question to.
         const squire = squireEnabled || squireAvailable();
         setMessage(
           `No matching filter found. Name a service, team, urgency, status, or time range${squire ? `, or ask ${assistantName}` : ''}.`
         );
-        if (squire) setUnfiltered(text.trim());
+        if (squire) setUnfiltered(submittedText);
         return;
       }
       router.push(result.href);
@@ -91,12 +95,13 @@ export default function AnalyticsAsk({
             maxLength={ANALYTICS_QUERY_MAX_CHARS}
             onChange={event => setText(event.target.value)}
             placeholder="Filter in plain words (e.g. high urgency checkout last 30 days)"
-            className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 border-border/80 bg-background pl-8 pr-11 sm:pr-7 text-xs"
+            className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 border-border/80 bg-background pl-8 pr-11 sm:pr-7 [@media(hover:none)_and_(pointer:coarse)]:pr-11 text-xs"
           />
           {text && (
             <button
               type="button"
               onClick={() => {
+                seqRef.current += 1;
                 setText('');
                 setMessage('');
                 setUnfiltered('');

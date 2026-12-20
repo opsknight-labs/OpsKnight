@@ -139,6 +139,17 @@ export default function ScheduleDialog({
       : null;
   const [editingId, setEditingId] = useState<string | 'new' | null>(initialEditingId);
   const [form, setForm] = useState<Form>(() => scheduleForForm(initialSchedule));
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevInitialEditingId, setPrevInitialEditingId] = useState(initialEditingId);
+  if (open !== prevOpen || initialEditingId !== prevInitialEditingId) {
+    setPrevOpen(open);
+    setPrevInitialEditingId(initialEditingId);
+    if (open || prevOpen) {
+      setEditingId(initialEditingId);
+      setForm(scheduleForForm(initialSchedule));
+      setQuery('');
+    }
+  }
   const mine = schedules.filter(schedule => schedule.mine);
 
   const edit = (schedule: ScheduleSummary | null) => {
@@ -204,8 +215,14 @@ export default function ScheduleDialog({
   return (
     <>
       {confirmDialog}
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <Dialog
+        open={open}
+        onOpenChange={nextOpen => {
+          if (!nextOpen && pending) return;
+          onOpenChange(nextOpen);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Schedule “{dashboardName}”</DialogTitle>
             <DialogDescription>
@@ -241,7 +258,7 @@ export default function ScheduleDialog({
                                 ? 'Teams channel'
                                 : null,
                             schedule.enabled
-                              ? `next ${new Date(schedule.nextRunAt).toLocaleString()}`
+                              ? `next ${new Date(schedule.nextRunAt).toLocaleString('en-US')}`
                               : 'paused',
                           ]
                             .filter(Boolean)
@@ -258,6 +275,7 @@ export default function ScheduleDialog({
                           size="icon"
                           variant="ghost"
                           aria-label="Edit schedule"
+                          disabled={pending}
                           onClick={() => edit(schedule)}
                         >
                           <Pencil className="h-4 w-4" aria-hidden />
@@ -266,6 +284,7 @@ export default function ScheduleDialog({
                           size="icon"
                           variant="ghost"
                           aria-label="Delete schedule"
+                          disabled={pending}
                           onClick={() => void remove(schedule.id)}
                         >
                           <Trash2 className="h-4 w-4" aria-hidden />
@@ -276,7 +295,7 @@ export default function ScheduleDialog({
                 </ul>
               )}
               <DialogFooter>
-                <Button onClick={() => edit(null)}>
+                <Button disabled={pending} onClick={() => edit(null)}>
                   <CalendarClock className="h-4 w-4" aria-hidden /> New schedule
                 </Button>
               </DialogFooter>
@@ -508,7 +527,7 @@ export default function ScheduleDialog({
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setEditingId(null)}>
+                <Button variant="outline" disabled={pending} onClick={() => setEditingId(null)}>
                   Back
                 </Button>
                 <Button onClick={save} disabled={pending}>

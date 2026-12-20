@@ -150,8 +150,17 @@ export default function EscalationStepItem({
   const handleMove = (direction: 'up' | 'down') => {
     startTransition(() => guard('move', () => runMove(direction)));
   };
+  const [loadingDelete, setLoadingDelete] = useState(false);
   const openDelete = async () => {
-    setInFlight(await countInFlight());
+    if (isPending || loadingDelete) return;
+    setLoadingDelete(true);
+    try {
+      setInFlight(await countInFlight());
+    } catch {
+      setInFlight(0);
+    } finally {
+      setLoadingDelete(false);
+    }
     setIsDeleteOpen(true);
   };
 
@@ -278,31 +287,48 @@ export default function EscalationStepItem({
                 </span>
               )}
               {/* Delay Badge */}
-              {step.delayMinutes > 0 ? (
+              {canManage ? (
+                <button
+                  type="button"
+                  onClick={() => setIsEditOpen(true)}
+                  aria-label={
+                    step.delayMinutes > 0
+                      ? `Edit delay (currently wait ${step.delayMinutes} minutes)`
+                      : 'Edit delay (currently immediate)'
+                  }
+                  title="Click to edit step delay"
+                  className="inline-flex items-center rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {step.delayMinutes > 0 ? (
+                    <Badge
+                      variant="outline"
+                      className="cursor-pointer border-border bg-muted/50 font-normal text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Clock className="mr-1.5 h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                      Wait {step.delayMinutes}m
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'cursor-pointer font-medium transition-colors hover:opacity-90',
+                        toneClasses('ok').soft
+                      )}
+                    >
+                      Immediately
+                    </Badge>
+                  )}
+                </button>
+              ) : step.delayMinutes > 0 ? (
                 <Badge
                   variant="outline"
-                  className={cn(
-                    'border-border bg-muted/50 font-normal text-muted-foreground',
-                    canManage &&
-                      'cursor-pointer transition-colors hover:bg-muted hover:text-foreground'
-                  )}
-                  onClick={() => canManage && setIsEditOpen(true)}
-                  title={canManage ? 'Click to edit step delay' : undefined}
+                  className="border-border bg-muted/50 font-normal text-muted-foreground"
                 >
-                  <Clock className="mr-1.5 h-3 w-3 text-muted-foreground" />
+                  <Clock className="mr-1.5 h-3 w-3 text-muted-foreground" aria-hidden="true" />
                   Wait {step.delayMinutes}m
                 </Badge>
               ) : (
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    'font-medium',
-                    toneClasses('ok').soft,
-                    canManage && 'cursor-pointer transition-colors hover:opacity-90'
-                  )}
-                  onClick={() => canManage && setIsEditOpen(true)}
-                  title={canManage ? 'Click to edit step delay' : undefined}
-                >
+                <Badge variant="outline" className={cn('font-medium', toneClasses('ok').soft)}>
                   Immediately
                 </Badge>
               )}

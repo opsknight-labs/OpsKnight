@@ -314,6 +314,7 @@ export default function SystemOverviewTab({ metrics, subsystems, onNavigateTab }
 
           {/* Automation Rules */}
           <button
+            type="button"
             onClick={() => handleTabClick('automation')}
             className="group flex flex-col justify-between text-left rounded-lg border border-border bg-background p-3 transition-colors hover:border-ink-300 hover:bg-muted/40 cursor-pointer"
           >

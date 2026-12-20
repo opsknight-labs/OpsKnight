@@ -25,10 +25,12 @@ import { cn } from '@/lib/utils';
 function TabUrlSync({
   urlParamName,
   validTabIds,
+  fallbackDefaultTab,
   onUrlTabChange,
 }: {
   urlParamName: string;
   validTabIds: Set<string>;
+  fallbackDefaultTab: string;
   onUrlTabChange: (tab: string) => void;
 }) {
   const searchParams = useSearchParams();
@@ -44,10 +46,11 @@ function TabUrlSync({
     if (urlTab && validTabIds.has(urlTab) && urlTab !== lastParamRef.current) {
       lastParamRef.current = urlTab;
       onUrlTabChangeRef.current(urlTab);
-    } else if (!urlTab) {
+    } else if (!urlTab && lastParamRef.current !== null) {
       lastParamRef.current = null;
+      onUrlTabChangeRef.current(fallbackDefaultTab);
     }
-  }, [searchParams, urlParamName, validTabIds]);
+  }, [searchParams, urlParamName, validTabIds, fallbackDefaultTab]);
   return null;
 }
 
@@ -475,7 +478,29 @@ export default function DetailTabs({
     if (serverMode && typeof window !== 'undefined') {
       setPendingTab(nextTabId);
       // push, so Back returns to the previous tab.
-      startNavigation(() => router.push(hrefFor(nextTabId), { scroll: false }));
+      startNavigation(() => {
+        try {
+          const result = router.push(hrefFor(nextTabId), { scroll: false }) as unknown;
+          if (result && typeof (result as Promise<unknown>).catch === 'function') {
+            return (result as Promise<unknown>).then(
+              () => undefined,
+              () => {
+                if (selection.current === nextTabId) {
+                  selection.current = currentTab;
+                }
+                setPendingTab(prev => (prev === nextTabId ? null : prev));
+              }
+            );
+          }
+          return undefined;
+        } catch {
+          if (selection.current === nextTabId) {
+            selection.current = currentTab;
+          }
+          setPendingTab(prev => (prev === nextTabId ? null : prev));
+          return undefined;
+        }
+      });
       return;
     }
 
@@ -510,6 +535,7 @@ export default function DetailTabs({
           <TabUrlSync
             urlParamName={urlParamName}
             validTabIds={validTabIds}
+            fallbackDefaultTab={initialTab}
             onUrlTabChange={tab => {
               selection.current = tab;
               setSelectedTab(tab);

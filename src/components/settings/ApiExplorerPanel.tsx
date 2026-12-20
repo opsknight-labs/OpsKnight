@@ -337,10 +337,12 @@ export default function ApiExplorerPanel({
             />
             {searchQuery && (
               <button
+                type="button"
+                aria-label="Clear search"
                 onClick={() => setSearchQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -449,9 +451,11 @@ export default function ApiExplorerPanel({
                 key={key}
                 className={`border-border/80 shadow-2xs overflow-hidden border-l-4 ${methodStyle.border}`}
               >
-                <div
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
                   onClick={() => toggleEndpoint(key)}
-                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-muted/20 transition-colors select-none"
+                  className="group w-full text-left p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:bg-muted/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring transition-colors select-none"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Badge
@@ -486,15 +490,18 @@ export default function ApiExplorerPanel({
                   </div>
 
                   <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground group-hover:bg-accent group-hover:text-accent-foreground transition-colors"
+                    >
                       {isExpanded ? (
                         <ChevronDown className="h-4 w-4 text-muted-foreground" />
                       ) : (
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       )}
-                    </Button>
+                    </span>
                   </div>
-                </div>
+                </button>
 
                 {isExpanded && (
                   <div className="border-t border-border/60 bg-muted/10 p-4 sm:p-5 space-y-4">

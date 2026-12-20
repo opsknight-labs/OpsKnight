@@ -38,9 +38,19 @@ export function CreateRuleSheet({
   pools: ServiceRunbookAgentPool[];
   automationContext?: AutomationContextSummary | null;
 }) {
+  const [open, setOpen] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [ruleName, setRuleName] = useState('');
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setSelectedVersionId(null);
+      setSelectedId('');
+      setRuleName('');
+    }
+  };
 
   const runbook = useMemo(
     () => runbooks.find(item => item.id === selectedId) ?? runbooks[0] ?? null,
@@ -58,6 +68,8 @@ export function CreateRuleSheet({
 
   return (
     <RuleSheet
+      open={open}
+      onOpenChange={handleOpenChange}
       title="Create automation rule"
       description="Attach a library workflow to this service. Nothing runs when you save."
       trigger={
@@ -109,6 +121,7 @@ export function CreateRuleSheet({
           action={attachRunbookAction.bind(null, serviceId)}
           className="mt-6 flex flex-1 flex-col"
           successMessage="Rule created"
+          onSuccess={() => handleOpenChange(false)}
         >
           <input
             type="hidden"
