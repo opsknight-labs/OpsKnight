@@ -1,4 +1,5 @@
 import { completedIngestion } from './helpers/completed-ingestion';
+import { selectAutomationSection, usesCompactAutomationNav } from './helpers/automation-section';
 import { automationReadinessPolicySchema } from '../../src/lib/automation/readiness-policy';
 import { generateApiKey } from '@/lib/api-keys';
 import { test, expect } from '@playwright/test';
@@ -250,12 +251,13 @@ for (const notificationCase of ['SLACK', 'TEAMS', 'BOTH'] as const) {
       auditorEmail
     );
     await page.goto(`${isDesktop(testInfo) ? '' : '/m'}/incidents/${incident.id}`);
+    // On mobile and tablet (/m/incidents/[id]), descriptionContent sits inside the Overview tab.
+    await expect(
+      page.getByText('Alert details are restricted.', { exact: true }).filter({ visible: true })
+    ).toBeVisible();
     await page.getByRole('tab', AUTOMATION_TAB).click();
     await expect(
       page.getByText('Alert context is restricted.', { exact: true }).filter({ visible: true })
-    ).toBeVisible();
-    await expect(
-      page.getByText('Alert details are restricted.', { exact: true }).filter({ visible: true })
     ).toBeVisible();
     const readerHtml = await page.request.get(`/incidents/${incident.id}`);
     expect(readerHtml.status()).toBe(200);
@@ -583,7 +585,7 @@ test('operator authors, tests, publishes, and enables shadow on desktop and mobi
   await expect
     .poll(() => page.evaluate(id => localStorage.getItem(`automation-draft:${id}`), serviceId))
     .toBeNull();
-  await workspace.getByRole('button', { name: 'Test', exact: true }).click();
+  await selectAutomationSection(page, workspace, 'Test');
   await workspace.getByRole('button', { name: 'Test sample', exact: true }).click();
   await expect(workspace.getByText(/semantic fixtures passed/)).toBeVisible();
   await workspace.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -601,9 +603,12 @@ test('operator authors, tests, publishes, and enables shadow on desktop and mobi
   await page.getByRole('button', { name: 'Confirm LIVE', exact: true }).click();
   await expect(workspace.getByLabel('Automation mode')).toHaveValue('LIVE');
   await workspace.getByLabel('Automation mode').selectOption('SHADOW');
-  await workspace.getByRole('button', { name: 'Context', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Switch this service to shadow mode?');
+  await page.getByRole('button', { name: 'Switch to SHADOW', exact: true }).click();
+  await expect(workspace.getByLabel('Automation mode')).toHaveValue('SHADOW');
+  await selectAutomationSection(page, workspace, 'Context');
   await expect(workspace.getByText('Recognized: production, staging, development')).toBeVisible();
-  await workspace.getByRole('button', { name: 'Rules', exact: true }).click();
+  await selectAutomationSection(page, workspace, 'Rules');
   await expect(workspace.getByText(/Fallback: service default/)).toBeVisible();
   await workspace.getByRole('button', { name: 'Collapse all', exact: true }).click();
   await expect(workspace.getByLabel('Rule name')).toHaveCount(0);
@@ -624,7 +629,7 @@ test('operator authors, tests, publishes, and enables shadow on desktop and mobi
     expect(automation!.x).toBeGreaterThanOrEqual(sidebar!.x + sidebar!.width);
   }
   await page.screenshot({ path: `/tmp/automation-${testInfo.project.name}.png`, fullPage: true });
-  await workspace.getByRole('button', { name: 'Activity', exact: true }).click();
+  await selectAutomationSection(page, workspace, 'Activity');
   await expect(workspace.getByText('Version 1', { exact: false }).first()).toBeVisible();
   await workspace.getByRole('button', { name: 'Restore as new version', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Review version restore');
@@ -653,13 +658,24 @@ test('100-rule policy remains bounded, keyboard editable, searchable and recover
       : `/m/services/${serviceId}/automation`
   );
   const workspace = page.getByRole('region', { name: 'Service automation' });
-  const rulesNavigation = workspace
-    .getByRole('navigation', { name: 'Automation sections' })
-    .getByRole('button', { name: 'Rules', exact: true });
-  await rulesNavigation.focus();
-  await expect(rulesNavigation).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(rulesNavigation).toHaveAttribute('aria-current', 'true');
+  if (usesCompactAutomationNav(page)) {
+    const sectionTrigger = workspace.getByRole('button', { name: /^Automation section: / });
+    await sectionTrigger.focus();
+    await expect(sectionTrigger).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitemradio', { name: 'Rules', exact: true }).click();
+    await expect(
+      workspace.getByRole('button', { name: 'Automation section: Rules', exact: true })
+    ).toBeVisible();
+  } else {
+    const rulesNavigation = workspace
+      .getByRole('navigation', { name: 'Automation sections' })
+      .getByRole('button', { name: 'Rules', exact: true });
+    await rulesNavigation.focus();
+    await expect(rulesNavigation).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(rulesNavigation).toHaveAttribute('aria-current', 'true');
+  }
   await expect(workspace.getByRole('button', { name: /^Configure Rule / })).toHaveCount(100);
   const health = workspace.getByRole('region', { name: 'Configuration health' });
   await expect(health).toBeVisible();
@@ -671,12 +687,12 @@ test('100-rule policy remains bounded, keyboard editable, searchable and recover
   await expect(health.getByRole('listitem').first()).toBeVisible();
   await health.getByText('Review warnings', { exact: true }).click();
   timing.initialRulesMs = Date.now() - start;
-  await workspace.getByRole('button', { name: 'Overview', exact: true }).click();
+  await selectAutomationSection(page, workspace, 'Overview');
   await expect(
     workspace.getByText(/Queue health and capacity approval require deployment review/)
   ).toBeVisible();
   start = Date.now();
-  await workspace.getByRole('button', { name: 'Rules', exact: true }).click();
+  await selectAutomationSection(page, workspace, 'Rules');
   await expect(workspace.getByRole('button', { name: /^Configure Rule / })).toHaveCount(100);
   timing.warmRulesMs = Date.now() - start;
   expect(timing.warmRulesMs).toBeLessThan(1500);

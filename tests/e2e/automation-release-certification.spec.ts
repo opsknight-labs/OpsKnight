@@ -1,4 +1,5 @@
 import { completedIngestion } from './helpers/completed-ingestion';
+import { selectAutomationSection } from './helpers/automation-section';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import bcrypt from 'bcryptjs';
@@ -292,7 +293,7 @@ test('BUG-12: RemoveFieldDialog warns on referenced field and allows navigating 
   // The field list entry and the selected field's editor heading both show the label.
   // Retry the click: a click that lands before hydration (seen on Firefox) is dropped.
   await expect(async () => {
-    await workspace.getByRole('button', { name: 'Context', exact: true }).click();
+    await selectAutomationSection(page, workspace, 'Context');
     await expect(workspace.getByRole('heading', { name: 'Cluster Name', exact: true })).toBeVisible(
       {
         timeout: 5_000,
