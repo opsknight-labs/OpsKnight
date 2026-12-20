@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, ListOrdered, WrapText } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
 import { notify } from '@/lib/toast';
@@ -15,7 +15,7 @@ export type ExecutionOutputViewerProps = {
 };
 
 const TOOL_BUTTON =
-  'h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground aria-pressed:text-foreground';
+  'h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground aria-pressed:text-foreground';
 
 export function ExecutionOutputViewer({
   label,
@@ -27,13 +27,20 @@ export function ExecutionOutputViewer({
   const [wrap, setWrap] = useState(true);
   const [lineNumbers, setLineNumbers] = useState(false);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const lines = output.split('\n');
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   return (
     <div className="overflow-hidden rounded-lg border bg-muted/30">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/50 px-3 py-1">
         <span className="text-xs font-medium text-muted-foreground">
           {label}
-          <span className="ml-2 text-[11px] font-normal tabular-nums">
+          <span className="ml-2 text-xs font-normal tabular-nums">
             {lines.length} {lines.length === 1 ? 'line' : 'lines'}
           </span>
         </span>
@@ -70,7 +77,11 @@ export function ExecutionOutputViewer({
               try {
                 await navigator.clipboard.writeText(output);
                 setCopied(true);
-                window.setTimeout(() => setCopied(false), 2000);
+                if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+                copyTimerRef.current = window.setTimeout(() => {
+                  copyTimerRef.current = null;
+                  setCopied(false);
+                }, 2000);
               } catch {
                 notify.error('Could not copy output to the clipboard.');
               }
@@ -113,13 +124,13 @@ export function ExecutionOutputViewer({
                 >
                   {index + 1}
                 </span>
-                <span className="table-cell">{line || ' '}</span>
+                <span className="table-cell min-h-[1.5em]">{line || <br />}</span>
               </span>
             ))
           : output}
       </pre>
       {truncatedHint && !artifactId && (
-        <p className="border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+        <p className="border-t px-3 py-1.5 text-xs text-muted-foreground">
           Preview is bounded and redacted.
         </p>
       )}

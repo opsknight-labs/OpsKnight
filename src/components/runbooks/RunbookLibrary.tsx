@@ -59,6 +59,14 @@ function tagsValidationMessage(tags: string[]): string {
   return '';
 }
 
+function slugifyName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 120);
+}
+
 export function CreateRunbookDialog({
   teams = [],
   triggerClassName,
@@ -66,6 +74,7 @@ export function CreateRunbookDialog({
   teams?: RunbookTeamOption[];
   triggerClassName?: string;
 }) {
+  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [customSlug, setCustomSlug] = useState(false);
@@ -75,11 +84,28 @@ export function CreateRunbookDialog({
   const [template, setTemplate] = useState('empty');
   const tags = parseTagList(tagsInput);
   const tagsError = tagsValidationMessage(tags);
+
+  const resetDialog = () => {
+    setName('');
+    setSlug('');
+    setCustomSlug(false);
+    setOwnerTeamId(NO_TEAM);
+    setTagsInput('');
+    setDescription('');
+    setTemplate('empty');
+  };
+
   return (
-    <Dialog>
+    <Dialog
+      open={open}
+      onOpenChange={nextOpen => {
+        setOpen(nextOpen);
+        if (!nextOpen) resetDialog();
+      }}
+    >
       <DialogTrigger asChild>
         <Button className={triggerClassName ?? 'gap-1.5 font-semibold shadow-2xs'}>
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden />
           <span>New Runbook</span>
         </Button>
       </DialogTrigger>
@@ -93,6 +119,10 @@ export function CreateRunbookDialog({
         <ActionForm
           action={createRunbookAction}
           successMessage="Runbook created"
+          onSuccess={() => {
+            setOpen(false);
+            resetDialog();
+          }}
           className="space-y-4"
         >
           <div className="space-y-2">
@@ -103,14 +133,7 @@ export function CreateRunbookDialog({
               value={name}
               onChange={event => {
                 setName(event.target.value);
-                if (!customSlug)
-                  setSlug(
-                    event.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '-')
-                      .replace(/^-|-$/g, '')
-                      .slice(0, 120)
-                  );
+                if (!customSlug) setSlug(slugifyName(event.target.value));
               }}
               required
               maxLength={200}
@@ -129,7 +152,21 @@ export function CreateRunbookDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="new-runbook-slug">Slug</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="new-runbook-slug">Slug</Label>
+              {customSlug && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomSlug(false);
+                    setSlug(slugifyName(name));
+                  }}
+                  className="text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                >
+                  Sync from name
+                </button>
+              )}
+            </div>
             <Input
               id="new-runbook-slug"
               name="slug"
@@ -187,11 +224,11 @@ export function CreateRunbookDialog({
           <div id="new-runbook-tags-hint" className="-mt-2 space-y-1.5">
             {tags.length > 0 ? (
               <ul className="flex flex-wrap gap-1" aria-label="Tag preview">
-                {tags.map(tag => (
+                {tags.map((tag, index) => (
                   <li
-                    key={tag}
+                    key={`${tag}-${index}`}
                     className={cn(
-                      'inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-mono text-[11px]',
+                      'inline-flex items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-mono text-xs',
                       isValidRunbookTag(tag)
                         ? 'border-border/70 bg-muted/40 text-muted-foreground'
                         : 'border-destructive/50 bg-destructive/10 text-destructive'
@@ -208,7 +245,7 @@ export function CreateRunbookDialog({
             </p>
           </div>
           <div className="space-y-2">
-            <Label>Template</Label>
+            <Label htmlFor="template">Template</Label>
             <FormSelect
               name="template"
               label="Runbook template"

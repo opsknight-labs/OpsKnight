@@ -1,6 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { ChevronDown, Filter, Search, SlidersHorizontal, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/shadcn/input';
@@ -121,14 +129,14 @@ function FilterSearchInput({
         placeholder={placeholder}
         value={draft}
         onChange={e => update(e.target.value)}
-        className="h-9 bg-background pl-9 pr-8 text-sm shadow-2xs transition-colors duration-150 hover:border-foreground/25 [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 bg-background pl-9 pr-10 text-sm shadow-2xs transition-colors duration-150 hover:border-foreground/25 [&::-webkit-search-cancel-button]:hidden"
       />
       {draft && (
         <button
           type="button"
           onClick={clear}
           aria-label="Clear search"
-          className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-0 top-1/2 inline-flex h-9 w-9 [@media(hover:none)_and_(pointer:coarse)]:h-11 [@media(hover:none)_and_(pointer:coarse)]:w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
@@ -377,6 +385,9 @@ export function FilterChip({
   icon,
   tone,
   className,
+  ref,
+  type = 'button',
+  ...rest
 }: {
   children: ReactNode;
   active?: boolean;
@@ -387,18 +398,27 @@ export function FilterChip({
   /** Status tone: tints the icon and hover state, and fills the chip when active. */
   tone?: FilterChipTone;
   className?: string;
-}) {
+  ref?: Ref<HTMLButtonElement>;
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'onClick'>) {
   const removable = Boolean(onRemove);
   const toneClasses = tone ? chipToneClasses(tone) : null;
   const isSelected = active || removable;
+  const clickHandler = removable ? onRemove : onClick;
   return (
     <button
-      type="button"
+      ref={ref}
+      type={type}
       aria-pressed={removable ? undefined : active}
       aria-label={
         removable && typeof children === 'string' ? `Remove filter: ${children}` : undefined
       }
-      onClick={removable ? onRemove : onClick}
+      {...rest}
+      onClick={event => {
+        clickHandler?.();
+        (
+          rest as ButtonHTMLAttributes<HTMLButtonElement> & { onClick?: (e: typeof event) => void }
+        ).onClick?.(event);
+      }}
       className={cn(
         'inline-flex h-7.5 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150',
         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',

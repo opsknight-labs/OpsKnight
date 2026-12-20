@@ -101,7 +101,14 @@ describe('PostmortemForm Auto-Draft', () => {
     vi.mocked(draftPostmortemWithAiAction)
       .mockResolvedValueOnce({
         ok: true,
-        draft: { summary: '', rootCause: '', resolution: '', lessons: '', impact: '', actionItems: [] },
+        draft: {
+          summary: '',
+          rootCause: '',
+          resolution: '',
+          lessons: '',
+          impact: '',
+          actionItems: [],
+        },
       })
       .mockResolvedValueOnce({
         ok: true,
@@ -141,10 +148,10 @@ describe('PostmortemForm Auto-Draft', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/could not generate draft/i))
     );
-    expect(screen.getByLabelText(/title/i)).toHaveValue('');
+    expect(screen.getByLabelText(/^title/i)).toHaveValue('');
 
     fireEvent.click(screen.getByRole('button', { name: /draft with ai/i }));
     await waitFor(() => expect(screen.getByDisplayValue('AI summary')).toBeInTheDocument());
-    expect(screen.getByLabelText(/title/i)).toHaveValue('Postmortem: DB down');
+    expect(screen.getByLabelText(/^title/i)).toHaveValue('Postmortem: DB down');
   });
 });

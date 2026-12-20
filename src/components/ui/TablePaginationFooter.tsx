@@ -43,15 +43,17 @@ export default function TablePaginationFooter({
   keyboardHint,
   className,
 }: TablePaginationFooterProps) {
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const startItem = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
-  const endItem = Math.min(page * pageSize, totalCount);
+  const safePageSize = Math.max(1, pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize));
+  const safePage = totalCount === 0 ? 1 : Math.min(Math.max(1, page), totalPages);
+  const startItem = totalCount === 0 ? 0 : (safePage - 1) * safePageSize + 1;
+  const endItem = Math.min(safePage * safePageSize, totalCount);
 
-  const hasPrev = page > 1;
-  const hasNext = page < totalPages;
+  const hasPrev = safePage > 1;
+  const hasNext = safePage < totalPages;
 
-  const resolvedPrevHref = prevHref ?? (pageHref && hasPrev ? pageHref(page - 1) : undefined);
-  const resolvedNextHref = nextHref ?? (pageHref && hasNext ? pageHref(page + 1) : undefined);
+  const resolvedPrevHref = prevHref ?? (pageHref && hasPrev ? pageHref(safePage - 1) : undefined);
+  const resolvedNextHref = nextHref ?? (pageHref && hasNext ? pageHref(safePage + 1) : undefined);
   const isLinkMode = Boolean(prevHref || nextHref || pageHref);
   const unitLabel = pluralizeLabel(totalCount, itemLabel);
 
@@ -102,7 +104,7 @@ export default function TablePaginationFooter({
             </Button>
 
             <span className="px-2 font-medium text-foreground tabular-nums whitespace-nowrap">
-              Page {page} of {totalPages}
+              Page {safePage} of {totalPages}
             </span>
 
             <Button
@@ -131,7 +133,7 @@ export default function TablePaginationFooter({
               variant="outline"
               size="sm"
               disabled={!hasPrev}
-              onClick={() => onPageChange && onPageChange(page - 1)}
+              onClick={() => onPageChange && onPageChange(safePage - 1)}
               className="h-11 sm:h-8 gap-1 px-2.5"
               aria-label="Previous page"
             >
@@ -139,15 +141,15 @@ export default function TablePaginationFooter({
               <span>Previous</span>
             </Button>
 
-            <span className="px-2 font-medium text-foreground tabular-nums">
-              Page {page} of {totalPages}
+            <span className="px-2 font-medium text-foreground tabular-nums whitespace-nowrap">
+              Page {safePage} of {totalPages}
             </span>
 
             <Button
               variant="outline"
               size="sm"
               disabled={!hasNext}
-              onClick={() => onPageChange && onPageChange(page + 1)}
+              onClick={() => onPageChange && onPageChange(safePage + 1)}
               className="h-11 sm:h-8 gap-1 px-2.5"
               aria-label="Next page"
             >

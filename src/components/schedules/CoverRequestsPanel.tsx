@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useId, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { notify } from '@/lib/toast';
 import {
@@ -65,13 +65,16 @@ export default function CoverRequestsPanel({
   respondToCoverRequest,
 }: Props) {
   const router = useRouter();
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{
+    id: string;
+    kind: 'accept' | 'decline' | 'cancel';
+  } | null>(null);
   const [, startTransition] = useTransition();
 
   if (!isScheduleResponder && requests.length === 0) return null;
 
   const respond = (requestId: string, response: 'accept' | 'decline' | 'cancel') => {
-    setPendingId(requestId);
+    setPendingAction({ id: requestId, kind: response });
     startTransition(async () => {
       try {
         const result = await respondToCoverRequest(scheduleId, requestId, response);
@@ -90,7 +93,7 @@ export default function CoverRequestsPanel({
       } catch {
         notify.error('Failed to update the cover request.');
       } finally {
-        setPendingId(null);
+        setPendingAction(null);
       }
     });
   };
@@ -130,7 +133,7 @@ export default function CoverRequestsPanel({
             const canAccept =
               canTakeCover &&
               (isTarget || (!request.targetUserId && !isRequester && isScheduleResponder));
-            const busy = pendingId === request.id;
+            const busy = pendingAction?.id === request.id;
             return (
               <li
                 key={request.id}
@@ -166,7 +169,9 @@ export default function CoverRequestsPanel({
                 <div className="flex shrink-0 gap-2">
                   {canAccept && (
                     <Button size="sm" disabled={busy} onClick={() => respond(request.id, 'accept')}>
-                      {busy && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                      {busy && pendingAction?.kind === 'accept' && (
+                        <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden />
+                      )}
                       Accept
                     </Button>
                   )}
@@ -177,6 +182,9 @@ export default function CoverRequestsPanel({
                       disabled={busy}
                       onClick={() => respond(request.id, 'decline')}
                     >
+                      {busy && pendingAction?.kind === 'decline' && (
+                        <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden />
+                      )}
                       Decline
                     </Button>
                   )}
@@ -186,9 +194,11 @@ export default function CoverRequestsPanel({
                       variant="outline"
                       disabled={busy}
                       onClick={() => respond(request.id, 'cancel')}
-                      aria-label={`Cancel cover request starting ${formatDateTime(request.start, timeZone, { format: 'short' })}`}
+                      aria-label={`Cancel cover request starting ${formatDateTime(request.start, timeZone, { format: 'short', includeTimeZone: true })}`}
                     >
-                      {busy && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
+                      {busy && pendingAction?.kind === 'cancel' && (
+                        <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" aria-hidden />
+                      )}
                       Cancel request
                     </Button>
                   )}
@@ -216,6 +226,7 @@ function RequestCoverSheet({
   requestCover: Props['requestCover'];
 }) {
   const router = useRouter();
+  const teammateTriggerId = useId();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [audience, setAudience] = useState<'person' | 'anyone'>('person');
@@ -279,7 +290,13 @@ function RequestCoverSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet
+      open={open}
+      onOpenChange={nextOpen => {
+        if (!nextOpen && isPending) return;
+        setOpen(nextOpen);
+      }}
+    >
       <SheetTrigger asChild>
         <Button variant="outline" size="sm" className="gap-2">
           <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
@@ -326,10 +343,11 @@ function RequestCoverSheet({
                 <button
                   key={option.value}
                   type="button"
+                  disabled={isPending}
                   aria-pressed={audience === option.value}
                   onClick={() => setAudience(option.value)}
                   className={cn(
-                    'rounded-xl border p-4 text-left transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    'rounded-xl border p-4 text-left transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
                     audience === option.value
                       ? 'border-primary bg-primary/5 ring-1 ring-primary'
                       : 'hover:border-primary/50'
@@ -347,8 +365,9 @@ function RequestCoverSheet({
 
           {audience === 'person' && (
             <div className="space-y-2">
-              <Label>Teammate</Label>
+              <Label htmlFor={teammateTriggerId}>Teammate</Label>
               <ResponderCombobox
+                id={teammateTriggerId}
                 users={teammates}
                 selectedUserId={targetUserId}
                 onSelect={setTargetUserId}
@@ -361,14 +380,15 @@ function RequestCoverSheet({
           )}
 
           <div className="space-y-3">
-            <Label>Quick duration</Label>
-            <div className="grid grid-cols-4 gap-2">
+            <span className="block text-sm font-medium leading-none">Quick duration</span>
+            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Quick duration">
               {[1, 4, 8, 24].map(hours => (
                 <Button
                   key={hours}
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={isPending}
                   onClick={() => setDuration(hours)}
                 >
                   {hours}h
@@ -413,7 +433,7 @@ function RequestCoverSheet({
               : startTime && endTime && !hasValidRange
                 ? 'The end must be after the start.'
                 : startInstant && endInstant
-                  ? `${formatDateTime(startInstant, timeZone, { format: 'short' })} → ${formatDateTime(endInstant, timeZone, { format: 'short' })}`
+                  ? `${formatDateTime(startInstant, timeZone, { format: 'short', includeTimeZone: true })} → ${formatDateTime(endInstant, timeZone, { format: 'short', includeTimeZone: true })}`
                   : 'Pick the period you need covered.'}
           </p>
 

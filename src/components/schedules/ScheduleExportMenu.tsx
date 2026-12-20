@@ -24,10 +24,6 @@ export default function ScheduleExportMenu({
   // only offer a one-off download until a tokenised feed exists.
   const icsUrl = `/api/schedules/${scheduleId}/calendar.ics`;
 
-  const handleDownload = () => {
-    window.open(icsUrl, '_blank');
-  };
-
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -40,17 +36,19 @@ export default function ScheduleExportMenu({
             'h-8.5 gap-1.5 border-border/80 bg-background/80 text-xs font-medium backdrop-blur-xs hover:bg-muted/80 shadow-2xs'
           }
         >
-          <Calendar className="h-3.5 w-3.5 text-primary" />
+          <Calendar className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
           <span>Export</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={handleDownload}>
-          <Download />
-          <div>
-            <p>Download .ics File</p>
-            <p className="text-xs text-muted-foreground">Import into Apple, Outlook or Google</p>
-          </div>
+        <DropdownMenuItem asChild>
+          <a href={icsUrl} download>
+            <Download aria-hidden="true" />
+            <div>
+              <p>Download .ics File</p>
+              <p className="text-xs text-muted-foreground">Import into Apple, Outlook or Google</p>
+            </div>
+          </a>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

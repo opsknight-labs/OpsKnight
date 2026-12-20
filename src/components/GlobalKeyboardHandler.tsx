@@ -46,13 +46,13 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
       if (isShortcutBlocked(e)) return;
 
       // G key for navigation (G+D, G+I, etc.)
-      if (e.key.toLowerCase() === 'g' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === 'g' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
         setGPressed(true);
         return;
       }
 
       // If G was pressed, handle navigation
-      if (gPressedRef.current && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (gPressedRef.current && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const key = e.key.toLowerCase();
         const destination = GLOBAL_NAVIGATION_SHORTCUTS.find(item => item.key === key);
         if (destination) {
@@ -69,20 +69,21 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
       }
 
       // ? key for shortcuts
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         onShortcutsToggleRef.current();
       }
 
-      // Plain 'c' (without Cmd/Ctrl/Alt) opens Quick Create; never hijack system Cmd+C / Ctrl+C copy.
-      if (e.key.toLowerCase() === 'c' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // Plain 'c' (without Cmd/Ctrl/Alt/Shift) opens Quick Create; never hijack system Cmd+C / Ctrl+C copy.
+      if (e.key === 'c' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         window.dispatchEvent(new CustomEvent('openQuickCreate'));
       }
 
       // N key for new incident (when on incidents page)
       if (
-        e.key.toLowerCase() === 'n' &&
+        e.key === 'n' &&
+        !e.shiftKey &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -105,5 +106,27 @@ export default function GlobalKeyboardHandler({ onShortcutsToggle }: KeyboardHan
     }
   }, [gPressed]);
 
-  return null;
+  if (!gPressed) return null;
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed bottom-[calc(var(--status-bar-height,0px)+0.75rem)] right-4 z-1035 hidden items-center gap-2 rounded-lg border border-border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-lg sm:flex"
+    >
+      <span className="font-medium text-muted-foreground">Go to</span>
+      <span className="flex items-center gap-1.5 font-mono text-2xs">
+        {GLOBAL_NAVIGATION_SHORTCUTS.map(item => (
+          <span key={item.key} className="inline-flex items-center gap-1">
+            <kbd className="rounded border border-border bg-muted px-1 py-0.5 uppercase">
+              {item.key}
+            </kbd>
+            <span className="text-muted-foreground">
+              {item.description.replace(/^Go to\s+/i, '')}
+            </span>
+          </span>
+        ))}
+      </span>
+    </div>
+  );
 }

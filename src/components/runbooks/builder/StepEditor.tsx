@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/shadcn/textarea';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { cn } from '@/lib/utils';
 import { FormSelect } from '../RunbookControls';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { Pill, SectionCard, TONE_SURFACE } from '../ui/primitives';
 import { RISK_META, STEP_CATALOG } from './step-catalog';
 import {
@@ -93,11 +94,12 @@ export default function StepEditor({
   expandedChecks,
   onToggleCheck,
 }: StepEditorProps) {
+  const [pendingTypeChange, setPendingTypeChange] = useState<RunbookStepType | null>(null);
   const minRisk = builderRisk(step);
   const isMandatoryApproval =
     step.riskClass === 'NON_IDEMPOTENT' || ['APPROVAL', 'MANUAL'].includes(step.type);
 
-  const handleTypeChange = (nextType: RunbookStepType) => {
+  const applyTypeChange = (nextType: RunbookStepType) => {
     const template = newBuilderStep(nextType, step.key);
     const newMinRisk = builderRisk(template);
     onChange({
@@ -106,6 +108,16 @@ export default function StepEditor({
       riskClass: newMinRisk,
       requiresApproval: newMinRisk === 'NON_IDEMPOTENT',
     });
+  };
+
+  const handleTypeChange = (nextType: RunbookStepType) => {
+    if (nextType === step.type) return;
+    const baseline = newBuilderStep(step.type, step.key);
+    if (JSON.stringify(step.config ?? {}) !== JSON.stringify(baseline.config ?? {})) {
+      setPendingTypeChange(nextType);
+      return;
+    }
+    applyTypeChange(nextType);
   };
 
   const handleConfigChange = (nextConfig: Record<string, unknown>) => {
@@ -183,6 +195,19 @@ export default function StepEditor({
 
   return (
     <div className="space-y-4">
+      <ConfirmDialog
+        isOpen={pendingTypeChange !== null}
+        title="Change step type?"
+        message={`Switching from ${STEP_CATALOG[step.type].label} to ${pendingTypeChange ? STEP_CATALOG[pendingTypeChange].label : ''} clears this step's action settings.`}
+        confirmText="Switch type"
+        cancelText="Keep current type"
+        variant="warning"
+        onConfirm={() => {
+          if (pendingTypeChange) applyTypeChange(pendingTypeChange);
+          setPendingTypeChange(null);
+        }}
+        onCancel={() => setPendingTypeChange(null)}
+      />
       <EditorSection
         depth={depth}
         icon={FileText}
@@ -198,6 +223,8 @@ export default function StepEditor({
               value={step.name}
               maxLength={200}
               disabled={readOnly}
+              aria-invalid={Boolean(errors.name) || undefined}
+              aria-describedby={errors.name ? `step-name-${editorId}-error` : undefined}
               onChange={e => onChange({ name: e.target.value })}
               className={errors.name ? 'border-destructive' : ''}
             />
@@ -215,6 +242,10 @@ export default function StepEditor({
               placeholder="e.g. restart_checkout"
               value={step.key}
               disabled={readOnly}
+              aria-invalid={Boolean(errors.key) || undefined}
+              aria-describedby={
+                errors.key ? `step-key-${editorId}-error` : `step-key-${editorId}-hint`
+              }
               onChange={e => onChange({ key: e.target.value })}
               className={cn('font-mono text-xs', errors.key && 'border-destructive')}
             />
@@ -537,9 +568,15 @@ function Field({
       </Label>
       {children}
       {error ? (
-        <p className="text-xs text-destructive">{error}</p>
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
       ) : (
-        hint && <p className="text-xs text-muted-foreground">{hint}</p>
+        hint && (
+          <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )
       )}
     </div>
   );

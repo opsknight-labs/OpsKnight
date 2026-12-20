@@ -60,6 +60,8 @@ export default function IncidentTags({
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [availableTags, setAvailableTags] = useState<Array<{ id: string; name: string }>>([]);
+  const [loadingTags, setLoadingTags] = useState(false);
+  const [tagsLoadError, setTagsLoadError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [removingId, setRemovingId] = useState<string | null>(null);
 
@@ -94,15 +96,20 @@ export default function IncidentTags({
   };
 
   const loadAvailableTags = async () => {
+    setLoadingTags(true);
+    setTagsLoadError(null);
     try {
       const allTags = await getAllTags();
       setAvailableTags(allTags);
     } catch (error) {
+      setTagsLoadError('Could not load workspace tags.');
       if (error instanceof Error) {
         logger.error('Failed to load tags', { error: error.message });
       } else {
         logger.error('Failed to load tags', { error: String(error) });
       }
+    } finally {
+      setLoadingTags(false);
     }
   };
 
@@ -136,7 +143,7 @@ export default function IncidentTags({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="p-0 w-64 shadow-lg border-slate-200 dark:border-zinc-800 rounded-xl overflow-hidden"
+        className="p-0 w-64 shadow-lg border-border rounded-xl overflow-hidden"
         align="start"
       >
         <Command>
@@ -147,6 +154,24 @@ export default function IncidentTags({
             onValueChange={setSearchValue}
           />
           <CommandList className="max-h-52">
+            {loadingTags && availableTags.length === 0 && (
+              <div className="flex items-center justify-center gap-1.5 py-3 text-xs text-muted-foreground">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <span>Loading tags…</span>
+              </div>
+            )}
+            {tagsLoadError && !loadingTags && (
+              <div role="alert" className="px-3 py-2.5 text-center text-xs text-destructive">
+                <p>{tagsLoadError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadAvailableTags()}
+                  className="mt-1 font-medium text-primary hover:underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             <CommandEmpty className="py-2.5 px-3 text-center">
               {searchValue.trim() ? (
                 <Button
@@ -158,15 +183,15 @@ export default function IncidentTags({
                   disabled={isPending}
                 >
                   {isPending ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                   ) : (
-                    <Plus className="h-3 w-3" />
+                    <Plus className="h-3 w-3" aria-hidden />
                   )}
                   Create &quot;{searchValue.trim()}&quot;
                 </Button>
-              ) : (
-                <p className="text-xs text-ink-400">Type tag name...</p>
-              )}
+              ) : !loadingTags && !tagsLoadError ? (
+                <p className="text-xs text-muted-foreground">Type tag name...</p>
+              ) : null}
             </CommandEmpty>
             {filteredAvailableTags.length > 0 && (
               <CommandGroup heading="Existing Workspace Tags">
@@ -178,7 +203,7 @@ export default function IncidentTags({
                     className="text-xs cursor-pointer flex items-center justify-between py-1.5"
                   >
                     <span className="font-semibold">#{tag.name}</span>
-                    <Plus className="h-3 w-3 text-ink-400 opacity-60" />
+                    <Plus className="h-3 w-3 text-muted-foreground opacity-60" aria-hidden />
                   </CommandItem>
                 ))}
               </CommandGroup>

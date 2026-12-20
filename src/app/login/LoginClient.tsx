@@ -222,9 +222,9 @@ export default function LoginClient({
           <div className="flex items-center justify-center mb-3.5">
             <AuthBrand size="hero" />
           </div>
-          <h2 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold text-foreground mb-2 tracking-tight min-h-[1.25em] flex items-center justify-center">
+          <h1 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold text-foreground mb-2 tracking-tight min-h-[1.25em] flex items-center justify-center">
             {isSuccess ? 'Station online.' : <HelloGreeting />}
-          </h2>
+          </h1>
           <p className="text-sm text-muted-foreground font-normal transition-colors duration-300">
             {isSuccess
               ? 'Pledge acknowledged. The bridge is yours.'
@@ -281,7 +281,7 @@ export default function LoginClient({
               aria-label="Dismiss message"
               title="Dismiss"
             >
-              <X className="h-3.5 w-3.5 stroke-[2.5]" />
+              <X className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -307,7 +307,7 @@ export default function LoginClient({
                   : 'bg-destructive/10 text-destructive'
               )}
             >
-              <AlertCircle className="h-3.5 w-3.5" />
+              <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-foreground mb-0.5">{error.title}</p>
@@ -357,7 +357,7 @@ export default function LoginClient({
               aria-label="Dismiss error"
               title="Dismiss"
             >
-              <X className="h-3.5 w-3.5 stroke-[2.5]" />
+              <X className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -477,6 +477,9 @@ export default function LoginClient({
                   onKeyDown={e => {
                     setCapsLockOn(e.getModifierState('CapsLock'));
                   }}
+                  onKeyUp={e => {
+                    setCapsLockOn(e.getModifierState('CapsLock'));
+                  }}
                   aria-describedby={capsLockOn ? 'login-password-capslock' : undefined}
                   className={cn(authFieldClass, 'pr-11')}
                   placeholder="Enter your password"
@@ -556,7 +559,7 @@ export default function LoginClient({
                   href={appRoutes.forgotPassword(
                     effectiveFallback.startsWith('/m') || trustedPwa ? 'mobile' : 'desktop'
                   )}
-                  className="shrink-0 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-0.5"
+                  className="shrink-0 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   Forgot password?
                 </Link>
@@ -579,7 +582,7 @@ export default function LoginClient({
               disabled={isSubmitting || isSSOLoading || isSuccess}
               aria-busy={isSubmitting || undefined}
               className={cn(
-                'group relative w-full h-11 2xl:h-12 px-4 rounded-lg font-semibold text-sm 2xl:text-base transition-all duration-150 flex items-center justify-center gap-2 mt-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.995]',
+                'group relative w-full h-11 2xl:h-12 px-4 rounded-lg font-semibold text-sm 2xl:text-base transition-all duration-150 flex items-center justify-center gap-2 mt-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.995] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 isSuccess
                   ? 'bg-status-ok text-white shadow-md'
                   : 'bg-primary hover:bg-primary/90 text-primary-foreground border border-primary shadow-xs hover:shadow-sm'
@@ -587,7 +590,7 @@ export default function LoginClient({
             >
               {isSuccess ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4" />
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   <span>Authorized</span>
                 </>
               ) : isSubmitting ? (
@@ -603,6 +606,7 @@ export default function LoginClient({
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
+                    aria-hidden="true"
                   >
                     <path
                       strokeLinecap="round"
@@ -620,7 +624,7 @@ export default function LoginClient({
         <p className="text-center text-sm pt-4">
           <Link
             href="/login/emergency"
-            className="text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            className="rounded-sm text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Emergency Access
           </Link>
@@ -632,9 +636,9 @@ export default function LoginClient({
             href="https://opsknight.com/docs"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-foreground font-semibold inline-flex items-center gap-0.5 hover:underline transition-colors ml-0.5"
+            className="rounded-sm text-foreground font-semibold inline-flex items-center gap-0.5 hover:underline transition-colors ml-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            Installation guide →
+            Installation guide →<span className="sr-only"> (opens in new tab)</span>
           </a>
         </div>
       </AuthCard>

@@ -215,6 +215,7 @@ export default function DeleteScheduleCard({
             <AlertDialog
               open={open}
               onOpenChange={isOpen => {
+                if (!isOpen && isPending) return;
                 setOpen(isOpen);
                 if (!isOpen) {
                   setConfirmName('');
@@ -228,39 +229,38 @@ export default function DeleteScheduleCard({
                   size="sm"
                   className="gap-1.5 text-xs font-medium shrink-0"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   Delete Schedule
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent className="text-xs sm:text-sm max-w-md">
                 <AlertDialogHeader>
                   <AlertDialogTitle className="flex items-center gap-2 text-destructive text-base">
-                    <Trash2 className="h-5 w-5" />
+                    <Trash2 className="h-5 w-5" aria-hidden />
                     Delete Schedule Permanently
                   </AlertDialogTitle>
-                  <AlertDialogDescription className="space-y-3 pt-2 text-xs leading-relaxed text-muted-foreground">
-                    <span>
-                      Are you sure you want to delete <strong>{scheduleName}</strong>? This will
-                      permanently remove:
-                    </span>
-                    <ul className="list-disc pl-5 space-y-1 text-foreground font-medium">
-                      <li>
-                        {stats.layerCount} rotation {stats.layerCount === 1 ? 'layer' : 'layers'}
-                      </li>
-                      <li>
-                        {stats.participantCount} responder{' '}
-                        {stats.participantCount === 1 ? 'assignment' : 'assignments'}
-                      </li>
-                      <li>
-                        {stats.overrideCount} active and historical{' '}
-                        {stats.overrideCount === 1 ? 'override' : 'overrides'}
-                      </li>
-                    </ul>
-                    <span className="block text-destructive font-medium pt-1">
-                      This action cannot be undone.
-                    </span>
+                  <AlertDialogDescription className="pt-1 text-xs leading-relaxed text-muted-foreground">
+                    Are you sure you want to delete <strong>{scheduleName}</strong>? This action
+                    cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+
+                <div className="space-y-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs">
+                  <p className="font-medium text-muted-foreground">This will permanently remove:</p>
+                  <ul className="list-disc pl-5 space-y-1 text-foreground font-medium">
+                    <li>
+                      {stats.layerCount} rotation {stats.layerCount === 1 ? 'layer' : 'layers'}
+                    </li>
+                    <li>
+                      {stats.participantCount} responder{' '}
+                      {stats.participantCount === 1 ? 'assignment' : 'assignments'}
+                    </li>
+                    <li>
+                      {stats.overrideCount} active and historical{' '}
+                      {stats.overrideCount === 1 ? 'override' : 'overrides'}
+                    </li>
+                  </ul>
+                </div>
 
                 <div className="space-y-2 py-2">
                   <label htmlFor="confirm-schedule-name" className="text-xs text-muted-foreground">
@@ -277,7 +277,9 @@ export default function DeleteScheduleCard({
                     autoComplete="off"
                   />
                   {errorMessage && (
-                    <p className="text-xs text-destructive font-medium">{errorMessage}</p>
+                    <p role="alert" className="text-xs text-destructive font-medium">
+                      {errorMessage}
+                    </p>
                   )}
                 </div>
 

@@ -519,6 +519,18 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
   });
   // Same scope as the health stats beside it (they ignore the status filter and partition the set).
   const totalServices = operationalCount + degradedCount + criticalCount;
+  const hasActiveFilters = Boolean(
+    searchQuery || (statusFilter && statusFilter !== 'all') || teamFilter
+  );
+  const buildServicesHref = (nextStatus: string) => {
+    const p = new URLSearchParams();
+    if (searchQuery) p.set('search', searchQuery);
+    if (nextStatus !== 'all') p.set('status', nextStatus);
+    if (teamFilter) p.set('team', teamFilter);
+    if (sortBy && sortBy !== 'name_asc') p.set('sort', sortBy);
+    const qs = p.toString();
+    return qs ? `/services?${qs}` : '/services';
+  };
 
   return (
     <div className="w-full space-y-5">
@@ -564,23 +576,31 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
           {
             label: 'Total Services',
             value: totalServices,
+            href: buildServicesHref('all'),
+            active: statusFilter === 'all',
             icon: <Server className="h-3.5 w-3.5" />,
           },
           {
             label: 'Operational',
             value: operationalCount,
+            href: buildServicesHref('OPERATIONAL'),
+            active: statusFilter === 'OPERATIONAL',
             icon: <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />,
             valueClassName: 'text-emerald-200',
           },
           {
             label: 'Degraded',
             value: degradedCount,
+            href: buildServicesHref('DEGRADED'),
+            active: statusFilter === 'DEGRADED',
             icon: <AlertTriangle className="h-3.5 w-3.5 text-amber-200" />,
             valueClassName: degradedCount > 0 ? 'text-amber-200' : undefined,
           },
           {
             label: 'Critical',
             value: criticalCount,
+            href: buildServicesHref('CRITICAL'),
+            active: statusFilter === 'CRITICAL',
             icon: <XCircle className="h-3.5 w-3.5 text-rose-200" />,
             valueClassName: criticalCount > 0 ? 'text-rose-200' : undefined,
           },
@@ -591,20 +611,32 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
         {/* Error Alert */}
         {errorCode === 'duplicate-service' && (
           <Alert variant="destructive">
-            <XCircle className="h-4 w-4" />
+            <XCircle className="h-4 w-4" aria-hidden="true" />
             <AlertTitle>Error</AlertTitle>
-            <AlertDescription>
-              A service with this name already exists. Please choose a unique name.
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>A service with this name already exists. Please choose a unique name.</span>
+              <Link
+                href="/services"
+                className="font-medium underline underline-offset-2 hover:opacity-80"
+              >
+                Dismiss
+              </Link>
             </AlertDescription>
           </Alert>
         )}
 
         {errorCode === 'invalid-team' && (
           <Alert variant="destructive">
-            <XCircle className="h-4 w-4" />
+            <XCircle className="h-4 w-4" aria-hidden="true" />
             <AlertTitle>Error</AlertTitle>
-            <AlertDescription>
-              You can only create services in a team you belong to.
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+              <span>You can only create services in a team you belong to.</span>
+              <Link
+                href="/services"
+                className="font-medium underline underline-offset-2 hover:opacity-80"
+              >
+                Dismiss
+              </Link>
             </AlertDescription>
           </Alert>
         )}
@@ -615,6 +647,12 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
           currentStatus={statusFilter}
           currentTeam={teamFilter}
           currentSort={sortBy}
+          statusCounts={{
+            total: totalServices,
+            OPERATIONAL: operationalCount,
+            DEGRADED: degradedCount,
+            CRITICAL: criticalCount,
+          }}
           teams={teams}
         />
 
@@ -624,6 +662,7 @@ export default async function ServicesPage({ searchParams }: ServicesPageProps) 
           canManageServices={canCreateService}
           showNoiseControls={aiEnabled}
           currentSort={sortBy}
+          hasActiveFilters={hasActiveFilters}
           emptyState={
             accessContext.mode === 'NONE'
               ? {

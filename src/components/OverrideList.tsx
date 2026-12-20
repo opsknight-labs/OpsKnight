@@ -11,7 +11,7 @@ import UserAvatar from './UserAvatar';
 import { Card } from '@/components/ui/shadcn/card';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
-import { ArrowRight, Plus, Repeat2, Trash2, CalendarClock } from 'lucide-react';
+import { ArrowRight, Loader2, Plus, Repeat2, Trash2, CalendarClock } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import { cn } from '@/lib/utils';
 
@@ -63,9 +63,11 @@ export default function OverrideList({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [deleteOverrideId, setDeleteOverrideId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const handleDelete = (overrideId: string) => {
     setDeleteOverrideId(null);
+    setDeletingId(overrideId);
     startTransition(async () => {
       try {
         const result = await deleteOverride(scheduleId, overrideId);
@@ -74,10 +76,14 @@ export default function OverrideList({
           return;
         }
         // An override that is already running is ended, not deleted (its past coverage stays in history).
-        notify.success(status === 'ACTIVE' ? 'Override ended successfully.' : 'Override deleted successfully.');
+        notify.success(
+          status === 'ACTIVE' ? 'Override ended successfully.' : 'Override deleted successfully.'
+        );
         router.refresh();
       } catch (error) {
         notify.error(error);
+      } finally {
+        setDeletingId(null);
       }
     });
   };
@@ -139,9 +145,15 @@ export default function OverrideList({
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDateTime(override.start, timeZone, { format: 'short' })}
-                    <ArrowRight className="mx-1 inline h-3 w-3" />
-                    {formatDateTime(override.end, timeZone, { format: 'short' })}
+                    {formatDateTime(override.start, timeZone, {
+                      format: 'short',
+                      includeTimeZone: true,
+                    })}
+                    <ArrowRight className="mx-1 inline h-3 w-3" aria-hidden />
+                    {formatDateTime(override.end, timeZone, {
+                      format: 'short',
+                      includeTimeZone: true,
+                    })}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     {isReplacement
@@ -159,7 +171,11 @@ export default function OverrideList({
                     aria-label={`${status === 'ACTIVE' ? 'End' : 'Delete'} override for ${override.user.name}`}
                     className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    {deletingId === override.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    ) : (
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    )}
                   </Button>
                 )}
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition, type ReactNode } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Incident, Service } from '@prisma/client';
@@ -84,9 +84,9 @@ type IncidentHeaderProps = {
   escalationStepCount?: number;
 };
 
-function formatDuration(startDate: Date, endDate: Date | null): string {
+function formatDuration(startDate: Date, endDate: Date | null, nowMs: number): string {
   const start = new Date(startDate).getTime();
-  const end = endDate ? new Date(endDate).getTime() : Date.now();
+  const end = endDate ? new Date(endDate).getTime() : nowMs;
   const diffMs = Math.max(0, end - start);
   const totalMins = Math.floor(diffMs / 60000);
   if (totalMins < 60) return `${totalMins}m`;
@@ -114,6 +114,20 @@ export default function IncidentHeader({
 }: IncidentHeaderProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const syncNow = () => setNowMs(Date.now());
+    const initial = window.setTimeout(syncNow, 0);
+    if (incident.resolvedAt) {
+      return () => window.clearTimeout(initial);
+    }
+    const interval = window.setInterval(syncNow, 60_000);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+    };
+  }, [incident.resolvedAt]);
 
   const handleVisibilityChange = (newVisibility: 'PUBLIC' | 'PRIVATE') => {
     startTransition(async () => {
@@ -151,8 +165,10 @@ export default function IncidentHeader({
   );
 
   const durationText = incident.resolvedAt
-    ? `Resolved in ${formatDuration(incident.createdAt, incident.resolvedAt)}`
-    : `Open for ${formatDuration(incident.createdAt, null)}`;
+    ? `Resolved in ${formatDuration(incident.createdAt, incident.resolvedAt, 0)}`
+    : nowMs !== null
+      ? `Open for ${formatDuration(incident.createdAt, null, nowMs)}`
+      : 'Open';
 
   // Boxed cells: uppercase label on top, value below. items-start stops chips stretching to the cell width.
   // Embedded (title card band): one line of content-sized cells; only assignee and policy may shrink.
@@ -238,14 +254,14 @@ export default function IncidentHeader({
               disabled={isPending}
             >
               <SelectTrigger
-                aria-label={`Urgency: ${incident.urgency}`}
+                aria-label={`Urgency: ${urgencyLabel}`}
                 className="h-auto w-fit border-0 bg-transparent p-0 shadow-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-ring rounded-md [&>svg]:hidden group"
               >
-                <div className={FIELD_SELECT_CLASS}>
+                <span className={FIELD_SELECT_CLASS}>
                   <span className={cn('h-2 w-2 rounded-full shrink-0', urgencyDot)} />
                   <span>{urgencyLabel}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-colors shrink-0 ml-auto" />
-                </div>
+                </span>
               </SelectTrigger>
               <SelectContent align="start" className="min-w-[150px]">
                 {(['HIGH', 'MEDIUM', 'LOW'] as const).map(value => (
@@ -283,7 +299,7 @@ export default function IncidentHeader({
                 aria-label={`Visibility: ${isPrivate ? 'Private' : 'Public'}`}
                 className="h-auto w-fit border-0 bg-transparent p-0 shadow-none focus:ring-0 focus-visible:ring-2 focus-visible:ring-ring rounded-md [&>svg]:hidden group"
               >
-                <div className={FIELD_SELECT_CLASS}>
+                <span className={FIELD_SELECT_CLASS}>
                   {isPrivate ? (
                     <EyeOff className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   ) : (
@@ -291,7 +307,7 @@ export default function IncidentHeader({
                   )}
                   <span>{isPrivate ? 'Private' : 'Public'}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-colors shrink-0 ml-auto" />
-                </div>
+                </span>
               </SelectTrigger>
               <SelectContent align="start" className="min-w-[150px]">
                 <SelectItem value="PUBLIC" className="cursor-pointer">
@@ -510,7 +526,7 @@ export default function IncidentHeader({
       {!embedded && !panel && (
         <div className="border-t border-border/50 bg-muted/15 px-3 py-1.5 flex flex-wrap items-center justify-between gap-y-1 text-xs text-muted-foreground">
           {/* Left: Timestamps + duration */}
-          <div className="flex items-center gap-x-3.5 gap-y-0.5 flex-wrap text-[11px] font-medium">
+          <div className="flex items-center gap-x-3.5 gap-y-0.5 flex-wrap text-xs font-medium">
             <div className="flex items-center gap-1">
               <Clock className="h-3 w-3 text-muted-foreground" />
               <span>
@@ -541,13 +557,13 @@ export default function IncidentHeader({
 
           {/* Right: Quick reference */}
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground">
               #{incident.id.slice(-5).toUpperCase()}
             </span>
             <CopyButton
               text={incident.id}
               label="Copy ID"
-              className="text-muted-foreground hover:text-foreground hover:bg-muted/60 h-5 px-1.5 text-[10px]"
+              className="text-muted-foreground hover:text-foreground hover:bg-muted/60 h-5 px-1.5 text-2xs"
             />
           </div>
         </div>

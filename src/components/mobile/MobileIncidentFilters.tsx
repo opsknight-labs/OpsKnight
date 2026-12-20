@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Filter, X } from 'lucide-react';
 import { Button } from '@/components/ui/shadcn/button';
@@ -49,6 +49,7 @@ function activeFilterCount(props: Props) {
 export default function MobileIncidentFilters(props: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const baseId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(props.currentQuery);
   const [draft, setDraft] = useState({
@@ -146,15 +147,16 @@ export default function MobileIncidentFilters(props: Props) {
           <Input
             value={query}
             onChange={event => setQuery(event.target.value)}
+            aria-label="Search incidents"
             placeholder="Search incidents"
             type="search"
             autoComplete="off"
-            className="h-[44px] min-h-[44px] rounded-xl bg-card px-4 pr-10 text-sm shadow-none"
+            className="h-[44px] min-h-[44px] rounded-xl bg-card px-4 pr-12 text-sm shadow-none"
           />
           {query && (
             <button
               type="button"
-              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 setQuery('');
                 submitSearch('');
@@ -176,15 +178,15 @@ export default function MobileIncidentFilters(props: Props) {
         >
           <Filter className="h-4 w-4" aria-hidden="true" />
           {count > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-background">
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-2xs font-bold tabular-nums text-white ring-2 ring-background">
               {count}
             </span>
           )}
         </Button>
       </div>
 
-      <div className="flex min-w-0 items-center justify-between gap-3 px-0.5 text-[11px] text-muted-foreground">
-        <span>
+      <div className="flex min-w-0 items-center justify-between gap-3 px-0.5 text-xs text-muted-foreground">
+        <span className="tabular-nums">
           {props.totalCount} {props.totalCount === 1 ? 'incident' : 'incidents'}
         </span>
         <span className="min-w-0 truncate text-right">
@@ -208,15 +210,17 @@ export default function MobileIncidentFilters(props: Props) {
           </DialogHeader>
 
           <div className="grid gap-4 py-1">
-            <label className="grid gap-1.5 text-xs font-semibold text-foreground">
-              Status
+            <div className="grid gap-1.5">
+              <label htmlFor={`${baseId}-status`} className="text-xs font-semibold text-foreground">
+                Status
+              </label>
               <Select
                 value={draft.filter}
                 onValueChange={value =>
                   setDraft(current => ({ ...current, filter: value as FilterValue }))
                 }
               >
-                <SelectTrigger className="h-11">
+                <SelectTrigger id={`${baseId}-status`} className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -228,15 +232,20 @@ export default function MobileIncidentFilters(props: Props) {
                   <SelectItem value="resolved">Resolved</SelectItem>
                 </SelectContent>
               </Select>
-            </label>
+            </div>
 
-            <label className="grid gap-1.5 text-xs font-semibold text-foreground">
-              Urgency
+            <div className="grid gap-1.5">
+              <label
+                htmlFor={`${baseId}-urgency`}
+                className="text-xs font-semibold text-foreground"
+              >
+                Urgency
+              </label>
               <Select
                 value={draft.urgency}
                 onValueChange={value => setDraft(current => ({ ...current, urgency: value }))}
               >
-                <SelectTrigger className="h-11">
+                <SelectTrigger id={`${baseId}-urgency`} className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -246,15 +255,20 @@ export default function MobileIncidentFilters(props: Props) {
                   <SelectItem value="LOW">Low</SelectItem>
                 </SelectContent>
               </Select>
-            </label>
+            </div>
 
-            <label className="grid gap-1.5 text-xs font-semibold text-foreground">
-              Assignment
+            <div className="grid gap-1.5">
+              <label
+                htmlFor={`${baseId}-assignee`}
+                className="text-xs font-semibold text-foreground"
+              >
+                Assignment
+              </label>
               <Select
                 value={draft.assignee}
                 onValueChange={value => setDraft(current => ({ ...current, assignee: value }))}
               >
-                <SelectTrigger className="h-11">
+                <SelectTrigger id={`${baseId}-assignee`} className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -263,16 +277,21 @@ export default function MobileIncidentFilters(props: Props) {
                   <SelectItem value="unassigned">Unassigned</SelectItem>
                 </SelectContent>
               </Select>
-            </label>
+            </div>
 
             {props.services.length > 0 && (
-              <label className="grid gap-1.5 text-xs font-semibold text-foreground">
-                Service
+              <div className="grid gap-1.5">
+                <label
+                  htmlFor={`${baseId}-service`}
+                  className="text-xs font-semibold text-foreground"
+                >
+                  Service
+                </label>
                 <Select
                   value={draft.serviceId}
                   onValueChange={value => setDraft(current => ({ ...current, serviceId: value }))}
                 >
-                  <SelectTrigger className="h-11">
+                  <SelectTrigger id={`${baseId}-service`} className="h-11">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -284,18 +303,20 @@ export default function MobileIncidentFilters(props: Props) {
                     ))}
                   </SelectContent>
                 </Select>
-              </label>
+              </div>
             )}
 
-            <label className="grid gap-1.5 text-xs font-semibold text-foreground">
-              Sort
+            <div className="grid gap-1.5">
+              <label htmlFor={`${baseId}-sort`} className="text-xs font-semibold text-foreground">
+                Sort
+              </label>
               <Select
                 value={draft.sort}
                 onValueChange={value =>
                   setDraft(current => ({ ...current, sort: value as SortValue }))
                 }
               >
-                <SelectTrigger className="h-11">
+                <SelectTrigger id={`${baseId}-sort`} className="h-11">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -304,7 +325,7 @@ export default function MobileIncidentFilters(props: Props) {
                   <SelectItem value="urgency">Urgency first</SelectItem>
                 </SelectContent>
               </Select>
-            </label>
+            </div>
           </div>
 
           <DialogFooter className="grid grid-cols-2 gap-2 sm:flex">

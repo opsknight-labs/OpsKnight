@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { SlidersHorizontal, Settings, Plus, Loader2, Check } from 'lucide-react';
@@ -55,8 +55,8 @@ function formatFieldValue(value: string | null, type: string): string {
   if (type === 'BOOLEAN') return value === 'true' ? 'Yes' : 'No';
   if (type === 'DATE') {
     try {
-      // Stored at UTC midnight; formatting in the viewer's zone would show the day before in the Americas.
-      return new Date(value).toLocaleDateString(undefined, { timeZone: 'UTC' });
+      // Stored at UTC midnight; fixed locale + UTC stops SSR vs client date hydration mismatch.
+      return new Date(value).toLocaleDateString('en-US', { timeZone: 'UTC' });
     } catch {
       return value;
     }
@@ -96,7 +96,17 @@ export default function IncidentCustomFieldsCard({
 
   const [savingFieldId, setSavingFieldId] = useState<string | null>(null);
   const [savedFieldId, setSavedFieldId] = useState<string | null>(null);
+  const savedTimerRef = useRef<number | null>(null);
   const [showEmptyOptional, setShowEmptyOptional] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current !== null) {
+        window.clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleSave = async (fieldId: string, newValue: string) => {
     const previous = savedValues.current.get(fieldId) ?? '';
@@ -125,7 +135,11 @@ export default function IncidentCustomFieldsCard({
         return next;
       });
       setSavedFieldId(fieldId);
-      setTimeout(() => setSavedFieldId(null), 2000);
+      if (savedTimerRef.current !== null) window.clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = window.setTimeout(() => {
+        savedTimerRef.current = null;
+        setSavedFieldId(null);
+      }, 2000);
       router.refresh();
     } catch (err) {
       savedValues.current.set(fieldId, previous);

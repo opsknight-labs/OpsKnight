@@ -96,9 +96,11 @@ export default function SlackIntegrationPage({
   const [channelsIntegrationId, setChannelsIntegrationId] = useState(integration?.id);
   if (channelsIntegrationId !== integration?.id) {
     setChannelsIntegrationId(integration?.id);
-    if (integration) {
+    if (integration && !integration.disconnectedAt) {
       setLoadingChannels(true);
       setChannelsError(null);
+    } else {
+      setLoadingChannels(false);
     }
   }
   const [visibleCountResetKey, setVisibleCountResetKey] = useState({ searchQuery, filter });
@@ -118,6 +120,8 @@ export default function SlackIntegrationPage({
     success: boolean;
     message: string;
   } | null>(null);
+
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const [confirmation, setConfirmation] = useState<{
     isOpen: boolean;
@@ -169,7 +173,10 @@ export default function SlackIntegrationPage({
   const requestChannels = async (): Promise<ChannelsResult> => {
     try {
       const response = await fetch('/api/slack/channels');
-      const data = await response.json();
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        channels?: SlackChannel[];
+      };
       if (!response.ok) {
         const errorCode = typeof data?.error === 'string' ? data.error : null;
         const errorMessage = errorCode
@@ -507,11 +514,15 @@ export default function SlackIntegrationPage({
     [baseUrl]
   );
 
-  const copyEndpoint = (url: string, key: string) => {
-    void navigator.clipboard.writeText(url);
-    setCopiedEndpoint(key);
-    toast.success('URL copied to clipboard');
-    setTimeout(() => setCopiedEndpoint(null), 2000);
+  const copyEndpoint = async (url: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedEndpoint(key);
+      toast.success('URL copied to clipboard');
+      setTimeout(() => setCopiedEndpoint(null), 2000);
+    } catch {
+      toast.error('Could not copy to clipboard');
+    }
   };
 
   // A disconnect stays undoable for 7 days: offer Restore instead of the connected view.
@@ -534,7 +545,20 @@ export default function SlackIntegrationPage({
             <Button size="sm" onClick={() => void performRestore()}>
               Restore Slack
             </Button>
-            <Button size="sm" variant="outline" onClick={() => void performRemoveNow()}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setConfirmation({
+                  isOpen: true,
+                  title: 'Permanently remove Slack?',
+                  description:
+                    'This permanently removes the disconnected Slack workspace and clears its channel mappings right away instead of waiting 7 days.',
+                  variant: 'destructive',
+                  action: performRemoveNow,
+                })
+              }
+            >
               Remove now
             </Button>
           </div>
@@ -878,12 +902,24 @@ export default function SlackIntegrationPage({
 
             {isOAuthConfigured ? (
               <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Button size="lg" asChild className="gap-2 text-sm font-semibold h-11 px-6">
-                  <a href="/api/slack/oauth">
-                    <SlackLogo className="h-4 w-4" />
-                    <span>{isAdmin ? 'Connect to Slack' : 'Ask admin to connect'}</span>
-                  </a>
-                </Button>
+                {isAdmin ? (
+                  <Button size="lg" asChild className="gap-2 text-sm font-semibold h-11 px-6">
+                    <a href="/api/slack/oauth">
+                      <SlackLogo className="h-4 w-4" aria-hidden="true" />
+                      <span>Connect to Slack</span>
+                    </a>
+                  </Button>
+                ) : (
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    disabled
+                    className="gap-2 text-sm font-semibold h-11 px-6"
+                  >
+                    <SlackLogo className="h-4 w-4" aria-hidden="true" />
+                    <span>Ask an admin to connect Slack</span>
+                  </Button>
+                )}
                 {isAdmin && (
                   <Button
                     variant="outline"
@@ -897,7 +933,13 @@ export default function SlackIntegrationPage({
                           'Are you sure you want to reset the saved Slack App credentials? This will clear your Client ID and Client Secret so you can re-enter fresh credentials.',
                         variant: 'destructive',
                         action: async () => {
-                          await fetch('/api/settings/slack-oauth', { method: 'DELETE' });
+                          const res = await fetch('/api/settings/slack-oauth', {
+                            method: 'DELETE',
+                          });
+                          if (!res.ok) {
+                            toast.error('Failed to reset Slack credentials');
+                            return;
+                          }
                           window.location.reload();
                         },
                       });
@@ -919,7 +961,9 @@ export default function SlackIntegrationPage({
       {/* Confirmation Dialog */}
       <AlertDialog
         open={confirmation.isOpen}
-        onOpenChange={isOpen => setConfirmation(prev => ({ ...prev, isOpen }))}
+        onOpenChange={isOpen => {
+          if (!isOpen && !confirmBusy) setConfirmation(prev => ({ ...prev, isOpen: false }));
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -927,8 +971,9 @@ export default function SlackIntegrationPage({
             <AlertDialogDescription>{confirmation.description}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={confirmBusy}>Cancel</AlertDialogCancel>
             <AlertDialogAction
+              disabled={confirmBusy}
               className={
                 confirmation.variant === 'destructive'
                   ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'
@@ -936,11 +981,16 @@ export default function SlackIntegrationPage({
               }
               onClick={async e => {
                 e.preventDefault();
-                await confirmation.action();
-                setConfirmation(prev => ({ ...prev, isOpen: false }));
+                setConfirmBusy(true);
+                try {
+                  await confirmation.action();
+                  setConfirmation(prev => ({ ...prev, isOpen: false }));
+                } finally {
+                  setConfirmBusy(false);
+                }
               }}
             >
-              Confirm
+              {confirmBusy ? 'Working…' : 'Confirm'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

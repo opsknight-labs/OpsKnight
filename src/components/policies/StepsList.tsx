@@ -132,6 +132,7 @@ export default function StepsList({
     const previous = steps;
     const oldIndex = previous.findIndex(item => item.id === active.id);
     const newIndex = previous.findIndex(item => item.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
 
     // Responders move to new positions, but the timeline delays stay positional so Step 1 always maintains Immediate (0m).
     const delays = previous.map(item => item.delayMinutes);
@@ -144,13 +145,20 @@ export default function StepsList({
     // Persist both order and positional delays, once the operator confirms when incidents are mid-escalation.
     const persist = () =>
       startTransition(async () => {
-        const result = await reorderSteps(
-          policyId,
-          reordered.map(item => ({ id: item.id, delayMinutes: item.delayMinutes }))
-        );
-        if (result?.error) {
-          notify.error(result.error);
-          router.refresh(); // Sync back on error
+        try {
+          const result = await reorderSteps(
+            policyId,
+            reordered.map(item => ({ id: item.id, delayMinutes: item.delayMinutes }))
+          );
+          if (result?.error) {
+            setSteps(previous);
+            notify.error(result.error);
+            router.refresh();
+          }
+        } catch (error) {
+          setSteps(previous);
+          notify.error(error instanceof Error ? error.message : 'Failed to reorder steps.');
+          router.refresh();
         }
       });
     void guard('reorder', persist, () => setSteps(previous));
@@ -166,7 +174,7 @@ export default function StepsList({
           </CardTitle>
           <CardDescription className="mt-1 text-xs">
             Defines the order and timing of notifications when an incident is triggered. Drag
-            handles to reorder or click delays to edit.
+            handles to reorder responders (delays stay pinned by position) or click delays to edit.
           </CardDescription>
         </div>
         {canManage && (

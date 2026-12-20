@@ -39,6 +39,7 @@ import {
   Wrench,
   Zap,
   Check,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -55,7 +56,9 @@ import { BS_STATUS_META } from '@/components/business-service/HealthBadge';
 import { toneClasses } from '@/components/patterns/status-tone';
 import type { BsStatus } from '@/lib/business-services/contract';
 import { cn } from '@/lib/utils';
-import PaletteKnowledgeResults from '@/components/search/PaletteKnowledgeResults';
+import PaletteKnowledgeResults, {
+  type PaletteKnowledgeState,
+} from '@/components/search/PaletteKnowledgeResults';
 import { openSquire } from '@/components/squire/squire-bus';
 import {
   queryAddressesAssistant,
@@ -444,21 +447,45 @@ export default function CommandPalette({
   const theme = useThemePreference();
   const [query, setQuery] = useState('');
   const [recents, setRecents] = useState<SearchResult[]>(() => readRecents());
+  const [knowledgeState, setKnowledgeState] = useState<PaletteKnowledgeState>({
+    query: '',
+    count: 0,
+    loading: false,
+    failed: false,
+  });
   const restoreFocus = useRef(true);
   const rootRef = useRef<HTMLDivElement>(null);
   const { results, loading, failed, limited, retry } = useEntitySearch(open ? query : '');
 
-  // Same rule as Quick Create: only people who can open incidents are offered "Create incident".
+  // Same rule as Quick Create: only people who can open/manage operations or admin resources are offered create commands.
   // Without an access snapshot the server still refuses, so the action stays listed.
   const { snapshot: access, capabilities } = useAccess();
-  const canCreateIncident = !access || capabilities.has(CAPABILITIES.OPERATIONS_MANAGE);
+  const canCreateOperational = !access || capabilities.has(CAPABILITIES.OPERATIONS_MANAGE);
+  const isAdmin = !access || capabilities.has(CAPABILITIES.ADMIN_MANAGE);
+  const MUTATION_IDS = useMemo(
+    () =>
+      new Set([
+        'create-incident',
+        'create-service',
+        'create-business-service',
+        'business-service-setup',
+        'create-team',
+        'create-schedule',
+        'create-postmortem',
+      ]),
+    []
+  );
   const commands = useMemo<Entry[]>(
     () => [
-      ...ACTIONS.filter(entry => canCreateIncident || entry.id !== 'create-incident'),
+      ...ACTIONS.filter(entry => {
+        if (entry.id === 'create-policy') return isAdmin;
+        if (MUTATION_IDS.has(entry.id)) return canCreateOperational;
+        return true;
+      }),
       ...(theme.locked ? [] : THEME_ACTIONS),
       ...NAVIGATE,
     ],
-    [theme.locked, canCreateIncident]
+    [theme.locked, canCreateOperational, isAdmin, MUTATION_IDS]
   );
   const hasQuery = query.trim().length > 0;
   const ranked = useMemo(() => rankCommands(commands, query), [commands, query]);
@@ -466,8 +493,16 @@ export default function CommandPalette({
   const navigate = ranked.filter(command => command.group === 'navigate');
   const groups = groupResults(results);
   const waitingForEntities = loading && query.trim().length >= MIN_SEARCH_LENGTH;
+  const waitingForKnowledge = hasQuery && knowledgeState.loading;
+  const knowledgeCount = hasQuery && !knowledgeState.loading ? knowledgeState.count : 0;
   const noResults =
-    hasQuery && !waitingForEntities && !failed && ranked.length === 0 && results.length === 0;
+    hasQuery &&
+    !waitingForEntities &&
+    !waitingForKnowledge &&
+    !failed &&
+    ranked.length === 0 &&
+    results.length === 0 &&
+    knowledgeCount === 0;
 
   const close = useCallback(() => {
     onOpenChange(false);
@@ -496,11 +531,13 @@ export default function CommandPalette({
   };
 
   const openHref = (href: string) => {
+    restoreFocus.current = false;
     close();
     router.push(href);
   };
 
   const openEntity = (result: SearchResult) => {
+    restoreFocus.current = false;
     setRecents(pushRecent(result));
     close();
     router.push(result.href);
@@ -508,6 +545,7 @@ export default function CommandPalette({
 
   const runCommand = (command: Entry) => {
     if (command.href) {
+      restoreFocus.current = false;
       close();
       router.push(command.href);
       return;
@@ -564,17 +602,18 @@ export default function CommandPalette({
     );
   };
 
-  const statusMessage = waitingForEntities
-    ? 'Searching'
-    : failed
-      ? limited
-        ? 'Search is rate limited'
-        : 'Search is unavailable'
-      : noResults
-        ? 'No results'
-        : hasQuery
-          ? `${ranked.length + results.length} results`
-          : '';
+  const statusMessage =
+    waitingForEntities || waitingForKnowledge
+      ? 'Searching'
+      : failed
+        ? limited
+          ? 'Search is rate limited'
+          : 'Search is unavailable'
+        : noResults
+          ? 'No results'
+          : hasQuery
+            ? `${ranked.length + results.length + knowledgeCount} results`
+            : '';
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={next => (next ? onOpenChange(true) : close())}>
@@ -582,7 +621,7 @@ export default function CommandPalette({
         <DialogOverlay />
         <DialogPrimitive.Content
           data-command-palette=""
-          className="fixed left-1/2 top-[12vh] z-50 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+          className="fixed left-1/2 top-[12vh] z-1050 w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-hidden data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           onCloseAutoFocus={event => {
             event.preventDefault();
             if (restoreFocus.current) returnFocusTo.current?.focus();
@@ -608,16 +647,28 @@ export default function CommandPalette({
                 onValueChange={setQuery}
                 placeholder="Search or type a command…"
                 wrapperClassName="h-12"
-                className="pr-16 text-base sm:text-sm"
+                className="pr-24 text-base sm:text-sm"
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
+              <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
                 {waitingForEntities && (
                   <Loader2
                     className="h-4 w-4 animate-spin text-muted-foreground"
                     aria-hidden="true"
                   />
                 )}
-                <Kbd>esc</Kbd>
+                {hasQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search query"
+                    onClick={() => setQuery('')}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+                <span className="pointer-events-none">
+                  <Kbd>esc</Kbd>
+                </span>
               </span>
             </div>
             <div className="sr-only" aria-live="polite" role="status">
@@ -675,7 +726,13 @@ export default function CommandPalette({
                 </CommandGroup>
               ))}
 
-              {hasQuery && <PaletteKnowledgeResults query={query} onOpen={openHref} />}
+              {hasQuery && (
+                <PaletteKnowledgeResults
+                  query={query}
+                  onOpen={openHref}
+                  onStateChange={setKnowledgeState}
+                />
+              )}
 
               {waitingForEntities && ranked.length === 0 && (
                 <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">

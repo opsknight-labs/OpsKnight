@@ -241,7 +241,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                               <ContentScrollReset />
                               <ElevatedAccessBanner />
                               <GlobalIncidentBanner />
-                              <main id="main-content" className="page-shell pb-20 sm:pb-16">
+                              <main
+                                id="main-content"
+                                tabIndex={-1}
+                                className="page-shell pb-20 sm:pb-16 focus:outline-hidden"
+                              >
                                 {children}
                               </main>
                             </div>

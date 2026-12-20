@@ -40,12 +40,19 @@ function ResetPasswordForm() {
         role="alert"
         className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"
       >
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
         <div>
           <p className="font-medium text-destructive">Invalid reset link</p>
-          <p className="mt-1 text-xs text-destructive">
-            Request a new password reset link and try again.
+          <p className="mt-1 text-xs text-muted-foreground">
+            This password reset link is missing or has already expired. Request a new link and try
+            again.
           </p>
+          <Link
+            href="/forgot-password"
+            className="mt-2 inline-block rounded-sm text-xs font-medium text-foreground underline underline-offset-2 hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
+            Request a new reset link →
+          </Link>
         </div>
       </div>
     );
@@ -70,7 +77,7 @@ function ResetPasswordForm() {
         },
         12_000
       );
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) setError(data.error || 'Unable to reset password.');
       else {
         clearToken();
@@ -89,7 +96,7 @@ function ResetPasswordForm() {
     return (
       <div className="space-y-4" role="status" aria-live="polite">
         <div className="rounded-xl border border-status-ok/30 bg-status-ok-soft p-5 text-center">
-          <ShieldCheck className="mx-auto h-8 w-8 text-status-ok" />
+          <ShieldCheck className="mx-auto h-8 w-8 text-status-ok" aria-hidden="true" />
           <h3 className="mt-3 font-display font-semibold text-status-ok-deep">Password updated</h3>
           <p className="mt-1 text-sm text-status-ok-deep">
             All previously issued sessions have been revoked.
@@ -212,7 +219,11 @@ function ResetPasswordForm() {
               aria-controls="confirm-password"
               className="absolute right-2.5 z-10 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showConfirmPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
           {confirmPassword && (
@@ -241,7 +252,7 @@ function ResetPasswordForm() {
             </>
           ) : (
             <>
-              <ShieldCheck className="h-4 w-4" /> Set new password
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Set new password
             </>
           )}
         </button>

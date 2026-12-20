@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type {
   NeighbourEdge,
   NeighbourNode,
@@ -99,6 +100,7 @@ function Node({
 }
 
 export default function ServiceDependencyGraph({ data }: { data: ServiceDependencyNeighbourhood }) {
+  const markerId = useId();
   const byId = new Map(data.neighbours.map(node => [node.id, node]));
   const side = (direction: NeighbourEdge['direction']) => {
     const seen = new Set<string>();
@@ -148,7 +150,7 @@ export default function ServiceDependencyGraph({ data }: { data: ServiceDependen
                 y1={upstream ? focusY + NODE_H / 2 : y + NODE_H / 2}
                 x2={upstream ? nodeEdgeX : focusEdgeX}
                 y2={upstream ? y + NODE_H / 2 : focusY + NODE_H / 2}
-                markerEnd="url(#dependency-arrow)"
+                markerEnd={`url(#${markerId})`}
                 className="stroke-(--overview-context)"
                 strokeWidth={suggested ? 1.5 : 2}
                 strokeDasharray={suggested ? '5 4' : undefined}
@@ -195,7 +197,7 @@ export default function ServiceDependencyGraph({ data }: { data: ServiceDependen
     >
       <defs>
         <marker
-          id="dependency-arrow"
+          id={markerId}
           viewBox="0 0 10 10"
           refX="9"
           refY="5"

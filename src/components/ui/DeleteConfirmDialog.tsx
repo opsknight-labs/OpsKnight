@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition, type ReactNode } from 'react';
+import React, { useId, useState, useTransition, type ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -23,6 +23,7 @@ export type DeleteConfirmDialogProps = {
   caseSensitive?: boolean;
   matchPrompt?: string;
   confirmText?: string;
+  pendingText?: string;
   cancelText?: string;
   trigger?: ReactNode;
   open?: boolean;
@@ -40,6 +41,7 @@ export default function DeleteConfirmDialog({
   caseSensitive = false,
   matchPrompt,
   confirmText = 'Delete',
+  pendingText = 'Deleting…',
   cancelText = 'Cancel',
   trigger,
   open: controlledOpen,
@@ -48,6 +50,7 @@ export default function DeleteConfirmDialog({
   className,
   disabled = false,
 }: DeleteConfirmDialogProps) {
+  const matchInputId = useId();
   const [internalOpen, setInternalOpen] = useState(false);
   const [typedMatchText, setTypedMatchText] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -55,6 +58,7 @@ export default function DeleteConfirmDialog({
   const isControlled = controlledOpen !== undefined;
   const isOpen = isControlled ? controlledOpen : internalOpen;
   const setOpen = (val: boolean) => {
+    if (!val && isPending) return;
     if (isControlled) {
       controlledOnOpenChange?.(val);
     } else {
@@ -74,12 +78,21 @@ export default function DeleteConfirmDialog({
   const handleConfirm = () => {
     if (!isMatchValid || isPending) return;
     startTransition(async () => {
-      const result = await onConfirm();
-      if (result?.error) {
-        notify.error(result.error);
-        return;
+      try {
+        const result = await onConfirm();
+        if (result?.error) {
+          notify.error(result.error);
+          return;
+        }
+        if (isControlled) {
+          controlledOnOpenChange?.(false);
+        } else {
+          setInternalOpen(false);
+        }
+        setTypedMatchText('');
+      } catch (error) {
+        notify.error(error instanceof Error ? error.message : 'Action failed. Please try again.');
       }
-      setOpen(false);
     });
   };
 
@@ -101,7 +114,7 @@ export default function DeleteConfirmDialog({
 
         {requireMatchText && (
           <div className="space-y-2 pt-2">
-            <p className="text-xs font-medium text-foreground">
+            <label htmlFor={matchInputId} className="block text-xs font-medium text-foreground">
               {matchPrompt || (
                 <>
                   Type{' '}
@@ -111,8 +124,9 @@ export default function DeleteConfirmDialog({
                   to confirm:
                 </>
               )}
-            </p>
+            </label>
             <Input
+              id={matchInputId}
               value={typedMatchText}
               onChange={e => setTypedMatchText(e.target.value)}
               placeholder={requireMatchText}
@@ -144,12 +158,12 @@ export default function DeleteConfirmDialog({
           >
             {isPending ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Deleting...</span>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <span>{pendingText}</span>
               </>
             ) : (
               <>
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{confirmText}</span>
               </>
             )}

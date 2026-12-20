@@ -4,6 +4,12 @@ import { useEffect, useRef, useState, useMemo } from 'react';
 import { Keyboard, X, Sparkles, Command as CommandIcon, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/shadcn/badge';
 import { Button } from '@/components/ui/shadcn/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/shadcn/dialog';
 import { EmptyState } from '@/components/patterns';
 import { Input } from '@/components/ui/shadcn/input';
 import Link from 'next/link';
@@ -27,7 +33,7 @@ export default function KeyboardShortcuts({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const modalRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [filterCategory, setFilterCategory] = useState<'All' | KeyboardShortcutCategory>('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -35,57 +41,15 @@ export default function KeyboardShortcuts({
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
       // Prevent shortcut recursion while modal is open
       if (e.key === '?' || ((e.metaKey || e.ctrlKey) && e.key === '/')) {
         e.preventDefault();
       }
     };
 
-    // Focus trap - keep focus within modal
-    const handleTab = (e: KeyboardEvent) => {
-      if (!modalRef.current) return;
-
-      const focusableElements = modalRef.current.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusableElements.length) return;
-
-      const firstElement = focusableElements[0];
-      const lastElement = focusableElements[focusableElements.length - 1];
-
-      if (e.shiftKey) {
-        if (document.activeElement === firstElement) {
-          e.preventDefault();
-          lastElement?.focus();
-        }
-      } else {
-        if (document.activeElement === lastElement) {
-          e.preventDefault();
-          firstElement?.focus();
-        }
-      }
-    };
-
     document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('keydown', handleTab);
-
-    // Auto-focus the close button or first element
-    const timer = setTimeout(() => {
-      const closeBtn = modalRef.current?.querySelector<HTMLElement>(
-        'button[aria-label="Close dialog"]'
-      );
-      closeBtn?.focus();
-    }, 50);
-
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('keydown', handleTab);
-    };
-  }, [isOpen, onClose]);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
 
   const filteredShortcuts = useMemo(() => {
     return KEYBOARD_SHORTCUTS.filter(shortcut => {
@@ -115,71 +79,72 @@ export default function KeyboardShortcuts({
     );
   }, [filteredShortcuts]);
 
-  if (!isOpen) return null;
+  const clearFilters = () => {
+    setFilterCategory('All');
+    setSearchQuery('');
+    searchInputRef.current?.focus();
+  };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs animate-in fade-in-0 duration-200"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="keyboard-shortcuts-title"
-    >
-      <div
-        ref={modalRef}
-        onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-2xl bg-card border border-border/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-150"
+    <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
+      <DialogContent
+        onOpenAutoFocus={event => {
+          event.preventDefault();
+          searchInputRef.current?.focus();
+        }}
+        className="w-[calc(100vw-2rem)] sm:max-w-2xl bg-card border-border/80 rounded-2xl p-0 sm:p-0 gap-0 overflow-hidden flex flex-col max-h-[85dvh] [&>button:last-child]:top-4 [&>button:last-child]:right-4 [&>button:last-child]:h-11 [&>button:last-child]:w-11 sm:[&>button:last-child]:h-8 sm:[&>button:last-child]:w-8"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-border/70 bg-muted/20">
+        <div className="flex items-center justify-between px-6 py-5 pr-16 border-b border-border/70 bg-muted/20">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-2xs">
-              <Keyboard className="h-5 w-5" />
+              <Keyboard className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2
-                  id="keyboard-shortcuts-title"
-                  className="text-lg font-semibold tracking-tight text-foreground"
-                >
+                <DialogTitle className="text-lg font-semibold tracking-tight text-foreground pr-0">
                   Keyboard Shortcuts
-                </h2>
-                <Badge variant="outline" className="text-[10px] font-mono px-1.5 py-0">
+                </DialogTitle>
+                <Badge variant="outline" className="text-2xs font-mono px-1.5 py-0">
                   {KEYBOARD_SHORTCUTS.length} shortcuts
                 </Badge>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                 Press{' '}
-                <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-muted border border-border rounded">
+                <kbd className="px-1.5 py-0.5 text-2xs font-mono font-semibold bg-muted border border-border rounded">
                   Esc
                 </kbd>{' '}
                 anytime to dismiss
-              </p>
+              </DialogDescription>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close dialog"
-            title="Close (Esc)"
-            className="flex h-8.5 w-8.5 items-center justify-center rounded-lg bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 text-zinc-700 hover:text-zinc-950 border border-zinc-300/80 shadow-2xs transition-all duration-150 active:scale-95 cursor-pointer dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 dark:hover:text-white dark:border-zinc-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-          >
-            <X className="h-5 w-5 shrink-0" strokeWidth={2.5} />
-            <span className="sr-only">Close</span>
-          </button>
         </div>
 
         {/* Toolbar: Search & Category Filter Pills */}
         <div className="px-6 py-3.5 border-b border-border/60 bg-card/60 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="flex-1 max-w-sm">
+          <div className="relative flex-1 max-w-sm">
             <Input
+              ref={searchInputRef}
               type="text"
+              aria-label="Filter shortcuts by key or action"
               placeholder="Filter shortcuts by key or action…"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="h-9 px-3 text-xs bg-background"
+              className="h-9 pl-3 pr-8 text-xs bg-background"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear shortcut filter"
+                onClick={() => {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
+                className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
@@ -189,8 +154,9 @@ export default function KeyboardShortcuts({
                 <button
                   key={category}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setFilterCategory(category)}
-                  className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all ${
+                  className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
                     active
                       ? 'bg-primary text-primary-foreground shadow-2xs'
                       : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
@@ -208,21 +174,26 @@ export default function KeyboardShortcuts({
           {Object.keys(grouped).length === 0 ? (
             <EmptyState
               variant="simple"
-              icon={<Keyboard />}
+              icon={<Keyboard aria-hidden="true" />}
               title="No shortcuts found"
               description="Try searching for a different action or clearing filters."
+              action={
+                <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
             />
           ) : (
             Object.entries(grouped).map(([category, items]) => (
               <div key={category} className="space-y-2">
                 <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
                   <div className="flex items-center gap-2">
-                    <CommandIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                    <CommandIcon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       {category}
                     </h3>
                   </div>
-                  <span className="text-[11px] text-muted-foreground/70 font-mono">
+                  <span className="text-2xs text-muted-foreground/70 font-mono tabular-nums">
                     {items.length} {items.length === 1 ? 'shortcut' : 'shortcuts'}
                   </span>
                 </div>
@@ -257,7 +228,7 @@ export default function KeyboardShortcuts({
         {/* Footer */}
         <div className="px-6 py-3.5 border-t border-border/70 bg-muted/20 flex items-center justify-between text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
             <span className="hidden sm:inline">Shortcuts are disabled when typing in inputs</span>
             <span className="sm:hidden">Disabled in input fields</span>
           </div>
@@ -266,17 +237,23 @@ export default function KeyboardShortcuts({
             <Link
               href="/shortcuts"
               onClick={onClose}
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded"
             >
               Full guide
-              <ArrowRight className="h-3 w-3" />
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
             </Link>
-            <Button variant="outline" size="sm" onClick={onClose} className="h-7 text-xs px-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="h-8 text-xs px-2.5"
+            >
               Close
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -28,6 +28,7 @@ export type ResponderOption = {
 };
 
 type ResponderComboboxProps = {
+  id?: string;
   users: ResponderOption[];
   onSelect: (userId: string) => void;
   selectedUserId?: string;
@@ -41,6 +42,7 @@ type ResponderComboboxProps = {
 };
 
 export default function ResponderCombobox({
+  id,
   users,
   onSelect,
   selectedUserId,
@@ -61,6 +63,7 @@ export default function ResponderCombobox({
     <Popover open={open} onOpenChange={nextOpen => !isDisabled && setOpen(nextOpen)}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
           type="button"
           variant="outline"
           size="sm"

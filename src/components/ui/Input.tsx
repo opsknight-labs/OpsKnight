@@ -69,7 +69,9 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
     fullWidth = false,
     className,
     id,
-    ...props
+    'aria-describedby': callerDescribedBy,
+    'aria-invalid': callerAriaInvalid,
+    ...restProps
   },
   ref
 ) {
@@ -77,7 +79,10 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   const inputId = id || generatedId;
   const hasError = !!error || variant === 'error';
   const state: InputVariant = hasError ? 'error' : variant === 'success' ? 'success' : 'default';
-  const describedBy = error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined;
+  const describedBy =
+    [callerDescribedBy, error ? `${inputId}-error` : helperText ? `${inputId}-helper` : undefined]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   return (
     <div className={cn('ui-input-wrapper', fullWidth ? 'ui-input-full-width w-full' : 'w-auto')}>
@@ -87,7 +92,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           className="ui-input-label mb-2 block text-sm font-medium text-foreground"
         >
           {label}
-          {props.required && (
+          {restProps.required && (
             <span className="ml-1 text-destructive" aria-hidden="true">
               *
             </span>
@@ -117,9 +122,9 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             rightIcon && iconPaddingClass(size, 'right'),
             className
           )}
-          aria-invalid={hasError}
+          aria-invalid={callerAriaInvalid ?? hasError}
           aria-describedby={describedBy}
-          {...props}
+          {...restProps}
         />
         {rightIcon && (
           <span
@@ -135,6 +140,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {error && (
         <p
           id={`${inputId}-error`}
+          role="alert"
           className="ui-input-error mt-2 flex items-center gap-1 text-sm text-destructive"
         >
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

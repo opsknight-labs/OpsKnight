@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Textarea } from '@/components/ui/shadcn/textarea';
@@ -56,20 +56,30 @@ export default function PostmortemActionItems({
   incidentJiraIssues = [],
   incidentId,
 }: PostmortemActionItemsProps) {
+  const baseId = useId();
+  const itemSeqRef = useRef(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftItemIds, setDraftItemIds] = useState<Set<string>>(() => new Set());
+  const [todayDate, setTodayDate] = useState<Date | null>(null);
   const [newItem, setNewItem] = useState<Partial<ActionItem>>({
     status: 'OPEN',
     priority: 'MEDIUM',
   });
 
-  const addItem = () => {
-    if (!newItem.title) return;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTodayDate(new Date()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
-    const itemId = `action-${Date.now()}`;
+  const addItem = () => {
+    const trimmedTitle = newItem.title?.trim() ?? '';
+    if (!trimmedTitle) return;
+
+    itemSeqRef.current += 1;
+    const itemId = `action-${Date.now()}-${itemSeqRef.current}`;
     const item: ActionItem = {
       id: itemId,
-      title: newItem.title,
+      title: trimmedTitle,
       description: newItem.description || '',
       owner: newItem.owner,
       dueDate: newItem.dueDate,
@@ -140,22 +150,23 @@ export default function PostmortemActionItems({
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_1fr_1fr]">
         <div className="space-y-1.5">
-          <Label>Title</Label>
+          <Label htmlFor={`${baseId}-new-title`}>Action title</Label>
           <Input
+            id={`${baseId}-new-title`}
             placeholder="e.g., Add monitoring for service X"
             value={newItem.title || ''}
             onChange={e => setNewItem({ ...newItem, title: e.target.value })}
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Priority</Label>
+          <Label htmlFor={`${baseId}-new-priority`}>Priority</Label>
           <Select
             value={newItem.priority || 'MEDIUM'}
             onValueChange={value =>
               setNewItem({ ...newItem, priority: value as ActionItem['priority'] })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${baseId}-new-priority`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -168,14 +179,14 @@ export default function PostmortemActionItems({
           </Select>
         </div>
         <div className="space-y-1.5">
-          <Label>Status</Label>
+          <Label htmlFor={`${baseId}-new-status`}>Status</Label>
           <Select
             value={newItem.status || 'OPEN'}
             onValueChange={value =>
               setNewItem({ ...newItem, status: value as ActionItem['status'] })
             }
           >
-            <SelectTrigger>
+            <SelectTrigger id={`${baseId}-new-status`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -198,8 +209,9 @@ export default function PostmortemActionItems({
         />
       )}
       <div className="space-y-1.5">
-        <Label>Description</Label>
+        <Label htmlFor={`${baseId}-new-desc`}>Description</Label>
         <Textarea
+          id={`${baseId}-new-desc`}
           rows={2}
           placeholder="Detailed description of the action item..."
           value={newItem.description || ''}
@@ -209,14 +221,14 @@ export default function PostmortemActionItems({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {users.length > 0 && (
           <div className="space-y-1.5">
-            <Label>Owner</Label>
+            <Label htmlFor={`${baseId}-new-owner`}>Owner</Label>
             <Select
               value={newItem.owner || '_unassigned'}
               onValueChange={value =>
                 setNewItem({ ...newItem, owner: value === '_unassigned' ? undefined : value })
               }
             >
-              <SelectTrigger>
+              <SelectTrigger id={`${baseId}-new-owner`}>
                 <SelectValue placeholder="Unassigned" />
               </SelectTrigger>
               <SelectContent>
@@ -231,8 +243,9 @@ export default function PostmortemActionItems({
           </div>
         )}
         <div className="space-y-1.5">
-          <Label>Due Date</Label>
+          <Label htmlFor={`${baseId}-new-due`}>Due Date</Label>
           <Input
+            id={`${baseId}-new-due`}
             type="date"
             value={newItem.dueDate || ''}
             onChange={e => setNewItem({ ...newItem, dueDate: e.target.value })}
@@ -244,7 +257,7 @@ export default function PostmortemActionItems({
         variant="secondary"
         size="sm"
         onClick={addItem}
-        disabled={!newItem.title}
+        disabled={!newItem.title?.trim()}
         className="w-fit"
       >
         <Plus className="w-4 h-4 mr-2" />
@@ -272,8 +285,9 @@ export default function PostmortemActionItems({
         <div className="flex flex-col gap-2">
           {actionItems.map(item => {
             const isOverdue =
-              item.dueDate &&
-              new Date(item.dueDate) < actionItemOverdueBefore(new Date()) &&
+              todayDate !== null &&
+              Boolean(item.dueDate) &&
+              new Date(item.dueDate!) < actionItemOverdueBefore(todayDate) &&
               item.status !== 'COMPLETED';
             const isPersisted = !draftItemIds.has(item.id);
             const owner = users.find(u => u.id === item.owner);
@@ -351,8 +365,12 @@ export default function PostmortemActionItems({
                       )}
                       {item.dueDate && (
                         <span className="flex items-center gap-1 tabular-nums">
-                          <Calendar className="w-3 h-3" />
-                          Due: {formatDateTime(item.dueDate, 'UTC', { format: 'date' })}
+                          <Calendar className="w-3 h-3" aria-hidden="true" />
+                          Due:{' '}
+                          {formatDateTime(item.dueDate, 'UTC', {
+                            format: 'date',
+                            includeTimeZone: true,
+                          })}
                         </span>
                       )}
                     </div>
@@ -383,15 +401,17 @@ export default function PostmortemActionItems({
                 {editingId === item.id && (
                   <div className="mt-3 p-3 bg-muted/40 border border-border/60 rounded-lg flex flex-col gap-2">
                     <div className="space-y-1.5">
-                      <Label>Title</Label>
+                      <Label htmlFor={`${baseId}-title-${item.id}`}>Title</Label>
                       <Input
+                        id={`${baseId}-title-${item.id}`}
                         value={item.title}
                         onChange={e => updateItem(item.id, { title: e.target.value })}
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Description</Label>
+                      <Label htmlFor={`${baseId}-desc-${item.id}`}>Description</Label>
                       <Textarea
+                        id={`${baseId}-desc-${item.id}`}
                         rows={2}
                         value={item.description}
                         onChange={e => updateItem(item.id, { description: e.target.value })}
@@ -399,14 +419,14 @@ export default function PostmortemActionItems({
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label>Status</Label>
+                        <Label htmlFor={`${baseId}-status-${item.id}`}>Status</Label>
                         <Select
                           value={item.status}
                           onValueChange={value =>
                             updateItem(item.id, { status: value as ActionItem['status'] })
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${baseId}-status-${item.id}`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -419,14 +439,14 @@ export default function PostmortemActionItems({
                         </Select>
                       </div>
                       <div className="space-y-1.5">
-                        <Label>Priority</Label>
+                        <Label htmlFor={`${baseId}-priority-${item.id}`}>Priority</Label>
                         <Select
                           value={item.priority}
                           onValueChange={value =>
                             updateItem(item.id, { priority: value as ActionItem['priority'] })
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${baseId}-priority-${item.id}`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -441,7 +461,7 @@ export default function PostmortemActionItems({
                     </div>
                     {users.length > 0 && (
                       <div className="space-y-1.5">
-                        <Label>Owner</Label>
+                        <Label htmlFor={`${baseId}-owner-${item.id}`}>Owner</Label>
                         <Select
                           value={item.owner || '_unassigned'}
                           onValueChange={value =>
@@ -450,7 +470,7 @@ export default function PostmortemActionItems({
                             })
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id={`${baseId}-owner-${item.id}`}>
                             <SelectValue placeholder="Unassigned" />
                           </SelectTrigger>
                           <SelectContent>
@@ -465,8 +485,9 @@ export default function PostmortemActionItems({
                       </div>
                     )}
                     <div className="space-y-1.5">
-                      <Label>Due Date</Label>
+                      <Label htmlFor={`${baseId}-due-${item.id}`}>Due Date</Label>
                       <Input
+                        id={`${baseId}-due-${item.id}`}
                         type="date"
                         value={
                           item.dueDate ? new Date(item.dueDate).toISOString().split('T')[0] : ''

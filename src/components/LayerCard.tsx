@@ -29,6 +29,7 @@ import {
 import {
   Trash2,
   Edit3,
+  Loader2,
   Users,
   Clock,
   ArrowUp,
@@ -195,18 +196,17 @@ function HelpTip({ children }: { children: React.ReactNode }) {
     <TooltipProvider delayDuration={300}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <span
-            role="button"
-            tabIndex={0}
+          <button
+            type="button"
             aria-label="Layer help"
             className="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <Info className="h-3 w-3" />
-          </span>
+            <Info className="h-3 w-3" aria-hidden />
+          </button>
         </TooltipTrigger>
         <TooltipContent
           side="right"
-          className="z-50 max-w-[250px] border-border bg-popover text-xs text-popover-foreground"
+          className="max-w-[250px] border-border bg-popover text-xs text-popover-foreground"
         >
           {children}
         </TooltipContent>
@@ -235,6 +235,7 @@ export default function LayerCard({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeletingLayer, setIsDeletingLayer] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [pendingRemoval, setPendingRemoval] = useState<{ userId: string; message: string } | null>(
     null
@@ -257,30 +258,42 @@ export default function LayerCard({
         ? 'Fallback coverage'
         : `Fallback level ${layerPosition}`;
 
-  const handleDelete = useCallback(async () => {
-    setShowDeleteConfirm(false);
+  const handleDelete = useCallback(() => {
+    if (isDeletingLayer) return;
+    setIsDeletingLayer(true);
     startTransition(async () => {
-      const result = await deleteLayer(scheduleId, layer.id);
-      if (result?.error) {
-        notify.error(result.error);
-      } else {
+      try {
+        const result = await deleteLayer(scheduleId, layer.id);
+        if (result?.error) {
+          notify.error(result.error);
+          return;
+        }
         notify.success('Layer deleted');
+        setShowDeleteConfirm(false);
         router.refresh();
+      } catch (error) {
+        notify.error(error instanceof Error ? error.message : 'Failed to delete layer');
+      } finally {
+        setIsDeletingLayer(false);
       }
     });
-  }, [scheduleId, layer.id, deleteLayer, router]);
+  }, [scheduleId, layer.id, deleteLayer, isDeletingLayer, router]);
 
   const handleAddUser = useCallback(
     (userId: string) => {
       startTransition(async () => {
-        const formData = new FormData();
-        formData.set('userId', userId);
-        const result = await addLayerUser(layer.id, formData);
-        if (result?.error) {
-          notify.error('Responder could not be added', { description: result.error });
-        } else {
-          notify.success('Responder added');
-          router.refresh();
+        try {
+          const formData = new FormData();
+          formData.set('userId', userId);
+          const result = await addLayerUser(layer.id, formData);
+          if (result?.error) {
+            notify.error('Responder could not be added', { description: result.error });
+          } else {
+            notify.success('Responder added');
+            router.refresh();
+          }
+        } catch (error) {
+          notify.error(error instanceof Error ? error.message : 'Responder could not be added');
         }
       });
     },
@@ -290,11 +303,15 @@ export default function LayerCard({
   const handleMoveUser = useCallback(
     async (userId: string, direction: 'up' | 'down') => {
       startTransition(async () => {
-        const result = await moveLayerUser(layer.id, userId, direction);
-        if (result?.error) {
-          notify.error(result.error);
-        } else {
-          router.refresh();
+        try {
+          const result = await moveLayerUser(layer.id, userId, direction);
+          if (result?.error) {
+            notify.error(result.error);
+          } else {
+            router.refresh();
+          }
+        } catch (error) {
+          notify.error(error instanceof Error ? error.message : 'Failed to reorder responder');
         }
       });
     },
@@ -303,16 +320,20 @@ export default function LayerCard({
 
   const removeUser = useCallback(
     async (userId: string, timing: 'next-handoff' | 'now' = 'next-handoff') => {
-      const result = await removeLayerUser(layer.id, userId, timing);
-      if (result?.error) {
-        notify.error(result.error);
-      } else {
-        notify.success(
-          timing === 'now'
-            ? 'Responder removed'
-            : 'Responder leaves the rotation at the next handoff'
-        );
-        router.refresh();
+      try {
+        const result = await removeLayerUser(layer.id, userId, timing);
+        if (result?.error) {
+          notify.error(result.error);
+        } else {
+          notify.success(
+            timing === 'now'
+              ? 'Responder removed'
+              : 'Responder leaves the rotation at the next handoff'
+          );
+          router.refresh();
+        }
+      } catch (error) {
+        notify.error(error instanceof Error ? error.message : 'Failed to remove responder');
       }
     },
     [layer.id, removeLayerUser, router]
@@ -338,13 +359,19 @@ export default function LayerCard({
   const handleMovePrecedence = useCallback(
     (direction: 'higher' | 'lower') => {
       startTransition(async () => {
-        const result = await moveLayerPrecedence(layer.id, direction);
-        if (result?.error) {
-          notify.error(result.error);
-          return;
+        try {
+          const result = await moveLayerPrecedence(layer.id, direction);
+          if (result?.error) {
+            notify.error(result.error);
+            return;
+          }
+          notify.success('Layer precedence updated');
+          router.refresh();
+        } catch (error) {
+          notify.error(
+            error instanceof Error ? error.message : 'Failed to update layer precedence'
+          );
         }
-        notify.success('Layer precedence updated');
-        router.refresh();
       });
     },
     [layer.id, moveLayerPrecedence, router]
@@ -659,7 +686,7 @@ export default function LayerCard({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-transparent text-red-600 border border-red-300 hover:bg-red-50 dark:text-red-400 dark:border-red-800 dark:hover:bg-red-950"
+              className="border border-destructive/40 bg-transparent text-destructive hover:bg-destructive/10"
               onClick={() => {
                 const userId = pendingRemoval?.userId;
                 setPendingRemoval(null);
@@ -681,11 +708,17 @@ export default function LayerCard({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+      <AlertDialog
+        open={showDeleteConfirm}
+        onOpenChange={nextOpen => {
+          if (!nextOpen && isDeletingLayer) return;
+          setShowDeleteConfirm(nextOpen);
+        }}
+      >
         <AlertDialogContent className="max-w-sm">
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
-              <Trash2 className="h-4 w-4" />
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-4 w-4" aria-hidden />
               Delete Layer
             </AlertDialogTitle>
             <AlertDialogDescription className="text-sm">
@@ -693,12 +726,19 @@ export default function LayerCard({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-8 text-xs">Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeletingLayer} className="h-8 text-xs">
+              Cancel
+            </AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
-              className="h-8 text-xs bg-red-600 hover:bg-red-700"
+              disabled={isDeletingLayer}
+              onClick={event => {
+                event.preventDefault();
+                handleDelete();
+              }}
+              className="h-8 gap-1.5 bg-destructive text-xs text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              {isDeletingLayer && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+              {isDeletingLayer ? 'Deleting…' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

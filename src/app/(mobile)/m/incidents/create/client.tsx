@@ -168,6 +168,8 @@ export default function MobileCreateIncidentClient({
         draft.assigneeId
       ) {
         void writeCache(DRAFT_KEY, draft, { maxAgeMs: DRAFT_MAX_AGE_MS });
+      } else {
+        void removeMobileCacheEntry(DRAFT_KEY);
       }
     }, 300);
     return () => window.clearTimeout(timer);
@@ -324,11 +326,6 @@ export default function MobileCreateIncidentClient({
     }
   };
 
-  const truncate = (value: string | null, length: number) => {
-    if (!value) return '';
-    return value.length > length ? `${value.substring(0, length)}...` : value;
-  };
-
   return (
     <form
       noValidate
@@ -364,7 +361,7 @@ export default function MobileCreateIncidentClient({
               >
                 Incident template
               </label>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Optional · pre-fills the incident form
               </p>
             </div>
@@ -389,7 +386,7 @@ export default function MobileCreateIncidentClient({
             />
           </div>
           {selectedTemplate ? (
-            <div className="mt-2 rounded-xl bg-muted/50 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            <div className="mt-2 rounded-xl bg-muted/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
               <span className="font-semibold text-foreground">{selectedTemplate.name}</span>
               {selectedTemplate.description ? ` · ${selectedTemplate.description}` : ''}
               <div className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
@@ -415,6 +412,7 @@ export default function MobileCreateIncidentClient({
             id="incident-title"
             required
             aria-invalid={Boolean(!title.trim() && error)}
+            aria-describedby={error ? 'mobile-create-incident-error' : undefined}
             value={title}
             onChange={event => {
               setTitle(event.target.value);
@@ -461,6 +459,7 @@ export default function MobileCreateIncidentClient({
               id="incident-service"
               required
               aria-invalid={Boolean(!selectedServiceId && error)}
+              aria-describedby={error ? 'mobile-create-incident-error' : undefined}
               value={selectedServiceId}
               onChange={event => {
                 handleServiceChange(event.target.value);
@@ -477,7 +476,7 @@ export default function MobileCreateIncidentClient({
               </option>
               {services.map(service => (
                 <option key={service.id} value={service.id}>
-                  {truncate(service.name, 40)}
+                  {service.name}
                 </option>
               ))}
             </select>
@@ -490,9 +489,7 @@ export default function MobileCreateIncidentClient({
 
         <fieldset className="space-y-2">
           <legend className={FIELD_LABEL}>Urgency</legend>
-          <p className="text-[11px] text-muted-foreground">
-            Controls responder notification behavior.
-          </p>
+          <p className="text-xs text-muted-foreground">Controls responder notification behavior.</p>
           <div className="grid grid-cols-3 gap-2">
             {(['HIGH', 'MEDIUM', 'LOW'] as const).map(value => (
               <UrgencyRadio
@@ -575,7 +572,7 @@ export default function MobileCreateIncidentClient({
               <option value="">Unassigned</option>
               {users.map(user => (
                 <option key={user.id} value={user.id}>
-                  {truncate(user.name || user.email, 40)}
+                  {user.name || user.email}
                 </option>
               ))}
             </select>
@@ -589,15 +586,16 @@ export default function MobileCreateIncidentClient({
 
       {error ? (
         <div
+          id="mobile-create-incident-error"
           className="flex items-center gap-2 rounded-xl border border-destructive/25 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
           role="alert"
         >
-          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
+          <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
           <span>{error}</span>
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
+      <div className="sticky bottom-0 z-10 -mx-4 grid grid-cols-2 gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] backdrop-blur-xs">
         <MobileButton type="button" variant="secondary" fullWidth onClick={() => router.back()}>
           Cancel
         </MobileButton>
@@ -630,12 +628,12 @@ function UrgencyRadio({
           ? 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300'
           : ''
         : checked
-          ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          ? 'border-blue-500/50 bg-blue-500/10 text-blue-700 dark:text-blue-300'
           : '';
   return (
     <label
       className={cn(
-        'flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-xs font-semibold transition-colors',
+        'flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
         checked ? tone : 'border-input bg-background text-muted-foreground hover:bg-accent'
       )}
     >
@@ -668,7 +666,7 @@ function VisibilityRadio({
   return (
     <label
       className={cn(
-        'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors',
+        'flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
         checked
           ? 'border-primary/50 bg-primary/10 text-primary'
           : 'border-input bg-background text-muted-foreground hover:bg-accent'

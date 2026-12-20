@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
-import { ChevronDown, Loader2 } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowUpRight, ChevronDown, Loader2 } from 'lucide-react';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import { formatDateTime } from '@/lib/timezone';
 import { TableRowsSkeleton } from '@/components/patterns';
@@ -93,7 +94,7 @@ export default function IncidentAlertsView({
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : alert.id)}
-                className="flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-muted/40"
+                className="flex w-full min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 text-left transition-colors hover:bg-muted/40 sm:flex-nowrap"
               >
                 <span
                   className="shrink-0 whitespace-nowrap font-mono text-2xs tabular-nums text-muted-foreground"
@@ -136,7 +137,16 @@ export default function IncidentAlertsView({
                 />
               </button>
               {expanded && (
-                <div className="border-t border-border/60 bg-muted/10 px-3 py-3">
+                <div className="space-y-2 border-t border-border/60 bg-muted/10 px-3 py-3">
+                  <div className="flex justify-end">
+                    <Link
+                      href={`/alerts/${alert.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring rounded-xs"
+                    >
+                      <span>Open full alert</span>
+                      <ArrowUpRight className="h-3 w-3" aria-hidden />
+                    </Link>
+                  </div>
                   <ReadablePayloadView view={alert.view} />
                 </div>
               )}
@@ -144,6 +154,18 @@ export default function IncidentAlertsView({
           );
         })}
       </ul>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}{' '}
+          <button
+            type="button"
+            onClick={() => load(cursor)}
+            className="font-medium text-primary hover:underline"
+          >
+            Retry
+          </button>
+        </p>
+      )}
       {cursor && (
         <button
           type="button"

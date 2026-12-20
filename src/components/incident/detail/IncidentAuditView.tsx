@@ -138,7 +138,10 @@ export default function IncidentAuditView({ incidentId }: { incidentId: string }
       ) : (
         <ul className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/70">
           {groups.map(row => (
-            <li key={row.id} className="flex min-w-0 items-center gap-2.5 px-3 py-2">
+            <li
+              key={row.id}
+              className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 sm:flex-nowrap"
+            >
               <span
                 className="shrink-0 whitespace-nowrap font-mono text-2xs tabular-nums text-muted-foreground"
                 title={
@@ -151,10 +154,10 @@ export default function IncidentAuditView({ incidentId }: { incidentId: string }
                 {formatDateTime(row.at, userTimeZone, { format: 'datetime' })}
               </span>
               <KindChip row={row} />
-              <span className="max-w-[40%] shrink-0 truncate text-xs font-medium text-foreground sm:max-w-48">
+              <span className="shrink-0 truncate text-xs font-medium text-foreground sm:max-w-48">
                 {row.actor}
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+              <span className="min-w-0 basis-full text-xs text-muted-foreground sm:basis-auto sm:flex-1 sm:truncate">
                 {row.count > 1 && (
                   <span className="font-semibold tabular-nums text-foreground">{row.count} × </span>
                 )}
@@ -170,8 +173,15 @@ export default function IncidentAuditView({ incidentId }: { incidentId: string }
         </ul>
       )}
       {error && (
-        <p role="alert" className="text-xs text-muted-foreground">
-          {error}
+        <p role="alert" className="text-xs text-destructive">
+          {error}{' '}
+          <button
+            type="button"
+            onClick={() => load(cursor)}
+            className="font-medium text-primary hover:underline"
+          >
+            Retry
+          </button>
         </p>
       )}
       {cursor && (

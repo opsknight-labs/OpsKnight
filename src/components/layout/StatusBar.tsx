@@ -134,20 +134,24 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
   const [stale, setStale] = useState(false);
   const latestCounts = useRef(initialCounts);
   const latestHealth = useRef(initialHealth);
+  const fetchSeqRef = useRef(0);
   const realtime = useOptionalRealtime();
   const live = useConnectionState() === 'live';
   const generation = realtime?.changeGeneration ?? null;
   const seenGeneration = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     try {
       // Small cached endpoint (private, max-age=10, swr=30); the shell never calls sidebar-stats.
       const res = await fetch('/api/status-bar');
+      if (seq !== fetchSeqRef.current) return;
       if (!res.ok) {
         setStale(true);
         return;
       }
       const body = await res.json();
+      if (seq !== fetchSeqRef.current) return;
       const data = body?.data ?? body;
       const my = data?.my;
       const nextCounts =
@@ -173,8 +177,10 @@ function useStatusBarStats(initialCounts: MyIncidentCounts, initialHealth: Works
         );
       }
     } catch {
-      // Keep the last known values, marked stale; the fallback poll retries.
-      setStale(true);
+      if (seq === fetchSeqRef.current) {
+        // Keep the last known values, marked stale; the fallback poll retries.
+        setStale(true);
+      }
     }
   }, []);
 
@@ -235,12 +241,19 @@ function ConnectionItem({ stale }: { stale: boolean }) {
   const state = useConnectionState();
   const reconnect = useOptionalRealtime()?.reconnect;
   const [previous, setPrevious] = useState(state);
+  const [previousStale, setPreviousStale] = useState(stale);
   const [announcement, setAnnouncement] = useState('');
   // Announce changes, but not the routine first connect on page load.
   if (state !== previous) {
     setPrevious(state);
     if (!(previous === 'connecting' && state === 'live'))
       setAnnouncement(`Realtime updates: ${connectionLabel(state)}`);
+  }
+  if (stale !== previousStale) {
+    setPreviousStale(stale);
+    if (stale) {
+      setAnnouncement('Status bar counts may be stale. Retrying every minute.');
+    }
   }
   const label = connectionLabel(state);
   const dot = (
@@ -304,7 +317,15 @@ const TONE_CLASS: Record<SignalTone, string> = {
 /** At most this many signals stay inline; the rest collapse into a "+N" popover so none is cut off. */
 const MAX_INLINE_SIGNALS = 3;
 
-function SignalItem({ signal, className }: { signal: Signal; className?: string }) {
+function SignalItem({
+  signal,
+  className,
+  onNavigate,
+}: {
+  signal: Signal;
+  className?: string;
+  onNavigate?: () => void;
+}) {
   const Icon = SIGNAL_ICONS[signal.icon];
   const body = (
     <>
@@ -312,7 +333,7 @@ function SignalItem({ signal, className }: { signal: Signal; className?: string 
       <TruncatedText
         text={`${signal.label} — ${signal.detail}`}
         side="top"
-        className="max-w-56 tabular-nums"
+        className="max-w-36 xl:max-w-56 tabular-nums"
       >
         {signal.label}
       </TruncatedText>
@@ -321,7 +342,13 @@ function SignalItem({ signal, className }: { signal: Signal; className?: string 
   const common = cn(item, TONE_CLASS[signal.tone], className);
   const name = `${signal.label}: ${signal.detail}`;
   return signal.href ? (
-    <Link href={signal.href} prefetch={false} className={cn(common, interactive)} aria-label={name}>
+    <Link
+      href={signal.href}
+      prefetch={false}
+      onClick={onNavigate}
+      className={cn(common, interactive)}
+      aria-label={name}
+    >
       {body}
     </Link>
   ) : (
@@ -334,14 +361,19 @@ function SignalItem({ signal, className }: { signal: Signal; className?: string 
 
 function Signals({ health }: { health: WorkspaceHealth }) {
   const { userTimeZone } = useTimezone();
+  const [overflowOpen, setOverflowOpen] = useState(false);
   const { inline, overflow } = splitSignals(buildSignals(health, userTimeZone), MAX_INLINE_SIGNALS);
   return (
     <>
-      {inline.map(signal => (
-        <SignalItem key={signal.key} signal={signal} />
+      {inline.map((signal, index) => (
+        <SignalItem
+          key={signal.key}
+          signal={signal}
+          className={index === 2 ? 'hidden xl:inline-flex' : undefined}
+        />
       ))}
       {overflow.length > 0 && (
-        <Popover>
+        <Popover open={overflowOpen} onOpenChange={setOverflowOpen}>
           <PopoverTrigger
             className={cn(item, interactive, 'font-medium')}
             aria-label={`${overflow.length} more active signals`}
@@ -353,7 +385,11 @@ function Signals({ health }: { health: WorkspaceHealth }) {
             <ul className="flex flex-col">
               {overflow.map(signal => (
                 <li key={signal.key}>
-                  <SignalItem signal={signal} className="h-7 w-full" />
+                  <SignalItem
+                    signal={signal}
+                    className="h-7 w-full"
+                    onNavigate={() => setOverflowOpen(false)}
+                  />
                 </li>
               ))}
             </ul>
@@ -372,7 +408,7 @@ export default function StatusBar({ shifts, counts, health, renderedAt }: Status
     <footer
       id="status-bar"
       aria-label="Status bar"
-      className="status-bar ok-inverse-surface fixed bottom-0 right-0 z-40 hidden h-7 select-none items-center gap-1 border-t border-border bg-background px-2 text-xs text-muted-foreground lg:flex lg:[html[data-squire-bar=on]_&]:pr-[5.25rem]"
+      className="status-bar ok-inverse-surface fixed bottom-0 right-0 z-40 hidden h-7 min-w-0 select-none items-center gap-1 overflow-hidden border-t border-border bg-background px-2 text-xs text-muted-foreground lg:flex lg:[html[data-squire-bar=on]_&]:pr-[5.25rem]"
     >
       <OnCallItem shifts={shifts} renderedAt={renderedAt} />
       <MyWorkItem counts={stats.counts} />

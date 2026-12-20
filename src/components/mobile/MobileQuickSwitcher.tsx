@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   AlertTriangle,
+  Calendar,
   FileText,
+  RotateCcw,
   Search,
   Server,
   Shield,
@@ -31,7 +33,7 @@ import { readCache, writeCache } from '@/lib/mobile-cache';
 import { appRoutes } from '@/lib/app-routes';
 import { fetchWithTimeout } from '@/lib/client-timeout';
 
-type ResultType = 'incident' | 'service' | 'team' | 'user' | 'policy' | 'postmortem';
+type ResultType = 'incident' | 'service' | 'team' | 'user' | 'policy' | 'schedule' | 'postmortem';
 type SearchResult = {
   type: ResultType;
   id: string;
@@ -58,6 +60,7 @@ const typeMeta: Record<ResultType, TypeMeta> = {
   team: { label: 'Team', tone: 'text-teal-600 dark:text-teal-300', Icon: Users },
   user: { label: 'User', tone: 'text-slate-600 dark:text-zinc-300', Icon: User },
   policy: { label: 'Policy', tone: 'text-amber-700 dark:text-amber-400', Icon: Shield },
+  schedule: { label: 'Schedule', tone: 'text-indigo-600 dark:text-indigo-300', Icon: Calendar },
   postmortem: { label: 'Postmortem', tone: 'text-purple-600 dark:text-purple-300', Icon: FileText },
 };
 
@@ -80,6 +83,8 @@ function mobileHref(result: SearchResult) {
       return appRoutes.user('mobile', result.id);
     case 'policy':
       return appRoutes.policy('mobile', result.id);
+    case 'schedule':
+      return appRoutes.schedule('mobile', result.id);
     case 'postmortem':
       return appRoutes.postmortem('mobile', result.id);
   }
@@ -92,8 +97,10 @@ export default function MobileQuickSwitcher() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [retryNonce, setRetryNonce] = useState(0);
   const [recents, setRecents] = useState<RecentItem[]>([]);
   const searchGeneration = useRef(0);
+  const skipFocusRestoreRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const { maxHeight: sheetMaxHeight, bottomOffset: sheetBottomOffset } =
     useKeyboardSafeSheetGeometry(open);
@@ -117,6 +124,14 @@ export default function MobileQuickSwitcher() {
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
       if (event.key === 'k' && (event.metaKey || event.ctrlKey)) {
+        const target = event.target as HTMLElement | null;
+        if (
+          target?.closest(
+            '[role="dialog"]:not([data-mobile-quick-switcher]), [role="alertdialog"], [role="menu"]'
+          )
+        ) {
+          return;
+        }
         event.preventDefault();
         setOpen(value => !value);
       }
@@ -156,7 +171,7 @@ export default function MobileQuickSwitcher() {
         if (!response.ok) throw new Error(`Search returned HTTP ${response.status}`);
         const data = (await response.json()) as { results?: SearchResult[] };
         if (generation !== searchGeneration.current) return;
-        // The API also returns schedules and runbooks, which have no mobile route.
+        // Runbooks have no mobile detail route yet; filter results to supported mobile destinations.
         setResults(
           Array.isArray(data.results) ? data.results.filter(result => result.type in typeMeta) : []
         );
@@ -181,7 +196,7 @@ export default function MobileQuickSwitcher() {
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [hasQuery, open, query]);
+  }, [hasQuery, open, query, retryNonce]);
 
   const recentItems = useMemo(() => recents.slice(0, 5), [recents]);
 
@@ -192,6 +207,7 @@ export default function MobileQuickSwitcher() {
     ].slice(0, 6);
     setRecents(updated);
     void writeCache(RECENTS_CACHE_KEY, updated, { maxAgeMs: RECENTS_MAX_AGE_MS });
+    skipFocusRestoreRef.current = true;
     setOpen(false);
     router.push(mobileHref(item));
   };
@@ -209,13 +225,18 @@ export default function MobileQuickSwitcher() {
         open={open}
         onOpenChange={next => {
           setOpen(next);
-          if (!next) triggerRef.current?.focus();
+          if (!next) {
+            const skipRestore = skipFocusRestoreRef.current;
+            skipFocusRestoreRef.current = false;
+            if (!skipRestore) triggerRef.current?.focus();
+          }
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-1040 bg-black/55 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none" />
           <DialogPrimitive.Content
-            className="fixed inset-x-0 z-50 flex flex-col overflow-hidden rounded-t-3xl border border-border bg-popover text-popover-foreground shadow-2xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-bottom-8 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none motion-reduce:transition-none"
+            data-mobile-quick-switcher="true"
+            className="fixed inset-x-0 z-1050 flex flex-col overflow-hidden rounded-t-3xl border border-border bg-popover pt-[env(safe-area-inset-top,0px)] text-popover-foreground shadow-2xl duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:slide-out-to-bottom-8 data-[state=open]:slide-in-from-bottom-8 data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:animate-none motion-reduce:transition-none"
             style={{
               maxHeight: sheetMaxHeight ? `${sheetMaxHeight}px` : 'calc(100dvh - 0.75rem)',
               bottom: sheetBottomOffset,
@@ -226,7 +247,7 @@ export default function MobileQuickSwitcher() {
                 Search
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="sr-only">
-                Search incidents, services, teams, users, policies and postmortems.
+                Search incidents, services, teams, schedules, users, policies and postmortems.
               </DialogPrimitive.Description>
               <DialogPrimitive.Close asChild>
                 <button
@@ -249,11 +270,35 @@ export default function MobileQuickSwitcher() {
               />
               <CommandList className="flex-1 overflow-y-auto pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
                 <CommandEmpty>
-                  {isLoading ? 'Searching…' : searchError || 'No results found.'}
+                  {isLoading ? (
+                    'Searching…'
+                  ) : searchError ? (
+                    <div
+                      role="alert"
+                      className="flex flex-col items-center justify-center gap-2 px-4 py-2 text-center"
+                    >
+                      <span>{searchError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setRetryNonce(n => n + 1)}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 text-xs font-medium text-secondary-foreground hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Retry
+                      </button>
+                    </div>
+                  ) : (
+                    'No results found.'
+                  )}
                 </CommandEmpty>
 
                 {!hasQuery ? (
                   <>
+                    {query.trim().length > 0 && (
+                      <p className="px-4 pt-2 text-xs text-muted-foreground">
+                        Type at least {MIN_QUERY_LENGTH} characters to search.
+                      </p>
+                    )}
                     {recentItems.length > 0 ? (
                       <CommandGroup heading="Recent">
                         {recentItems.map(item => {
@@ -276,7 +321,7 @@ export default function MobileQuickSwitcher() {
                                   </span>
                                 ) : null}
                               </div>
-                              <span className="text-[10px] uppercase text-muted-foreground">
+                              <span className="text-2xs uppercase text-muted-foreground">
                                 {meta.label}
                               </span>
                             </CommandItem>
@@ -290,6 +335,7 @@ export default function MobileQuickSwitcher() {
                         <CommandItem
                           key={link.href}
                           onSelect={() => {
+                            skipFocusRestoreRef.current = true;
                             setOpen(false);
                             router.push(link.href);
                           }}
@@ -328,7 +374,7 @@ export default function MobileQuickSwitcher() {
                               </span>
                             ) : null}
                           </div>
-                          <span className="text-[10px] uppercase text-muted-foreground">
+                          <span className="text-2xs uppercase text-muted-foreground">
                             {meta.label}
                           </span>
                         </CommandItem>

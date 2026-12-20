@@ -101,7 +101,8 @@
   min-height: 0;
   height: 100%;
   margin-inline: auto;
-  padding: var(--mobile-block) var(--mobile-inline) calc(var(--mobile-block) + 0.75rem);
+  padding: var(--mobile-block) max(var(--mobile-inline), env(safe-area-inset-right, 0px))
+    calc(var(--mobile-block) + 0.75rem) max(var(--mobile-inline), env(safe-area-inset-left, 0px));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
@@ -320,7 +321,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: clamp(0.56rem, 2.2vw, 0.65rem);
+  font-size: clamp(0.6875rem, 2.2vw, 0.75rem);
   line-height: 1.05;
   font-weight: 650;
   text-align: center;
@@ -538,7 +539,8 @@
 
 @media (min-width: 640px) {
   .mobile-content {
-    padding-inline: 1.25rem;
+    padding-inline: max(1.25rem, env(safe-area-inset-left, 0px))
+      max(1.25rem, env(safe-area-inset-right, 0px));
   }
   .mobile-header {
     padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
@@ -558,7 +560,7 @@
     gap: 0.12rem;
   }
   .mobile-nav-label {
-    font-size: 0.56rem;
+    font-size: 0.625rem;
     letter-spacing: -0.015em;
   }
 }

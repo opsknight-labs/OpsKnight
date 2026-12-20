@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useId, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Dialog,
@@ -56,6 +56,7 @@ export default function ReopenIncidentDialog({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const ownerTriggerId = useId();
   const { showToast } = useToast();
   const router = useRouter();
   const shortId = `#${incident.id.slice(-5).toUpperCase()}`;
@@ -67,6 +68,7 @@ export default function ReopenIncidentDialog({
       : null;
 
   const handleClose = (nextOpen: boolean) => {
+    if (!nextOpen && isPending) return;
     if (!nextOpen) {
       setReason('');
       setOwner('');
@@ -131,7 +133,7 @@ export default function ReopenIncidentDialog({
           <div className="rounded-lg bg-muted/40 p-3 border border-border/60">
             <p className="text-xs font-semibold text-foreground line-clamp-1">{incident.title}</p>
             {incident.serviceName && (
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Service: <span className="font-medium text-foreground">{incident.serviceName}</span>
               </p>
             )}
@@ -142,7 +144,7 @@ export default function ReopenIncidentDialog({
               <Label htmlFor="reopen-reason" className="text-xs font-semibold text-foreground">
                 Reason <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
-              <span className="text-[10px] tabular-nums text-muted-foreground">
+              <span className="text-2xs tabular-nums text-muted-foreground">
                 {reason.trim().length}/{MAX_REOPEN_REASON_LENGTH}
               </span>
             </div>
@@ -165,13 +167,15 @@ export default function ReopenIncidentDialog({
 
           {canPickOwner && (
             <div className="space-y-2">
-              <Label className="text-xs font-semibold text-foreground">
+              <Label htmlFor={ownerTriggerId} className="text-xs font-semibold text-foreground">
                 Assign to <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
               <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                 <PopoverTrigger asChild>
                   <button
+                    id={ownerTriggerId}
                     type="button"
+                    disabled={isPending}
                     className={FIELD_SELECT_CLASS}
                     aria-label={
                       ownerLabel ? `Assign to ${ownerLabel}` : 'Assign to: keep the current owner'
@@ -200,8 +204,11 @@ export default function ReopenIncidentDialog({
           )}
 
           {error && (
-            <div className="p-2.5 rounded-md bg-rose-500/10 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div
+              role="alert"
+              className="p-2.5 rounded-md bg-rose-500/10 border border-rose-200 dark:border-rose-900/60 flex items-start gap-2 text-rose-700 dark:text-rose-300 text-xs"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden />
               <span>{error}</span>
             </div>
           )}

@@ -1,7 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,11 +46,14 @@ export default function TopbarUserMenu({
   userId,
   legalNotice,
 }: Props) {
-  const router = useRouter();
   const finalAvatarUrl = useUserAvatarSafe(userId, gender, name || email || 'User', avatarUrl);
   const fullName = name || 'User';
   const shortName = (name || email?.split('@')[0] || 'Account').trim().split(/\s+/)[0];
-  const initials = (name || email || 'U').slice(0, 2).toUpperCase();
+  const nameParts = (name || '').trim().split(/\s+/).filter(Boolean);
+  const initials =
+    nameParts.length >= 2
+      ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+      : (name || email || 'U').slice(0, 2).toUpperCase();
 
   return (
     <DropdownMenu>
@@ -60,15 +61,11 @@ export default function TopbarUserMenu({
         <Button
           variant="ghost"
           aria-label={name ? `${name} account menu` : 'Account menu'}
-          className="group h-8 rounded-lg px-1 sm:px-1.5 lg:px-2 gap-1 sm:gap-1.5 border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/[0.22] data-[state=open]:bg-white/[0.12] data-[state=open]:border-white/[0.26] text-zinc-200 hover:text-white transition-colors focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 cursor-pointer"
+          className="group h-8 rounded-lg px-1 sm:px-1.5 lg:px-2 gap-1 sm:gap-1.5 border border-white/[0.12] bg-white/[0.04] hover:bg-white/[0.1] hover:border-white/[0.22] data-[state=open]:bg-white/[0.12] data-[state=open]:border-white/[0.26] text-zinc-200 hover:text-white transition-colors focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0 cursor-pointer"
         >
           <Avatar className="h-6 w-6 shrink-0 rounded-full border border-white/[0.14]">
-            <AvatarImage
-              src={finalAvatarUrl}
-              alt={fullName}
-              className="object-cover h-full w-full"
-            />
-            <AvatarFallback className="flex items-center justify-center h-full w-full bg-zinc-800 text-zinc-200 font-semibold text-[10px]">
+            <AvatarImage src={finalAvatarUrl} alt="" className="object-cover h-full w-full" />
+            <AvatarFallback className="flex items-center justify-center h-full w-full bg-zinc-800 text-zinc-200 font-semibold text-2xs">
               {initials}
             </AvatarFallback>
           </Avatar>
@@ -85,7 +82,7 @@ export default function TopbarUserMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        className="z-1050 w-64 max-h-[min(78vh,460px)] overflow-y-auto rounded-xl border border-border/90 p-1.5 shadow-lg"
+        className="z-1035 w-64 max-h-[min(78vh,460px)] overflow-y-auto rounded-xl border border-border/90 p-1.5 shadow-lg"
         align="end"
         sideOffset={6}
       >
@@ -100,20 +97,20 @@ export default function TopbarUserMenu({
             aria-hidden
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-foreground leading-tight">
+            <div className="flex items-center gap-1.5 text-sm font-semibold tracking-tight text-foreground leading-tight">
               <span className="truncate">{fullName}</span>
               {role && (
                 <Badge
                   variant="neutral"
                   size="xs"
-                  className="shrink-0 uppercase text-[9px] px-1.5 py-0"
+                  className="shrink-0 uppercase text-2xs px-1.5 py-0"
                 >
                   {role}
                 </Badge>
               )}
             </div>
             <p
-              className="truncate text-[11px] text-muted-foreground leading-snug"
+              className="truncate text-xs text-muted-foreground leading-snug"
               title={email ?? undefined}
             >
               {email}
@@ -161,20 +158,20 @@ export default function TopbarUserMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="my-1" />
         <div className="px-1 py-0.5">
-          <DropdownMenuLabel className="px-1 pt-0 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <DropdownMenuLabel className="px-1 pt-0 pb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">
             Appearance
           </DropdownMenuLabel>
-          <AppearanceControl size="sm" optionClassName="min-h-7 gap-1 px-1.5 text-[11px]" />
+          <AppearanceControl size="sm" optionClassName="min-h-7 gap-1 px-1.5 text-xs" />
         </div>
         <DropdownMenuSeparator className="my-1" />
         <DropdownMenuGroup className="space-y-0.5">
           <DropdownMenuItem
             className="group/row flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium cursor-pointer"
-            onClick={() => window.dispatchEvent(new CustomEvent('toggleKeyboardShortcuts'))}
+            onSelect={() => window.dispatchEvent(new CustomEvent('toggleKeyboardShortcuts'))}
           >
             <Keyboard className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover/row:text-foreground" />
             <span className="flex-1">Keyboard Shortcuts</span>
-            <kbd className="rounded border border-border/80 bg-muted/60 px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground">
+            <kbd className="rounded border border-border/80 bg-muted/60 px-1 py-0.5 font-mono text-2xs leading-none text-muted-foreground">
               ?
             </kbd>
           </DropdownMenuItem>
@@ -190,11 +187,13 @@ export default function TopbarUserMenu({
         </DropdownMenuGroup>
         <DropdownMenuSeparator className="my-1" />
         <DropdownMenuItem
-          onClick={() => router.push('/auth/signout')}
+          asChild
           className="flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
         >
-          <LogOut className="h-3.5 w-3.5 shrink-0" />
-          <span className="flex-1">Sign Out</span>
+          <Link href="/auth/signout">
+            <LogOut className="h-3.5 w-3.5 shrink-0" />
+            <span className="flex-1">Sign Out</span>
+          </Link>
         </DropdownMenuItem>
         {legalNotice && (
           <div className="mt-1 flex items-center justify-center border-t border-border/50 px-2 pt-1.5 pb-0.5 text-2xs text-muted-foreground">

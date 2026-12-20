@@ -59,7 +59,7 @@ export default function GraphLegend({
           <Button
             size="icon"
             variant="ghost"
-            className="h-6 w-6 rounded-md"
+            className="h-7 w-7 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 [@media(hover:none)_and_(pointer:coarse)]:min-w-11 rounded-md"
             aria-label="Close legend"
             onClick={onClose}
           >

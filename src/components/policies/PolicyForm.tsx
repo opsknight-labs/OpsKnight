@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -31,6 +31,7 @@ const formSchema = z.object({
 export default function PolicyForm() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -41,6 +42,7 @@ export default function PolicyForm() {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
+    setSubmitError(null);
     startTransition(async () => {
       const formData = new FormData();
       formData.append('name', values.name);
@@ -48,24 +50,9 @@ export default function PolicyForm() {
         formData.append('description', values.description);
       }
 
-      // We need to handle the dummy steps logic required by the server action if it exists,
-      // or update the server action.
-      // Looking at existing usage in `policies/page.tsx` (legacy), it submitted step targets too.
-      // Let's assume for now we might need to modify the action or pass dummy data if constraints exist.
-      // However, looking at standard CRUD, creating a wrapper shell is better.
-      // Let's try submitting just basic info. If the server action requires steps, we will need to fix the action.
-      // *Wait*, I should probably check `policies/actions.ts` first.
-      // But let's write the optimistic form first.
-
-      // To ensure compatibility with the existing `createPolicy` action which likely expects FormData
-      // and might expect step-0-target etc., I'll need to check `actions.ts`.
-      // PROACTIVE FIX: check actions.ts in next step.
-
       try {
         await createPolicy(formData);
         notify.success('Policy created successfully');
-        // The action likely redirects, but if not:
-        // router.push('/policies');
       } catch (error) {
         if (
           typeof error === 'object' &&
@@ -77,7 +64,9 @@ export default function PolicyForm() {
         ) {
           throw error;
         }
-        notify.error('Failed to create policy');
+        const message = error instanceof Error ? error.message : 'Failed to create policy';
+        setSubmitError(message);
+        notify.error(message);
       }
     });
   }
@@ -92,7 +81,11 @@ export default function PolicyForm() {
             <FormItem>
               <FormLabel>Policy Name</FormLabel>
               <FormControl>
-                <Input placeholder="e.g. Database Critical Response" {...field} />
+                <Input
+                  placeholder="e.g. Database Critical Response"
+                  disabled={isPending}
+                  {...field}
+                />
               </FormControl>
               <FormDescription>A unique name to identify this escalation policy.</FormDescription>
               <FormMessage />
@@ -110,6 +103,7 @@ export default function PolicyForm() {
                 <Textarea
                   placeholder="Describe when this policy should be used..."
                   className="resize-none"
+                  disabled={isPending}
                   {...field}
                 />
               </FormControl>
@@ -118,13 +112,24 @@ export default function PolicyForm() {
           )}
         />
 
+        {submitError && (
+          <p role="alert" className="text-xs font-medium text-destructive">
+            {submitError}
+          </p>
+        )}
+
         <div className="flex justify-end gap-3">
-          <Button type="button" variant="outline" onClick={() => router.back()}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending}
+            onClick={() => router.back()}
+          >
             Cancel
           </Button>
           <Button type="submit" disabled={isPending}>
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Create Policy
+            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+            {isPending ? 'Creating…' : 'Create Policy'}
           </Button>
         </div>
       </form>

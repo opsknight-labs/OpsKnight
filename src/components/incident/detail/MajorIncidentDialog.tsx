@@ -86,8 +86,13 @@ export default function MajorIncidentDialog({
       }
     });
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && pending) return;
+    onOpenChange(nextOpen);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
@@ -111,7 +116,12 @@ export default function MajorIncidentDialog({
           </label>
         )}
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => handleOpenChange(false)}
+          >
             Cancel
           </Button>
           <Button
@@ -120,7 +130,7 @@ export default function MajorIncidentDialog({
             onClick={confirm}
             disabled={pending || done}
           >
-            {pending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+            {pending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />}
             {wasMajor ? 'Stand down' : 'Declare major incident'}
           </Button>
         </DialogFooter>

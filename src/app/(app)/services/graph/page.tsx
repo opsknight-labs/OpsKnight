@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Network } from 'lucide-react';
 import { EmptyState } from '@/components/patterns';
+import { Button } from '@/components/ui/shadcn/button';
 import ServiceGraphExplorer from '@/components/service-graph/ServiceGraphExplorer';
 import { requirePageAccess } from '@/lib/access/server';
 import { CAPABILITIES, hasCapability } from '@/lib/authorization';
@@ -106,9 +107,9 @@ export default async function ServiceGraphPage({
           title="No services to map yet"
           description="Services you can access, and the dependencies between them, appear here."
           primaryAction={
-            <Link className="underline" href="/services">
-              Go to services
-            </Link>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/services">Go to services</Link>
+            </Button>
           }
         />
       ) : (

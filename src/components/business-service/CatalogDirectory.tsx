@@ -74,7 +74,7 @@ function Health({ row }: { row: CatalogRow }) {
 
 const BURN_TEXT = {
   OK: 'text-foreground',
-  AT_RISK: 'text-status-elevated',
+  AT_RISK: 'text-status-elevated-deep dark:text-status-elevated',
   BREACHED: 'text-status-critical',
 } as const;
 
@@ -450,7 +450,7 @@ export default function CatalogDirectory({
       )}
       {rows.length > 0 && (
         <nav aria-label="Business service pages">
-          <TablePaginationFooter {...pagination} />
+          <TablePaginationFooter {...pagination} itemLabel="business service" />
         </nav>
       )}
     </section>

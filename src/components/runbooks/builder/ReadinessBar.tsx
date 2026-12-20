@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -38,6 +38,7 @@ export default function ReadinessBar({
   onNavigateToInputs,
 }: ReadinessBarProps) {
   const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
   const executableSteps = flattenSteps(definition);
   const totalSteps = executableSteps.length;
   const approvalGates = executableSteps.filter(stepRequiresApproval).length;
@@ -55,25 +56,21 @@ export default function ReadinessBar({
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-          {errorCount === 0 ? (
-            <span className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Draft configuration checks passed</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-              aria-expanded={expanded}
-              className="flex items-center gap-1.5 rounded-sm font-medium text-destructive underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              title="Toggle error details"
-            >
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="tabular-nums">
-                {errorCount} validation {errorCount === 1 ? 'issue' : 'issues'} to fix
+          <div aria-live="polite" aria-atomic="true">
+            {errorCount === 0 ? (
+              <span className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Draft configuration checks passed</span>
               </span>
-            </button>
-          )}
+            ) : (
+              <span className="flex items-center gap-1.5 font-medium text-destructive">
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">
+                  {errorCount} validation {errorCount === 1 ? 'issue' : 'issues'} to fix
+                </span>
+              </span>
+            )}
+          </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
             <Pill icon={ListOrdered} className="tabular-nums">
@@ -97,11 +94,19 @@ export default function ReadinessBar({
           variant="ghost"
           size="sm"
           onClick={() => setExpanded(!expanded)}
-          className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
           aria-expanded={expanded}
+          aria-controls={detailsId}
           aria-label={expanded ? 'Hide summary details' : 'Show summary details'}
+          title={errorCount > 0 ? 'Toggle error details' : undefined}
+          className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
         >
-          <span>{expanded ? 'Hide details' : 'Details'}</span>
+          <span>
+            {expanded
+              ? 'Hide details'
+              : errorCount > 0
+                ? `${errorCount} ${errorCount === 1 ? 'issue' : 'issues'} · Details`
+                : 'Details'}
+          </span>
           {expanded ? (
             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
@@ -111,7 +116,7 @@ export default function ReadinessBar({
       </div>
 
       {expanded && (
-        <div className="mt-3 border-t pt-3 text-xs">
+        <div id={detailsId} className="mt-3 border-t pt-3 text-xs">
           {errorCount > 0 ? (
             <div className="space-y-1">
               <p className="px-2 pb-1 font-medium text-muted-foreground">

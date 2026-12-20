@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/shadcn/input';
@@ -29,6 +29,7 @@ export default function MobileSearch({
   const [internalValue, setInternalValue] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
 
   const value = controlledValue !== undefined ? controlledValue : internalValue;
   const filteredSuggestions = suggestions
@@ -54,57 +55,69 @@ export default function MobileSearch({
 
   return (
     <div className="group relative w-full min-w-0">
-      <form onSubmit={handleSubmit} className="relative flex w-full min-w-0 items-center">
-        {leftIcon && (
-          <div
-            className="pointer-events-none absolute left-3 z-10 text-muted-foreground"
-            aria-hidden="true"
-          >
-            {leftIcon}
-          </div>
-        )}
-
-        <Input
-          ref={inputRef}
-          type="search"
-          name="q"
-          value={value}
-          onChange={event => handleChange(event.target.value)}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => window.setTimeout(() => setIsFocused(false), 150)}
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          className={cn(
-            'h-11 min-h-[44px] min-w-0 flex-1 rounded-xl border-input bg-background pr-11 text-foreground shadow-xs focus-visible:ring-ring',
-            leftIcon ? 'pl-9' : 'px-4'
+      <form onSubmit={handleSubmit} className="flex w-full min-w-0 items-center">
+        <div className="relative flex min-w-0 flex-1 items-center">
+          {leftIcon && (
+            <div
+              className="pointer-events-none absolute left-3 z-10 text-muted-foreground"
+              aria-hidden="true"
+            >
+              {leftIcon}
+            </div>
           )}
-        />
 
-        {value && (
-          <button
-            type="button"
-            onClick={handleClear}
-            className="absolute right-1.5 z-10 inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Clear search"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
+          <Input
+            ref={inputRef}
+            type="search"
+            name="q"
+            aria-label={placeholder}
+            aria-expanded={showSuggestions}
+            aria-controls={showSuggestions ? listboxId : undefined}
+            value={value}
+            onChange={event => handleChange(event.target.value)}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => window.setTimeout(() => setIsFocused(false), 150)}
+            placeholder={placeholder}
+            autoFocus={autoFocus}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className={cn(
+              'h-11 min-h-[44px] min-w-0 flex-1 rounded-xl border-input bg-background pr-12 text-foreground shadow-xs focus-visible:ring-ring',
+              leftIcon ? 'pl-9' : 'px-4'
+            )}
+          />
+
+          {value && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="absolute right-0 z-10 inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
         {rightAction && <div className="ml-2 shrink-0">{rightAction}</div>}
       </form>
 
       {showSuggestions && (
-        <div className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-40 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl">
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="Search suggestions"
+          className="absolute left-0 right-0 top-[calc(100%+0.5rem)] z-40 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl"
+        >
           <div className="p-2">
             {filteredSuggestions.map(suggestion => (
               <button
                 key={suggestion}
                 type="button"
+                role="option"
+                aria-selected={false}
                 onMouseDown={event => event.preventDefault()}
                 onClick={() => {
                   handleChange(suggestion);

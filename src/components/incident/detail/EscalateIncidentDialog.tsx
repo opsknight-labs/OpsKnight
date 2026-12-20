@@ -123,6 +123,7 @@ export default function EscalateIncidentDialog({
   }, [open, incidentId, targetKey, previewAttempt]);
 
   const handleClose = (nextOpen: boolean) => {
+    if (!nextOpen && isPending) return;
     if (!nextOpen) {
       setChoice('NEXT_LEVEL');
       setKind('USER');

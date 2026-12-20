@@ -78,10 +78,11 @@ export function CopyIdText({ id }: { id: string }) {
     <button
       type="button"
       onClick={() => copy(id, 'ID')}
+      aria-label={`Copy incident ID #${id.slice(-5).toUpperCase()}`}
       title="Copy incident ID"
       className="group -my-3 inline-flex h-11 items-center font-mono text-muted-foreground"
     >
-      <span className="rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[11px] font-semibold tracking-tight text-foreground/85 transition-colors group-hover:border-border group-hover:bg-muted group-hover:text-foreground">
+      <span className="rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-xs font-semibold tracking-tight text-foreground/85 transition-colors group-hover:border-border group-hover:bg-muted group-hover:text-foreground">
         #{id.slice(-5).toUpperCase()}
       </span>
     </button>

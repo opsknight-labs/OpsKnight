@@ -97,94 +97,87 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   }
 
   const activeStatuses = activeIncidentStatuses();
-  const [team, permissions, activeIncidentsCount, actor, viewer, helpersOn, aiStatus] =
-    await Promise.all([
-      prisma.team.findUnique({
-        where: { id },
-        include: {
-          teamLead: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              avatarUrl: true,
-              gender: true,
-            },
+  const [team, permissions, actor, viewer, helpersOn, aiStatus] = await Promise.all([
+    prisma.team.findUnique({
+      where: { id },
+      include: {
+        teamLead: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            avatarUrl: true,
+            gender: true,
           },
-          members: {
-            include: {
-              user: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                  status: true,
-                  avatarUrl: true,
-                  gender: true,
-                },
+        },
+        members: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                status: true,
+                avatarUrl: true,
+                gender: true,
               },
-              // Where a membership comes from, so the roster can say so.
-              scimGrant: { select: { teamMemberId: true } },
-              oidcGrant: { select: { id: true } },
             },
-            orderBy: { role: 'asc' },
+            // Where a membership comes from, so the roster can say so.
+            scimGrant: { select: { teamMemberId: true } },
+            oidcGrant: { select: { id: true } },
           },
-          services: {
-            select: {
-              id: true,
-              name: true,
-              description: true,
-              status: true,
-              slaTier: true,
-              policy: {
-                select: {
-                  id: true,
-                  name: true,
-                  steps: {
-                    orderBy: { stepOrder: 'asc' },
-                    select: {
-                      id: true,
-                      stepOrder: true,
-                      delayMinutes: true,
-                      targetType: true,
-                      notifyOnlyTeamLead: true,
-                      targetUser: { select: { id: true, name: true } },
-                      targetTeam: { select: { id: true, name: true } },
-                      targetSchedule: { select: { id: true, name: true } },
-                    },
-                  },
-                  _count: { select: { steps: true } },
-                },
-              },
-              _count: {
-                select: {
-                  incidents: {
-                    where: { status: { in: activeStatuses } },
+          orderBy: { role: 'asc' },
+        },
+        services: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            status: true,
+            slaTier: true,
+            policy: {
+              select: {
+                id: true,
+                name: true,
+                steps: {
+                  orderBy: { stepOrder: 'asc' },
+                  select: {
+                    id: true,
+                    stepOrder: true,
+                    delayMinutes: true,
+                    targetType: true,
+                    notifyOnlyTeamLead: true,
+                    targetUser: { select: { id: true, name: true } },
+                    targetTeam: { select: { id: true, name: true } },
+                    targetSchedule: { select: { id: true, name: true } },
                   },
                 },
+                _count: { select: { steps: true } },
               },
             },
-          },
-          _count: {
-            select: {
-              members: true,
-              services: true,
+            _count: {
+              select: {
+                incidents: {
+                  where: { status: { in: activeStatuses } },
+                },
+              },
             },
           },
         },
-      }),
-      getUserPermissions(),
-      prisma.incident.count({
-        where: {
-          service: { teamId: id },
-          status: { in: ['OPEN', 'ACKNOWLEDGED'] },
+        _count: {
+          select: {
+            members: true,
+            services: true,
+          },
         },
-      }),
-      getCurrentAuthorizationActor(),
-      getCurrentUser(),
-      opsHelpersOn().catch(() => false),
-      getAiPublicStatus().catch(() => null),
-    ]);
+      },
+    }),
+    getUserPermissions(),
+    getCurrentAuthorizationActor(),
+    getCurrentUser(),
+    opsHelpersOn().catch(() => false),
+    getAiPublicStatus().catch(() => null),
+  ]);
 
   if (!team) {
     notFound();
@@ -209,7 +202,15 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
   const canManageNotifications = permissions.isAdmin || isTeamManager;
   const canAssignOwnerAdmin = permissions.isAdmin || isTeamOwner;
 
-  const activeTab = query?.tab || 'overview';
+  const validTabs = new Set([
+    'overview',
+    'members',
+    'services',
+    'incidents',
+    ...(canManageMembers ? ['activity'] : []),
+    'settings',
+  ]);
+  const activeTab = query?.tab && validTabs.has(query.tab) ? query.tab : 'overview';
   const userTimeZone = getUserTimeZone(viewer);
   const canManageAi = hasCapability(actor.role, CAPABILITIES.INTELLIGENCE_MANAGE);
 
@@ -236,6 +237,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
     unassignedActiveCount,
     resolvedLast7dCount,
     activeOnCallShifts,
+    activeIncidentsCount,
   ] = await Promise.all([
     canManageMembers
       ? prisma.user.findMany({
@@ -329,6 +331,12 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
     activeTab === 'overview' && scheduleIds.length > 0
       ? getActiveOnCallShifts(now, { where: { id: { in: scheduleIds } } }).catch(() => [])
       : Promise.resolve([]),
+    prisma.incident.count({
+      where: {
+        ...teamIncidentReadFilter,
+        status: { in: activeStatuses },
+      },
+    }),
   ]);
 
   const existingMemberUserIds = new Set(team.members.map(m => m.userId));
@@ -839,7 +847,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
       />
 
       <TeamDetailTabs
-        defaultTab={query?.tab}
+        defaultTab={activeTab}
         overview={overview}
         members={membersTab}
         services={servicesTab}
@@ -849,6 +857,7 @@ export default async function TeamDetailPage({ params, searchParams }: TeamDetai
         memberCount={team._count.members}
         serviceCount={team._count.services}
         activeIncidentCount={activeIncidentsCount}
+        showActivity={canManageMembers}
       />
     </div>
   );

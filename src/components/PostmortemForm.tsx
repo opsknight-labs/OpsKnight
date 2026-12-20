@@ -176,11 +176,12 @@ export default function PostmortemForm({
   // Parse initial data with proper types
   const parseTimeline = (timeline: unknown): TimelineEvent[] => {
     if (!timeline || !Array.isArray(timeline)) return [];
-    return timeline.map((raw: unknown) => {
+    const fallbackIdPrefix = `postmortem-${initialData?.id ?? incidentId ?? 'draft'}`;
+    return timeline.map((raw: unknown, index: number) => {
       const e = (raw && typeof raw === 'object' ? raw : {}) as Partial<TimelineEvent>;
       return {
-        id: e.id || `event-${Date.now()}-${Math.random()}`,
-        timestamp: e.timestamp || new Date().toISOString(),
+        id: e.id || `${fallbackIdPrefix}-event-${index}`,
+        timestamp: e.timestamp || '',
         type: e.type || 'DETECTION',
         title: e.title || '',
         description: e.description || '',
@@ -283,10 +284,15 @@ export default function PostmortemForm({
       try {
         const result = await upsertPostmortem(targetIncidentId, submitData);
         if (result.success) {
+          setHasLocalChanges(false);
           router.push(`/postmortems/${targetIncidentId}`);
           router.refresh();
         } else {
-          setGeneralError('Failed to save postmortem');
+          setGeneralError(
+            'error' in result && typeof result.error === 'string' && result.error
+              ? result.error
+              : 'Failed to save postmortem'
+          );
         }
       } catch (err: unknown) {
         setGeneralError((err instanceof Error && err.message) || 'Failed to save postmortem');
@@ -296,6 +302,19 @@ export default function PostmortemForm({
 
   const [isDrafting, setIsDrafting] = useState(false);
   const [confirmAutoDraft, setConfirmAutoDraft] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [hasLocalChanges, setHasLocalChanges] = useState(false);
+  const isDirty = (form.formState.isDirty || hasLocalChanges) && !isPending;
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
   // Auto-Draft replaces these fields wholesale, with no undo.
   const hasContentToReplace = () => {
@@ -558,6 +577,21 @@ export default function PostmortemForm({
             void handleAutoDraft();
           }}
           onCancel={() => setConfirmAutoDraft(false)}
+        />
+
+        <ConfirmDialog
+          isOpen={confirmDiscard}
+          title="Discard unsaved postmortem changes?"
+          message="You have unsaved edits on this postmortem. Leaving now will discard your changes."
+          confirmText="Discard changes"
+          cancelText="Keep editing"
+          variant="warning"
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            setHasLocalChanges(false);
+            router.back();
+          }}
+          onCancel={() => setConfirmDiscard(false)}
         />
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
@@ -953,7 +987,10 @@ export default function PostmortemForm({
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => router.back()}
+                    onClick={() => {
+                      if (isDirty) setConfirmDiscard(true);
+                      else router.back();
+                    }}
                     disabled={isPending}
                   >
                     Cancel

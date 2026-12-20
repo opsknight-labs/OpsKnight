@@ -66,9 +66,12 @@ export default function StatusPageSubscribeModal({
       const nodes = dialog.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
-      // Keep visibly focusable candidates; offsetParent filters display:none trees.
+      // Keep visibly focusable candidates; getClientRects filters display:none/hidden subtrees.
       return Array.from(nodes).filter(
-        el => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true'
+        el =>
+          !el.hasAttribute('hidden') &&
+          el.getAttribute('aria-hidden') !== 'true' &&
+          el.getClientRects().length > 0
       );
     };
 

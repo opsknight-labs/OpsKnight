@@ -15,6 +15,7 @@ import {
   Star,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import {
   createDashboardAction,
@@ -74,7 +75,15 @@ function families(metricKeys: string[]) {
   );
 }
 
-function DashboardTile({ dashboard, canManage }: { dashboard: HubDashboard; canManage: boolean }) {
+function DashboardTile({
+  dashboard,
+  canManage,
+  timeZone,
+}: {
+  dashboard: HubDashboard;
+  canManage: boolean;
+  timeZone: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
@@ -195,7 +204,15 @@ function DashboardTile({ dashboard, canManage }: { dashboard: HubDashboard; canM
         </span>
         <span>· {dashboard.widgetCount} widgets</span>
         {!dashboard.mine && dashboard.ownerName && <span>· by {dashboard.ownerName}</span>}
-        <span>· updated {new Date(dashboard.updatedAt).toLocaleDateString()}</span>
+        <span>
+          · updated{' '}
+          {new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+            timeZone,
+          }).format(new Date(dashboard.updatedAt))}
+        </span>
       </p>
     </li>
   );
@@ -206,12 +223,14 @@ export default function DashboardsHub({
   templates,
   canManage,
   aiBuilder,
+  timeZone = 'UTC',
 }: {
   dashboards: HubDashboard[];
   templates: HubTemplate[];
   canManage: boolean;
   /** Whether the AI step of the dashboard builder is available (the keyword fallback always is). */
   aiBuilder: boolean;
+  timeZone?: string;
 }) {
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -277,7 +296,7 @@ export default function DashboardsHub({
           {dashboards.length > 4 && (
             <div className="relative w-full sm:w-64">
               <Search
-                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
                 aria-hidden
               />
               <Input
@@ -285,15 +304,30 @@ export default function DashboardsHub({
                 onChange={event => setQuery(event.target.value)}
                 placeholder="Search dashboards"
                 aria-label="Search dashboards"
-                className="pl-9"
+                className="pl-9 pr-10"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear dashboard search"
+                  className="absolute right-0.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           )}
         </div>
         {mine.length ? (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {mine.map(dashboard => (
-              <DashboardTile key={dashboard.id} dashboard={dashboard} canManage={canManage} />
+              <DashboardTile
+                key={dashboard.id}
+                dashboard={dashboard}
+                canManage={canManage}
+                timeZone={timeZone}
+              />
             ))}
           </ul>
         ) : (
@@ -319,7 +353,12 @@ export default function DashboardsHub({
           </h2>
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {shared.map(dashboard => (
-              <DashboardTile key={dashboard.id} dashboard={dashboard} canManage={canManage} />
+              <DashboardTile
+                key={dashboard.id}
+                dashboard={dashboard}
+                canManage={canManage}
+                timeZone={timeZone}
+              />
             ))}
           </ul>
         </section>

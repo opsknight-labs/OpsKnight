@@ -161,18 +161,45 @@ export default function StatusPageHeader({
 
   useEffect(() => {
     const tick = () => setNow(new Date());
+    let intervalId: number | null = null;
+    const start = () => {
+      if (intervalId !== null || document.visibilityState === 'hidden') return;
+      intervalId = window.setInterval(tick, 1000);
+    };
+    const stop = () => {
+      if (intervalId === null) return;
+      window.clearInterval(intervalId);
+      intervalId = null;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+        start();
+      } else {
+        stop();
+      }
+    };
     tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   useEffect(() => {
-    const nextDeadline =
+    const computeNextDeadline = () =>
       refreshIntervalSeconds != null && refreshIntervalSeconds > 0
         ? Date.now() + refreshIntervalSeconds * 1000
         : null;
-    const id = window.setTimeout(() => setDeadlineMs(nextDeadline), 0);
-    return () => window.clearTimeout(id);
+    const id = window.setTimeout(() => setDeadlineMs(computeNextDeadline()), 0);
+    const onRefreshed = () => setDeadlineMs(computeNextDeadline());
+    window.addEventListener('status-page:refreshed', onRefreshed);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener('status-page:refreshed', onRefreshed);
+    };
   }, [refreshIntervalSeconds, generatedAt]);
 
   const contactHref =

@@ -79,6 +79,7 @@ type ServicesListTableProps = {
   canManageServices: boolean;
   showNoiseControls?: boolean;
   currentSort?: string;
+  hasActiveFilters?: boolean;
   emptyState?: { title: string; description: string };
   pagination?: {
     currentPage: number;
@@ -482,14 +483,12 @@ function ServiceCard({
           )}
         </div>
         {service.description && (
-          <Link href={`/services/${service.id}`} className="block focus-visible:outline-hidden">
-            <TruncatedText
-              as="p"
-              lines={2}
-              text={service.description}
-              className="relative z-10 text-xs text-muted-foreground leading-relaxed"
-            />
-          </Link>
+          <TruncatedText
+            as="p"
+            lines={2}
+            text={service.description}
+            className="text-xs leading-relaxed text-muted-foreground"
+          />
         )}
         {effectiveBadges && (
           <div className="relative z-10 pt-0.5">
@@ -694,6 +693,7 @@ export default function ServicesListTable({
   canManageServices,
   showNoiseControls = false,
   currentSort,
+  hasActiveFilters = false,
   pagination,
   emptyState,
 }: ServicesListTableProps) {
@@ -749,9 +749,22 @@ export default function ServicesListTable({
           title={emptyState?.title ?? 'No services found'}
           description={
             emptyState?.description ??
-            'Try adjusting your search query or filters to find services.'
+            (hasActiveFilters
+              ? 'Try adjusting your search query or filters to find services.'
+              : 'Create a service to configure escalation policies, integrations, and health monitoring.')
           }
           size="md"
+          action={
+            hasActiveFilters ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/services">Clear filters</Link>
+              </Button>
+            ) : canManageServices ? (
+              <Button asChild size="sm">
+                <Link href="/services?create=1">Create first service</Link>
+              </Button>
+            ) : undefined
+          }
         />
       ) : view === 'table' ? (
         <DirectoryTable

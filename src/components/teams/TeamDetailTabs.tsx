@@ -18,6 +18,7 @@ type TeamDetailTabsProps = {
   memberCount?: number;
   serviceCount?: number;
   activeIncidentCount?: number;
+  showActivity?: boolean;
 };
 
 export default function TeamDetailTabs({
@@ -31,6 +32,7 @@ export default function TeamDetailTabs({
   memberCount = 0,
   serviceCount = 0,
   activeIncidentCount = 0,
+  showActivity = true,
 }: TeamDetailTabsProps) {
   const tabItems = [
     {
@@ -56,11 +58,15 @@ export default function TeamDetailTabs({
       icon: <AlertTriangle className="h-3.5 w-3.5" />,
       count: activeIncidentCount > 0 ? activeIncidentCount : undefined,
     },
-    {
-      id: 'activity',
-      label: 'Activity',
-      icon: <Activity className="h-3.5 w-3.5" />,
-    },
+    ...(showActivity
+      ? [
+          {
+            id: 'activity',
+            label: 'Activity',
+            icon: <Activity className="h-3.5 w-3.5" />,
+          },
+        ]
+      : []),
     {
       id: 'settings',
       label: 'Settings',
@@ -82,9 +88,11 @@ export default function TeamDetailTabs({
       <DetailTabContent value="incidents" className="mt-0 space-y-6">
         {incidents}
       </DetailTabContent>
-      <DetailTabContent value="activity" className="mt-0 space-y-6">
-        {activity}
-      </DetailTabContent>
+      {showActivity && (
+        <DetailTabContent value="activity" className="mt-0 space-y-6">
+          {activity}
+        </DetailTabContent>
+      )}
       <DetailTabContent value="settings" className="mt-0 space-y-6">
         {settings}
       </DetailTabContent>

@@ -5,11 +5,12 @@ import { getAiSettings } from '@/lib/intelligence/ai/settings';
 import { opsHelpersOn } from '@/lib/intelligence/helpers/on-demand';
 import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { getCatalogEntry } from '@/lib/reports/catalog';
 import { DASHBOARD_TEMPLATES } from '@/lib/reports/dashboard-templates';
 import { listDashboards } from '@/lib/reports/dashboards';
 import { canSeeAccess } from '@/lib/reports/resolve';
+import { getUserTimeZone } from '@/lib/timezone';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,10 +22,11 @@ export const metadata: Metadata = {
 export default async function DashboardsPage() {
   await requirePageAccess('/reports/dashboards');
   const actor = await getCurrentAuthorizationActor();
-  const [dashboards, ai, helpersOn] = await Promise.all([
+  const [dashboards, ai, helpersOn, user] = await Promise.all([
     listDashboards(actor),
     getAiSettings().catch(() => ({ enabled: false })),
     opsHelpersOn().catch(() => false),
+    getCurrentUser(),
   ]);
   // Offer a ready-made dashboard when most of it would render for this person.
   const templates = DASHBOARD_TEMPLATES.filter(template => {
@@ -50,6 +52,7 @@ export default async function DashboardsPage() {
       }))}
       canManage={actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE)}
       aiBuilder={Boolean(ai.enabled) && helpersOn}
+      timeZone={getUserTimeZone(user ?? undefined)}
     />
   );
 }

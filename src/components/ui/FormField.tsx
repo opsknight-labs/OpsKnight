@@ -1,6 +1,9 @@
 'use client';
 
 import { ReactNode, useId } from 'react';
+import { AlertCircle } from 'lucide-react';
+import { Textarea } from './shadcn/textarea';
+import { cn } from '@/lib/utils';
 import Input from './Input';
 import Select, { SelectOption } from './Select';
 import Switch from './Switch';
@@ -83,6 +86,7 @@ export default function FormField(props: FormFieldProps) {
         fullWidth={fullWidth}
         leftIcon={props.leftIcon}
         rightIcon={props.rightIcon}
+        step={props.step}
         className={props.inputClassName}
         id={id}
       />
@@ -110,97 +114,40 @@ export default function FormField(props: FormFieldProps) {
     const hasError = !!error;
 
     return (
-      <div
-        className={`ui-formfield-wrapper ${fullWidth ? 'ui-formfield-full-width' : ''}`}
-        style={{ width: fullWidth ? '100%' : 'auto' }}
-      >
-        <label
-          htmlFor={id}
-          className="ui-formfield-label"
-          style={{
-            display: 'block',
-            marginBottom: 'var(--spacing-2)',
-            fontSize: 'var(--font-size-sm)',
-            fontWeight: 'var(--font-weight-medium)',
-            color: 'var(--text-primary)',
-          }}
-        >
+      <div className={cn('space-y-2', fullWidth ? 'w-full' : 'w-auto')}>
+        <label htmlFor={id} className="block text-sm font-medium text-foreground">
           {label}
           {required && (
-            <span
-              aria-hidden="true"
-              style={{ color: 'var(--color-error)', marginLeft: 'var(--spacing-1)' }}
-            >
+            <span className="ml-1 text-destructive" aria-hidden="true">
               *
             </span>
           )}
         </label>
-        <textarea
+        <Textarea
           id={id}
           required={required}
           rows={props.rows || 4}
           placeholder={props.placeholder}
           value={props.value}
           onChange={props.onChange}
-          className="ui-formfield-textarea"
-          style={{
-            width: '100%',
-            padding: 'var(--spacing-3) var(--spacing-4)',
-            border: `1px solid ${hasError ? 'var(--color-error, #ef4444)' : 'hsl(var(--ui-border))'}`,
-            borderRadius: 'var(--radius-md)',
-            backgroundColor: 'var(--bg-secondary)',
-            color: 'var(--text-primary)',
-            fontFamily: 'inherit',
-            fontSize: 'var(--font-size-base)',
-            transition: 'all var(--transition-base) var(--ease-out)',
-            resize: 'vertical',
-          }}
-          onFocus={e => {
-            e.currentTarget.style.borderColor = hasError
-              ? 'var(--color-error, #ef4444)'
-              : 'hsl(var(--ui-primary))';
-            e.currentTarget.style.boxShadow = hasError
-              ? '0 0 0 3px rgba(239, 68, 68, 0.15)'
-              : '0 0 0 3px rgba(99, 102, 241, 0.18)';
-          }}
-          onBlur={e => {
-            e.currentTarget.style.borderColor = hasError
-              ? 'var(--color-error, #ef4444)'
-              : 'hsl(var(--ui-border))';
-            e.currentTarget.style.boxShadow = 'none';
-          }}
-          aria-invalid={hasError}
+          aria-invalid={hasError || undefined}
           aria-describedby={error ? `${id}-error` : helperText ? `${id}-helper` : undefined}
+          className={cn(hasError && 'border-destructive focus-visible:ring-destructive')}
         />
         {error && (
-          <div
+          <p
             id={`${id}-error`}
-            className="ui-formfield-error"
-            style={{
-              marginTop: 'var(--spacing-2)',
-              fontSize: 'var(--font-size-sm)',
-              color: 'var(--color-error)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--spacing-1)',
-            }}
+            role="alert"
+            className="flex items-center gap-1 text-sm text-destructive"
           >
-            <span aria-hidden="true">⚠️</span>
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{error}</span>
-          </div>
+          </p>
         )}
         {helperText && !error && (
-          <div
-            id={`${id}-helper`}
-            className="ui-formfield-helper"
-            style={{
-              marginTop: 'var(--spacing-2)',
-              fontSize: 'var(--font-size-sm)',
-              color: 'var(--text-muted)',
-            }}
-          >
+          <p id={`${id}-helper`} className="text-sm text-muted-foreground">
             {helperText}
-          </div>
+          </p>
         )}
       </div>
     );

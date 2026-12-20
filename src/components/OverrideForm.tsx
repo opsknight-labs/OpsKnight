@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, useTransition } from 'react';
+import { useId, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { notify } from '@/lib/toast';
 import {
@@ -43,6 +43,7 @@ export default function OverrideForm({
   memberIds,
 }: OverrideFormProps) {
   const router = useRouter();
+  const baseId = useId();
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<OverrideMode>('replacement');
@@ -87,11 +88,30 @@ export default function OverrideForm({
     setEndTime('');
   };
 
+  const handleSelectResponder = (userId: string) => {
+    setSelectedUserId(userId);
+    if (userId && userId === replacesUserId) {
+      setReplacesUserId('');
+    }
+  };
+
+  const handleSelectReplaced = (userId: string) => {
+    if (userId && userId === selectedUserId) {
+      notify.error('A responder cannot replace themselves.');
+      return;
+    }
+    setReplacesUserId(userId);
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isPending) return;
     if (!selectedUserId) return notify.error('Select the responder taking coverage.');
     if (mode === 'replacement' && !replacesUserId) {
       return notify.error('Select the responder being replaced.');
+    }
+    if (mode === 'replacement' && selectedUserId === replacesUserId) {
+      return notify.error('A responder cannot replace themselves.');
     }
     if (!hasValidRange) {
       return notify.error('Enter a valid schedule-timezone range with end after start.');
@@ -118,7 +138,13 @@ export default function OverrideForm({
   if (!canCreateOverride) return null;
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet
+      open={open}
+      onOpenChange={nextOpen => {
+        if (!nextOpen && isPending) return;
+        setOpen(nextOpen);
+      }}
+    >
       <SheetTrigger asChild>
         <Button className="gap-2">
           <ShieldPlus className="h-4 w-4" />
@@ -163,19 +189,20 @@ export default function OverrideForm({
                 <button
                   key={option.value}
                   type="button"
+                  disabled={isPending}
                   aria-pressed={mode === option.value}
                   onClick={() => {
                     setMode(option.value);
                     if (option.value === 'additive') setReplacesUserId('');
                   }}
                   className={cn(
-                    'rounded-xl border p-4 text-left transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    'rounded-xl border p-4 text-left transition focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60',
                     mode === option.value
                       ? 'border-primary bg-primary/5 ring-1 ring-primary'
                       : 'hover:border-primary/50'
                   )}
                 >
-                  <option.icon className="mb-2 h-5 w-5 text-primary" />
+                  <option.icon className="mb-2 h-5 w-5 text-primary" aria-hidden />
                   <span className="block text-sm font-semibold">{option.title}</span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                     {option.description}
@@ -186,11 +213,12 @@ export default function OverrideForm({
           </fieldset>
 
           <div className="space-y-2">
-            <Label>Responder taking coverage</Label>
+            <Label htmlFor={`${baseId}-responder`}>Responder taking coverage</Label>
             <ResponderCombobox
+              id={`${baseId}-responder`}
               users={users}
               selectedUserId={selectedUserId}
-              onSelect={setSelectedUserId}
+              onSelect={handleSelectResponder}
               label="Select responder"
               className="w-full justify-between"
               disabled={isPending}
@@ -199,11 +227,12 @@ export default function OverrideForm({
 
           {mode === 'replacement' && (
             <div className="space-y-2">
-              <Label>Responder being replaced</Label>
+              <Label htmlFor={`${baseId}-replaces`}>Responder being replaced</Label>
               <ResponderCombobox
+                id={`${baseId}-replaces`}
                 users={replacementCandidates}
                 selectedUserId={replacesUserId}
-                onSelect={setReplacesUserId}
+                onSelect={handleSelectReplaced}
                 label="Select scheduled responder"
                 className="w-full justify-between"
                 disabled={isPending}
@@ -212,14 +241,15 @@ export default function OverrideForm({
           )}
 
           <div className="space-y-3">
-            <Label>Quick duration</Label>
-            <div className="grid grid-cols-4 gap-2">
+            <span className="text-sm font-medium leading-none block">Quick duration</span>
+            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Quick duration">
               {[1, 4, 8, 24].map(hours => (
                 <Button
                   key={hours}
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={isPending}
                   onClick={() => handleQuickDuration(hours)}
                 >
                   {hours}h
@@ -257,6 +287,7 @@ export default function OverrideForm({
 
           {startTime && endTime && (
             <div
+              aria-live="polite"
               className={cn(
                 'rounded-lg border p-3 text-sm',
                 hasValidRange ? 'bg-muted/40' : 'border-destructive/40 bg-destructive/5'
@@ -264,16 +295,23 @@ export default function OverrideForm({
             >
               <div className="flex items-center gap-2 font-medium">
                 {hasValidRange ? (
-                  <Clock className="h-4 w-4" />
+                  <Clock className="h-4 w-4" aria-hidden />
                 ) : (
-                  <AlertCircle className="h-4 w-4 text-destructive" />
+                  <AlertCircle className="h-4 w-4 text-destructive" aria-hidden />
                 )}
                 {hasValidRange ? 'Schedule-timezone preview' : 'Invalid or ambiguous local time'}
               </div>
               {startInstant && endInstant && (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {formatDateTime(startInstant, scheduleTimeZone, { format: 'short' })} →{' '}
-                  {formatDateTime(endInstant, scheduleTimeZone, { format: 'short' })}
+                  {formatDateTime(startInstant, scheduleTimeZone, {
+                    format: 'short',
+                    includeTimeZone: true,
+                  })}{' '}
+                  →{' '}
+                  {formatDateTime(endInstant, scheduleTimeZone, {
+                    format: 'short',
+                    includeTimeZone: true,
+                  })}
                 </p>
               )}
               {hasValidRange && selectedResponder && (
@@ -294,7 +332,7 @@ export default function OverrideForm({
             end={endInstant}
             replacesUserId={mode === 'replacement' && replacesUserId ? replacesUserId : null}
             selectedUserId={selectedUserId}
-            onPick={setSelectedUserId}
+            onPick={handleSelectResponder}
             candidates={users}
           />
 
@@ -313,7 +351,7 @@ export default function OverrideForm({
                 isPending ||
                 !selectedUserId ||
                 !hasValidRange ||
-                (mode === 'replacement' && !replacesUserId)
+                (mode === 'replacement' && (!replacesUserId || replacesUserId === selectedUserId))
               }
             >
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

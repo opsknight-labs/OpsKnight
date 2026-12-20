@@ -681,6 +681,20 @@ ${R} .status-subscribe__check--on {
   color: var(--status-text-strong); font-weight: 600;
 }
 ${R} .status-subscribe__check-input { position: absolute; opacity: 0; inline-size: 0; block-size: 0; pointer-events: none; }
+${R} .status-subscribe__check:has(.status-subscribe__check-input:focus-visible),
+${R} .status-subscribe__check:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+${R} .status-subscribe__check-input:focus-visible + .status-subscribe__check-box {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+${R} .status-subscribe__segbtn:focus-visible,
+${R} .status-subscribe__picker-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 ${R} .status-subscribe__check-box {
   flex: none; inline-size: 1.1rem; block-size: 1.1rem; border-radius: .325rem;
   border: 1.5px solid var(--status-panel-border); background: var(--status-panel-bg);

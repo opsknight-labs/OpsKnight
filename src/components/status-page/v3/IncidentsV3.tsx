@@ -15,12 +15,17 @@ const DESC_CLAMP_AT = 180;
 const RECENT_DISPLAY_DAYS = 14;
 const BUSINESS_FILTER = 'business:';
 
-function formatDuration(t: Translator, start?: string, end?: string): string | null {
+function formatDuration(
+  t: Translator,
+  start?: string,
+  end?: string,
+  nowMs?: number
+): string | null {
   if (!start) return null;
   const s = Date.parse(start);
   if (Number.isNaN(s)) return null;
-  const e = end ? Date.parse(end) : Date.now();
-  if (Number.isNaN(e) || e < s) return null;
+  const e = end ? Date.parse(end) : nowMs;
+  if (e === undefined || Number.isNaN(e) || e < s) return null;
   const mins = Math.max(1, Math.floor((e - s) / 60000));
   const h = Math.floor(mins / 60);
   const d = Math.floor(h / 24);
@@ -140,17 +145,20 @@ function ClampedDesc({ text }: { text: string }) {
 const IncidentCard = memo(function IncidentCard({
   incident,
   timeZone,
+  nowMs,
   postmortemHref,
   permalinkHref,
   defaultOpen = false,
 }: {
   incident: PublicIncident;
   timeZone: string;
+  nowMs: number;
   postmortemHref?: (postmortemId: string) => string;
   permalinkHref?: (incidentId: string) => string;
   defaultOpen?: boolean;
 }) {
   const t = useT();
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const isActive = incident.status === 'OPEN' || incident.status === 'ACKNOWLEDGED';
   const impactToken = incident.publicImpact
     ? statusPresentation(incident.publicImpact as unknown as never).token
@@ -175,7 +183,7 @@ const IncidentCard = memo(function IncidentCard({
     ? formatDateTime(incident.createdAt, timeZone, { format: 'relative' })
     : null;
   const durationLabel = incident.createdAt
-    ? formatDuration(t, incident.createdAt, incident.resolvedAt ?? undefined)
+    ? formatDuration(t, incident.createdAt, incident.resolvedAt ?? undefined, nowMs)
     : null;
 
   const hasService = Boolean(incident.service?.name);
@@ -190,7 +198,8 @@ const IncidentCard = memo(function IncidentCard({
       className={`status-v3-incident-pill${isActive ? ' status-v3-incident-pill--active' : ' status-v3-incident-pill--resolved'}${isRedacted ? ' status-v3-incident-pill--redacted' : ''}`}
       data-status={isActive && impactToken ? impactToken : undefined}
       data-active={isActive ? 'true' : 'false'}
-      open={defaultOpen}
+      open={isOpen}
+      onToggle={event => setIsOpen(event.currentTarget.open)}
     >
       <summary className="status-v3-incident-pill__summary">
         <span className="status-v3-incident-pill__summary-main">
@@ -636,14 +645,16 @@ export default function IncidentsV3({
         </div>
       ) : (
         <div className="status-v3-incidents-inline__list" role="list">
-          {/* Collapsed by default — scannable feed; active + past both start closed */}
+          {/* Active mode opens the top outage by default; historical lists start collapsed */}
           {shownActive.map((incident, index) => (
             <div key={incident.id ?? incident.publicEventId ?? `active-${index}`} role="listitem">
               <IncidentCard
                 incident={incident}
                 timeZone={timeZone}
+                nowMs={nowMs}
                 postmortemHref={postmortemHref}
                 permalinkHref={permalinkHref}
+                defaultOpen={mode === 'active' && index === 0}
               />
             </div>
           ))}
@@ -652,6 +663,7 @@ export default function IncidentsV3({
               <IncidentCard
                 incident={incident}
                 timeZone={timeZone}
+                nowMs={nowMs}
                 postmortemHref={postmortemHref}
                 permalinkHref={permalinkHref}
               />
@@ -703,7 +715,7 @@ export default function IncidentsV3({
           </svg>
         </button>
       )}
-      {showHistory && hiddenOlderCount > 0 && (
+      {showHistory && (
         <button
           type="button"
           className="status-v3-incidents-inline__history-toggle status-v3-incidents-inline__history-toggle--active"

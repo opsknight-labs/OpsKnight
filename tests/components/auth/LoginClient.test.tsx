@@ -151,4 +151,21 @@ describe('desktop login authentication methods', () => {
     expect(alert).not.toHaveTextContent('have been notified');
     expect(alert).toHaveTextContent('Ask an administrator to approve your SSO access');
   });
+
+  it('renders an accessible h1 greeting heading and clears Caps Lock hint on keyup', () => {
+    renderLogin({ ssoEnabled: false, localAuthEnabled: true });
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome');
+
+    const passwordInput = screen.getByPlaceholderText('Enter your password');
+    fireEvent.keyDown(passwordInput, {
+      modifierCapsLock: true,
+    });
+    expect(screen.getByText('Caps Lock is ON')).toBeInTheDocument();
+
+    fireEvent.keyUp(passwordInput, {
+      modifierCapsLock: false,
+    });
+    expect(screen.queryByText('Caps Lock is ON')).not.toBeInTheDocument();
+  });
 });
