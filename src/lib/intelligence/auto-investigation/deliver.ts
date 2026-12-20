@@ -875,6 +875,7 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
             import('@/emails/render'),
             import('@/emails/templates/squire-auto-investigation'),
           ]);
+          const card = briefCard(input);
           const template = await renderEmail(
             SquireAutoInvestigationEmail({
               incidentTitle: input.title.slice(0, 200),
@@ -883,6 +884,17 @@ export async function deliverAutoInvestigation(input: DeliveryInput): Promise<De
                   ? 'summary'
                   : 'investigation'
                 : 'evidence',
+              outcome: !card.concluded
+                ? 'collected'
+                : card.inconclusive
+                  ? 'inconclusive'
+                  : 'concluded',
+              notes: [
+                ...(card.verdictReason ? [`Reason: ${card.verdictReason}`] : []),
+                ...(card.fellBackToBrief
+                  ? ['Full investigation could not complete; showing the evidence brief instead.']
+                  : []),
+              ],
               verdict: templateValues(
                 input,
                 input.answer ? channelSafeInvestigation(input.answer, incidentId) : '',
