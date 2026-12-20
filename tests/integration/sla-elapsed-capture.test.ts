@@ -88,7 +88,14 @@ describeIfRealDB('materialized SLA lifecycle elapsed values', { timeout: 30_000 
     const final = await testPrisma.incident.findUniqueOrThrow({ where: { id: incident.id } });
     expect(final.slaAckElapsedMs).toBe(BigInt(5 * 60_000));
     expect(final.slaFirstAcknowledgedAt).toEqual(firstAckAt);
-    expect(final.slaResolveElapsedMs).toBe(BigInt(finalResolveAt.getTime() - createdAt.getTime()));
+    // Reopen excludes time spent resolved: resolution elapsed sums only the open spans (30m + 30m).
+    expect(final.slaResolveElapsedMs).toBe(
+      BigInt(
+        firstResolveAt.getTime() -
+          createdAt.getTime() +
+          (finalResolveAt.getTime() - reopenAt.getTime())
+      )
+    );
   });
 
   it('preserves first-ACK truth when an old writer tries to clear it', async () => {

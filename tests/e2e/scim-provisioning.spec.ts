@@ -25,7 +25,8 @@ test('SCIM administrator provisions, reviews bindings, rotates credentials and d
   await expect(section.getByLabel('Connection name', { exact: true })).toBeEnabled();
   const name = `Browser SCIM ${info.project.name} ${Date.now()}`;
   await section.getByLabel('Connection name', { exact: true }).fill(name);
-  await section.getByLabel('Provider', { exact: true }).selectOption('ENTRA');
+  await section.getByLabel('Provider', { exact: true }).click();
+  await page.getByRole('option', { name: 'Microsoft Entra', exact: true }).click();
   await section.getByLabel('Save as a new connection', { exact: true }).check();
   await section.getByRole('button', { name: 'Save connection', exact: true }).click();
   await expect(section.getByRole('status').filter({ hasText: 'Connection saved.' })).toBeVisible();

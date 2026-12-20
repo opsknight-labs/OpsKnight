@@ -383,7 +383,7 @@ describe('publishSquireUpdate', () => {
     // Unknown incidents and malformed updates are ignored, never thrown.
     await expect(
       publishSquireUpdate({ incidentId: 'missing', kind: 'SUMMARY', title: 't', markdown: 'm' })
-    ).resolves.toBeUndefined();
+    ).resolves.toBe('suppressed');
     await expect(
       publishSquireUpdate({
         incidentId: off.incident.id,
@@ -391,7 +391,7 @@ describe('publishSquireUpdate', () => {
         title: '',
         markdown: '',
       })
-    ).resolves.toBeUndefined();
+    ).resolves.toBe('suppressed');
   });
 
   it('backs off a rate-limited channel and keeps the update for the next try', async () => {

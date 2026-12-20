@@ -8,7 +8,7 @@ import {
   type BusinessServiceHealth,
 } from '@/lib/business-services/contract';
 import { describeReason } from '@/components/business-service/reasons';
-import { BS_STATUS_META } from '@/components/business-service/HealthBadge';
+import { BS_STATUS_INFO } from '@/lib/business-services/status-meta';
 import { opsHelpersOn, phraseOnDemand, type OnDemandDetail } from './on-demand';
 
 /** Bump when the instruction or the facts change, so cached narratives are not reused. */
@@ -45,7 +45,7 @@ const ago = (from: Date, now: Date) => {
 /** The status and its reasons as plain sentences; the model only rephrases these. */
 export function businessServiceNarrativeFacts(input: BusinessServiceNarrativeInput): string {
   const { health, now } = input;
-  const label = BS_STATUS_META[health.status].label.toLowerCase();
+  const label = BS_STATUS_INFO[health.status].label.toLowerCase();
   const parts = [
     `${input.name}'s status is ${label}${health.since ? `, for ${ago(health.since, now)}` : ''}.`,
   ];

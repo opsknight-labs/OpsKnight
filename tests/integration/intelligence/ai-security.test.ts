@@ -278,6 +278,14 @@ describe('prompt-injection red team', () => {
       'get_slo_status',
       'incident_analytics',
       'get_escalation_policy',
+      // Analytics reads and draft-link preview (never writes).
+      'list_report_metrics',
+      'query_report_metrics',
+      'explain_metric_change',
+      'get_dashboard_data',
+      'list_incidents_behind_metric',
+      'get_business_impact',
+      'prepare_dashboard_change',
       // The operation catalog's lookups: reads run as the person, never a change.
       'find_operations',
       'describe_operation',

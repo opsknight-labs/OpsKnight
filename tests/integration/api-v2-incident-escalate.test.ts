@@ -145,7 +145,8 @@ describe('POST /api/v2/incidents/{id}/escalate', () => {
   it('refuses a role without escalate authority and a key without incidents:write', async () => {
     const { id } = await createTestIncident('REST escalate denied', serviceId, { status: 'OPEN' });
     const user = await credential('USER');
-    expect((await post(user, id, `escalate-${randomUUID()}`)).status).toBe(403);
+    // Users without visibility get 404 (anti-enumeration via v2IncidentResource).
+    expect((await post(user, id, `escalate-${randomUUID()}`)).status).toBe(404);
     const readOnly = await credential('ADMIN', ['incidents:read']);
     expect((await post(readOnly, id, `escalate-${randomUUID()}`)).status).toBe(403);
     expect(await requests(id)).toBe(0);

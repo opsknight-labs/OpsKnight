@@ -1483,7 +1483,7 @@ select.ui-select option {
   input[type='submit'],
   input[type='checkbox'],
   input[type='radio'],
-  select,
+  select:not([aria-hidden='true']),
   [role='button'],
   [role='link'] {
     min-height: 44px;
@@ -1509,7 +1509,7 @@ select.ui-select option {
   /* Better form inputs on mobile */
   input,
   textarea,
-  select {
+  select:not([aria-hidden='true']) {
     font-size: 16px;
     /* Prevents zoom on iOS */
     padding: var(--spacing-4);
@@ -1580,7 +1580,7 @@ select.ui-select option {
       input[type='submit'],
       input[type='checkbox'],
       input[type='radio'],
-      select,
+      select:not([aria-hidden='true']),
       summary,
       [role='button'],
       [role='link'],

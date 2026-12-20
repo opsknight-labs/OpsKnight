@@ -1,6 +1,6 @@
 /* eslint-disable security/detect-object-injection -- lookups are keyed by typed enum values (status, tier, urgency), never request input */
 import type { BsStatus, ImpactReason } from '@/lib/business-services/contract';
-import { BS_STATUS_META } from './HealthBadge';
+import { BS_STATUS_INFO } from '@/lib/business-services/status-meta';
 
 export type ReasonNames = {
   services: ReadonlyMap<string, string>;
@@ -21,7 +21,7 @@ export function describeReason(reason: ImpactReason, names: ReasonNames): string
     case 'DEPENDENCY':
       return `${service(reason.viaServiceId)} depends on ${names.services.get(reason.serviceId) ?? 'a service'}, which has an open incident.`;
     case 'NESTED':
-      return `${names.businessServices.get(reason.childBusinessServiceId) ?? 'A supporting business service'} is ${BS_STATUS_META[reason.status].label.toLowerCase()}.`;
+      return `${names.businessServices.get(reason.childBusinessServiceId) ?? 'A supporting business service'} is ${BS_STATUS_INFO[reason.status].label.toLowerCase()}.`;
     case 'MANUAL':
       return 'A responder marked an incident as impacting this business service.';
     case 'MAINTENANCE':
@@ -43,7 +43,7 @@ export function memberStatuses(reasons: readonly ImpactReason[]): Map<string, Bs
           : null;
     if (!serviceId) continue;
     const current = statuses.get(serviceId);
-    if (!current || BS_STATUS_META[reason.status].rank > BS_STATUS_META[current].rank) {
+    if (!current || BS_STATUS_INFO[reason.status].rank > BS_STATUS_INFO[current].rank) {
       statuses.set(serviceId, reason.status);
     }
   }

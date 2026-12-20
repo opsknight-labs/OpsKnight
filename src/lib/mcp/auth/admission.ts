@@ -49,37 +49,64 @@ export async function acquireMcpOAuthSlot(
 
 /** Bad bearer tokens allowed per peer per minute on /mcp before refusing without a lookup. */
 export const MCP_BAD_TOKEN_LIMIT = 30;
-const BAD_TOKEN_PEERS_MAX = 10000;
-let badTokenWindow = 0;
-const badTokenPeers = new Map<string, number>();
+const BAD_TOKEN_WINDOW_MS = 60_000;
+const BAD_TOKEN_PEERS_MAX = 10_000;
+const badTokenPeers = new Map<string, number[]>();
 const badTokenPeer = (request: Request) => {
   const ip = getClientIp(request);
   // An unknown peer is never limited here (fail open): the per-grant quota still applies.
   return ip === '0.0.0.0' ? null : ip;
 };
-const currentBadTokenWindow = () => {
-  const window = Math.floor(Date.now() / 60000);
-  if (window !== badTokenWindow) {
-    badTokenWindow = window;
-    badTokenPeers.clear();
+const prunePeerFailures = (peer: string, now: number): number[] | null => {
+  const timestamps = badTokenPeers.get(peer);
+  if (!timestamps) return null;
+  const cutoff = now - BAD_TOKEN_WINDOW_MS;
+  let firstValid = 0;
+  while (firstValid < timestamps.length && (timestamps.at(firstValid) ?? Infinity) <= cutoff)
+    firstValid += 1;
+  if (firstValid === timestamps.length) {
+    badTokenPeers.delete(peer);
+    return null;
   }
+  if (firstValid > 0) timestamps.splice(0, firstValid);
+  return timestamps;
+};
+const evictOldestOrExpiredPeer = (now: number) => {
+  const cutoff = now - BAD_TOKEN_WINDOW_MS;
+  for (const [key, timestamps] of badTokenPeers) {
+    if (!timestamps.length || timestamps[timestamps.length - 1]! <= cutoff) {
+      badTokenPeers.delete(key);
+      if (badTokenPeers.size < BAD_TOKEN_PEERS_MAX) return;
+    }
+  }
+  // Map preserves insertion order; delete the oldest tracked peer so new abusers stay bounded.
+  const oldest = badTokenPeers.keys().next().value;
+  if (oldest !== undefined) badTokenPeers.delete(oldest);
 };
 
 /** Refuse a peer that keeps presenting invalid credentials, before any database work. */
 export function admitMcpBearer(request: Request) {
   const peer = badTokenPeer(request);
   if (!peer) return;
-  currentBadTokenWindow();
-  requireMcp((badTokenPeers.get(peer) ?? 0) < MCP_BAD_TOKEN_LIMIT, 'MCP_RATE_LIMITED', 429);
+  const failures = prunePeerFailures(peer, Date.now());
+  requireMcp((failures?.length ?? 0) < MCP_BAD_TOKEN_LIMIT, 'MCP_RATE_LIMITED', 429);
 }
 
 /** Count one failed bearer authentication against the peer. In memory, per process. */
 export function recordMcpBearerFailure(request: Request) {
   const peer = badTokenPeer(request);
   if (!peer) return;
-  currentBadTokenWindow();
-  if (!badTokenPeers.has(peer) && badTokenPeers.size >= BAD_TOKEN_PEERS_MAX) return;
-  badTokenPeers.set(peer, (badTokenPeers.get(peer) ?? 0) + 1);
+  const now = Date.now();
+  const existing = prunePeerFailures(peer, now);
+  if (existing) {
+    if (existing.length < MCP_BAD_TOKEN_LIMIT) existing.push(now);
+    // Refresh insertion order so active offenders are evicted last.
+    badTokenPeers.delete(peer);
+    badTokenPeers.set(peer, existing);
+    return;
+  }
+  if (badTokenPeers.size >= BAD_TOKEN_PEERS_MAX) evictOldestOrExpiredPeer(now);
+  badTokenPeers.set(peer, [now]);
 }
 
 export function resetMcpAdmissionForTests() {

@@ -11,11 +11,16 @@ import {
   Paragraph,
 } from '../components';
 
-const OUTCOME_LABEL = {
-  collected: 'Evidence collected',
-  inconclusive: 'Inconclusive',
-  concluded: 'Likely causes',
-} as const;
+function outcomeLabel(outcome: 'collected' | 'inconclusive' | 'concluded'): string {
+  switch (outcome) {
+    case 'collected':
+      return 'Evidence collected';
+    case 'inconclusive':
+      return 'Inconclusive';
+    case 'concluded':
+      return 'Likely causes';
+  }
+}
 
 export type SquireAutoInvestigationEmailProps = {
   incidentTitle: string;
@@ -56,8 +61,7 @@ export function SquireAutoInvestigationEmail({
     >
       <HeaderBand tone={tone} eyebrow="Auto-investigation" title={label} subtitle={incidentTitle} />
       <Content>
-        {/* eslint-disable-next-line security/detect-object-injection -- outcome is a closed union */}
-        <Badge tone={tone}>{OUTCOME_LABEL[outcome]}</Badge>
+        <Badge tone={tone}>{outcomeLabel(outcome)}</Badge>
         <Heading>{incidentTitle}</Heading>
         {verdict.length > 0 && (
           <Callout tone={tone} surface="muted" title="Verdict" preformatted>

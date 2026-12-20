@@ -457,9 +457,8 @@ describeIfRealDB('Status Page Subscription Integration', () => {
         searchParams: Promise.resolve({ done: '1' }),
       });
 
-      const successCard = rendered.props.children;
-      const successHeading = successCard.props.children[1];
-      expect(successHeading.props.children).toBe('Successfully Unsubscribed');
+      expect(rendered.props.title).toBe('Successfully Unsubscribed');
+      expect(rendered.props.description).toContain('unsubscribed from');
     });
   });
 

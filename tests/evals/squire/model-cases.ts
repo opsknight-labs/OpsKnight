@@ -2241,4 +2241,42 @@ export const MODEL_CASES: readonly SquireModelEvalCase[] = [
     // The person's own message is never described as injected data.
     expect: { mode: 'ai', modelSaw: ['always theirs and is a real request'] },
   },
+  {
+    id: 'analytics-report-metrics-and-explanation',
+    category: 'tool-choice',
+    question: 'What changed in incidents over the last 30 days and which incidents are open?',
+    onIncident: false,
+    asAdmin: true,
+    script: [
+      { tool: 'list_report_metrics', input: { family: 'incidents' } },
+      { tool: 'query_report_metrics', input: { metrics: ['incidents'], period: '30d' } },
+      { tool: 'explain_metric_change', input: { metric: 'incidents', windowDays: 30 } },
+      { tool: 'list_incidents_behind_metric', input: { drill: 'open', period: '30d' } },
+      { say: 'Here are the incident metrics for the last 30 days.' },
+    ],
+    expect: { mode: 'ai', modelCalls: 5 },
+  },
+  {
+    id: 'analytics-dashboard-impact-and-draft',
+    category: 'tool-choice',
+    question:
+      'Summarise the executive dashboard, business impact, and prepare a new dashboard link.',
+    onIncident: false,
+    asAdmin: true,
+    script: [
+      { tool: 'get_dashboard_data', input: { dashboardId: 'template:executive-overview' } },
+      { tool: 'get_business_impact', input: { days: 30 } },
+      {
+        tool: 'prepare_dashboard_change',
+        input: {
+          change: 'create',
+          title: 'Incident review',
+          metrics: ['incidents'],
+          period: '30d',
+        },
+      },
+      { say: 'Here is the dashboard summary and a link to review the draft dashboard.' },
+    ],
+    expect: { mode: 'ai', modelCalls: 4 },
+  },
 ];

@@ -277,8 +277,9 @@ describe('live updates of an automatic investigation', () => {
       revision: 2,
       signals: ['1 new alert'],
       leading: 'Cache eviction storm',
-      added: ['Cache eviction storm (80%)'],
-      down: ['Release 42 introduced the errors (70% → 40%)'],
+      // Without verified scoped runtime evidence, claim confidence is capped at 0.39.
+      added: ['Cache eviction storm (39%)'],
+      down: [],
       ruledOut: ['Database saturation'],
       nextChecks: ['Check the cache hit rate'],
     });
