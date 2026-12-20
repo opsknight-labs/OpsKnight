@@ -694,7 +694,7 @@ describe('PostgreSQL ingestion durability', () => {
     ).toBe(ids.length);
   });
 
-  it('settles dispatch planning failures into the protected retry generation', async () => {
+  it('fails closed without retrying malformed dispatch planning payloads', async () => {
     const incident = await prisma.incident.create({ data: { title: 'Dispatch retry', serviceId } });
     const at = new Date();
     const parent = await prisma.backgroundJob.create({
@@ -717,10 +717,9 @@ describe('PostgreSQL ingestion durability', () => {
       },
     });
     expect(await processJob(parent)).toBe(false);
-    const retry = await prisma.backgroundJob.findUniqueOrThrow({ where: { id: parent.id } });
-    expect(retry.status).toBe('PENDING_V2');
-    expect(retry.claimToken).toBeNull();
-    expect(retry.scheduledAt.getTime()).toBeGreaterThan(at.getTime());
+    const failed = await prisma.backgroundJob.findUniqueOrThrow({ where: { id: parent.id } });
+    expect(failed.status).toBe('FAILED');
+    expect(failed.claimToken).toBeNull();
     expect(
       await prisma.backgroundJob.count({ where: { id: { startsWith: `${parent.id}:` } } })
     ).toBe(0);

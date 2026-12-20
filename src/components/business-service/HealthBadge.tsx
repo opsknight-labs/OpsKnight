@@ -12,18 +12,19 @@ import type { BusinessServiceLifecycle, BusinessServiceTier } from '@prisma/clie
 import { RelativeTime } from '@/components/patterns';
 import { toneClasses, type ToneKey } from '@/components/patterns/status-tone';
 import type { BsStatus } from '@/lib/business-services/contract';
+import { BS_STATUS_INFO } from '@/lib/business-services/status-meta';
 import { cn } from '@/lib/utils';
 
 type StatusMeta = { label: string; tone: ToneKey; icon: LucideIcon; rank: number };
 
 /** One business-service status vocabulary for catalog, overview, dashboard and mobile. */
 export const BS_STATUS_META: Readonly<Record<BsStatus, StatusMeta>> = {
-  OPERATIONAL: { label: 'Operational', tone: 'ok', icon: CheckCircle2, rank: 0 },
-  UNKNOWN: { label: 'Unknown', tone: 'neutral', icon: CircleHelp, rank: 1 },
-  MAINTENANCE: { label: 'Maintenance', tone: 'info', icon: Wrench, rank: 2 },
-  DEGRADED: { label: 'Degraded', tone: 'elevated', icon: TriangleAlert, rank: 3 },
-  PARTIAL_OUTAGE: { label: 'Partial outage', tone: 'orange', icon: CircleAlert, rank: 4 },
-  MAJOR_OUTAGE: { label: 'Major outage', tone: 'critical', icon: OctagonX, rank: 5 },
+  OPERATIONAL: { ...BS_STATUS_INFO.OPERATIONAL, icon: CheckCircle2 },
+  UNKNOWN: { ...BS_STATUS_INFO.UNKNOWN, icon: CircleHelp },
+  MAINTENANCE: { ...BS_STATUS_INFO.MAINTENANCE, icon: Wrench },
+  DEGRADED: { ...BS_STATUS_INFO.DEGRADED, icon: TriangleAlert },
+  PARTIAL_OUTAGE: { ...BS_STATUS_INFO.PARTIAL_OUTAGE, icon: CircleAlert },
+  MAJOR_OUTAGE: { ...BS_STATUS_INFO.MAJOR_OUTAGE, icon: OctagonX },
 };
 
 /** Worst first (highest rank). Ties keep the caller's order (Array.prototype.sort is stable). */

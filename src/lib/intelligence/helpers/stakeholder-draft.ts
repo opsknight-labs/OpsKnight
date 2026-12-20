@@ -9,7 +9,7 @@ import { resolveIncidentResourceForActor } from '@/lib/access/incident-relations
 import { impactedBusinessServicesForIncident } from '@/lib/business-services/commands';
 import type { BsStatus } from '@/lib/business-services/contract';
 import type { STAKEHOLDER_UPDATE_PHASES } from '@/lib/business-services/stakeholder-comms';
-import { BS_STATUS_META } from '@/components/business-service/HealthBadge';
+import { BS_STATUS_INFO } from '@/lib/business-services/status-meta';
 import { neutralizeInstructions } from '../ai/redact';
 import { opsHelpersOn, phraseOnDemand } from './on-demand';
 
@@ -41,7 +41,7 @@ const since = (from: Date, now: Date) => {
 /** The facts the model drafts from; the template is neutralised because a person may have typed anything. */
 export function stakeholderDraftFacts(input: StakeholderDraftInput): string {
   const services = input.impacted.slice(0, 10).map(service => {
-    const status = service.status ? BS_STATUS_META[service.status].label.toLowerCase() : null;
+    const status = service.status ? BS_STATUS_INFO[service.status].label.toLowerCase() : null;
     const state = service.active ? 'still affected' : 'no longer affected';
     return `${service.name} (${status ? `${status}, ` : ''}${state})`;
   });

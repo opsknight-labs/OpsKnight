@@ -228,11 +228,13 @@ export default async function SystemSettingsPage() {
   );
 
   const ssoTab = (
-    <AuthenticationSettingsLoader
-      callbackUrl={ssoCallbackUrl}
-      testCallbackUrl={`${authOrigin.origin}/api/auth/oidc/test/callback`}
-      scimSection={<ScimIntegrationSummary {...scimConfig} tenantUrl={scimTenantUrl} />}
-    />
+    <section aria-label="SSO / Authentication">
+      <AuthenticationSettingsLoader
+        callbackUrl={ssoCallbackUrl}
+        testCallbackUrl={`${authOrigin.origin}/api/auth/oidc/test/callback`}
+        scimSection={<ScimIntegrationSummary {...scimConfig} tenantUrl={scimTenantUrl} />}
+      />
+    </section>
   );
 
   const scimTab = (
