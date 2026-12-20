@@ -87,7 +87,19 @@ export async function smokeAgentFleet(
             executionPublicKey: enrollment.executionPublicKey,
             policyPath: '../../agent/policy.container.json',
           });
-          await script(commands[platform], `${enrollment.token}\n${nodeId}\n`, env);
+          const applyLine = 'kubectl apply -k "$agent_setup_dir"';
+          let command = commands[platform];
+          if (platform === 'kustomize') {
+            if (!command.includes(applyLine)) {
+              throw new Error('Expected generated kustomize command to apply "$agent_setup_dir".');
+            }
+            // The local Kind image is loaded into the cluster and cannot be pulled from a registry.
+            command = command.replace(
+              applyLine,
+              `sed -i.bak 's/imagePullPolicy: Always/imagePullPolicy: IfNotPresent/' "$agent_setup_dir/deployment.yaml" && rm -f "$agent_setup_dir/deployment.yaml.bak" && grep -q 'imagePullPolicy: IfNotPresent' "$agent_setup_dir/deployment.yaml"\n${applyLine}`
+            );
+          }
+          await script(command, `${enrollment.token}\n${nodeId}\n`, env);
         }
         await until(
           async () =>
