@@ -27,6 +27,7 @@ export default function SchedulesList({
   canSchedule = false,
   dashboards = [],
   people = [],
+  timeZone = 'UTC',
 }: {
   schedules: Row[];
   views: Array<{ id: string; name: string; query: string }>;
@@ -35,7 +36,14 @@ export default function SchedulesList({
   canSchedule?: boolean;
   dashboards?: Array<{ id: string; name: string }>;
   people?: Array<{ id: string; name: string }>;
+  timeZone?: string;
 }) {
+  const formatTimestamp = (iso: string) =>
+    new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone,
+    }).format(new Date(iso));
   const router = useRouter();
   const [pending, start] = useTransition();
   const [confirm, confirmDialog] = useConfirm();
@@ -223,13 +231,17 @@ export default function SchedulesList({
                       </span>
                     )}
                     <span>
-                      {schedule.enabled
-                        ? `Next ${new Date(schedule.nextRunAt).toLocaleString()}`
-                        : 'Paused'}
+                      {schedule.enabled ? (
+                        `Next ${formatTimestamp(schedule.nextRunAt)}`
+                      ) : (
+                        <span className="inline-flex items-center rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0 text-2xs font-medium text-amber-700 dark:text-amber-300">
+                          Paused
+                        </span>
+                      )}
                     </span>
                     {schedule.lastRunAt && (
                       <span>
-                        Last {new Date(schedule.lastRunAt).toLocaleString()} ·{' '}
+                        Last {formatTimestamp(schedule.lastRunAt)} ·{' '}
                         {schedule.lastStatus === 'FAILED'
                           ? 'failed'
                           : schedule.lastStatus === 'SKIPPED'
@@ -264,6 +276,7 @@ export default function SchedulesList({
                       size="sm"
                       variant="ghost"
                       disabled={pending}
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       onClick={() => {
                         void confirm({
                           title: 'Delete this schedule?',

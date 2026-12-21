@@ -69,6 +69,18 @@ export default function LayerEditSheet({
     return `${hours} hour rotation`;
   }, [rotationDuration]);
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && isPending) return;
+    if (nextOpen) {
+      setRotationDuration(layer.rotationLengthHours.toString());
+      setShiftDuration(layer.shiftLengthHours?.toString() || '');
+      setSelectedDays(layer.restrictions?.daysOfWeek || []);
+      setStartHour(layer.restrictions?.startHour?.toString() || '');
+      setEndHour(layer.restrictions?.endHour?.toString() || '');
+    }
+    onOpenChange(nextOpen);
+  };
+
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
@@ -94,7 +106,7 @@ export default function LayerEditSheet({
   const hasRestrictions = selectedDays.length > 0 || Boolean(startHour) || Boolean(endHour);
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
         <SheetHeader className="border-b px-6 py-5 pr-12">
           <div className="flex items-center gap-3">
@@ -167,7 +179,7 @@ export default function LayerEditSheet({
               type="button"
               variant="outline"
               className="h-10 flex-1"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
               disabled={isPending}
             >
               Cancel

@@ -2,7 +2,8 @@
 
 import { useTransition } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePendingQueryParams } from '@/hooks/usePendingQueryParams';
 import { Button } from '@/components/ui/shadcn/button';
 import { AlertTriangle, CheckCircle2, ChevronRight, SearchX, Server, Users } from 'lucide-react';
 import {
@@ -220,33 +221,37 @@ export default function TeamDirectoryList({
   currentStatus = 'all',
 }: TeamDirectoryListProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const { searchParams, buildQuery, resetPendingQuery } = usePendingQueryParams();
   const [isPending, startTransition] = useTransition();
   const [view, setView] = useDirectoryView('teams');
   const columnVisibility = useDirectoryColumns('teams', columns);
 
   const updateFilters = (newParams: { q?: string; status?: string }) => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (newParams.q !== undefined) {
-      // Keep the raw text so a trailing space survives the debounce; the page trims it.
-      if (newParams.q.trim()) params.set('q', newParams.q);
-      else params.delete('q');
-      params.delete('search');
-    }
-    if (newParams.status !== undefined) {
-      if (newParams.status && newParams.status !== 'all') params.set('status', newParams.status);
-      else params.delete('status');
-    }
-    params.delete('page');
-    const qs = params.toString();
+    const { prevQuery, nextQuery } = buildQuery(params => {
+      if (newParams.q !== undefined) {
+        // Keep the raw text so a trailing space survives the debounce; the page trims it.
+        if (newParams.q.trim()) params.set('q', newParams.q);
+        else params.delete('q');
+        params.delete('search');
+      }
+      if (newParams.status !== undefined) {
+        if (newParams.status && newParams.status !== 'all') params.set('status', newParams.status);
+        else params.delete('status');
+      }
+      params.delete('page');
+    });
+    if (nextQuery === prevQuery) return;
     startTransition(() => {
-      router.push(qs ? `/teams?${qs}` : '/teams');
+      router.push(nextQuery ? `/teams?${nextQuery}` : '/teams');
     });
   };
 
   const toggleStatus = (value: string) =>
     updateFilters({ status: currentStatus === value ? 'all' : value });
-  const clearFilters = () => updateFilters({ q: '', status: 'all' });
+  const clearFilters = () => {
+    resetPendingQuery();
+    startTransition(() => router.push('/teams'));
+  };
 
   const totalCount = filterCounts?.total ?? pagination?.totalItems ?? teams.length;
   const configuredCount = filterCounts?.configured ?? 0;

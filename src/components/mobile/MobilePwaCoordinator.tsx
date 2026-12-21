@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   flushQueuedRequests,
@@ -69,6 +69,23 @@ const EMPTY_QUEUE: QueueSummary = {
   AUTH_REQUIRED: 0,
 };
 
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+
+function getOnlineSnapshot() {
+  return navigator.onLine;
+}
+
+function getServerOnlineSnapshot() {
+  return true;
+}
+
 async function readyServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
   try {
@@ -91,12 +108,19 @@ export default function MobilePwaCoordinator({
   authGeneration: string;
 }) {
   const router = useRouter();
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineSnapshot,
+    getServerOnlineSnapshot
+  );
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [dismissedUpdate, setDismissedUpdate] = useState(false);
   const [queue, setQueue] = useState<QueueSummary>(EMPTY_QUEUE);
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const applyingUpdateRef = useRef(false);
+  const updateTimeoutRef = useRef<number | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const lastSessionHeartbeatAt = useRef(0);
   // The in-flight guard lives in a ref so requestSync stays stable; with `syncing` in its
@@ -210,6 +234,10 @@ export default function MobilePwaCoordinator({
     let reloading = false;
     let knownRegistration: ServiceWorkerRegistration | null = null;
     const onControllerChange = () => {
+      if (updateTimeoutRef.current !== null) {
+        window.clearTimeout(updateTimeoutRef.current);
+        updateTimeoutRef.current = null;
+      }
       if (!applyingUpdateRef.current) return;
       if (reloading) return;
       reloading = true;
@@ -224,6 +252,7 @@ export default function MobilePwaCoordinator({
         registration?.active?.postMessage?.({ type: 'SET_ACTIVE_PRINCIPAL', ...principal });
         if (registration?.waiting && navigator.serviceWorker.controller) {
           setWaitingWorker(registration.waiting);
+          setDismissedUpdate(false);
         }
         registration?.addEventListener?.('updatefound', () => {
           const installing = registration.installing;
@@ -235,6 +264,7 @@ export default function MobilePwaCoordinator({
               navigator.serviceWorker.controller
             ) {
               setWaitingWorker(registration.waiting);
+              setDismissedUpdate(false);
               setApplyingUpdate(false);
             }
           });
@@ -258,6 +288,7 @@ export default function MobilePwaCoordinator({
           await registration.update();
           if (registration.waiting && navigator.serviceWorker.controller) {
             setWaitingWorker(registration.waiting);
+            setDismissedUpdate(false);
             setApplyingUpdate(false);
           }
         } catch (error) {
@@ -278,6 +309,10 @@ export default function MobilePwaCoordinator({
 
     return () => {
       cancelled = true;
+      if (updateTimeoutRef.current !== null) {
+        window.clearTimeout(updateTimeoutRef.current);
+        updateTimeoutRef.current = null;
+      }
       window.removeEventListener('opsknight:offline-queue-changed', queueChanged);
       window.removeEventListener('online', online);
       document.removeEventListener('visibilitychange', visibility);
@@ -302,12 +337,17 @@ export default function MobilePwaCoordinator({
   const applyUpdate = () => {
     if (!waitingWorker || applyingUpdate) return;
     setUpdateError(null);
+    if (updateTimeoutRef.current !== null) {
+      window.clearTimeout(updateTimeoutRef.current);
+      updateTimeoutRef.current = null;
+    }
     try {
       applyingUpdateRef.current = true;
       waitingWorker.postMessage({ type: 'SKIP_WAITING' });
       void activateWaitingWorker;
       setApplyingUpdate(true);
-      setTimeout(() => {
+      updateTimeoutRef.current = window.setTimeout(() => {
+        updateTimeoutRef.current = null;
         applyingUpdateRef.current = false;
         setApplyingUpdate(false);
         setUpdateError('Update activation timed out. Tap Reload to retry.');
@@ -327,7 +367,7 @@ export default function MobilePwaCoordinator({
 
   return (
     <div className="mobile-pwa-coordinator" aria-live="polite" aria-atomic="true">
-      {waitingWorker ? (
+      {waitingWorker && !dismissedUpdate ? (
         <div className="mobile-pwa-notice" role="status">
           <div>
             <strong>OpsKnight update ready</strong>
@@ -337,9 +377,18 @@ export default function MobilePwaCoordinator({
                 : 'Your current workflow stays open until you choose to activate the update.'}
             </span>
           </div>
-          <button type="button" onClick={applyUpdate} disabled={applyingUpdate}>
-            {applyingUpdate ? 'Applying…' : 'Reload'}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDismissedUpdate(true)}
+              aria-label="Dismiss update notification"
+            >
+              Later
+            </button>
+            <button type="button" onClick={applyUpdate} disabled={applyingUpdate}>
+              {applyingUpdate ? 'Applying…' : 'Reload'}
+            </button>
+          </div>
         </div>
       ) : null}
       {hasQueueNotice ? (
@@ -360,7 +409,7 @@ export default function MobilePwaCoordinator({
                         : `${pending} action${pending === 1 ? '' : 's'} queued and not yet confirmed.`}
             </span>
           </div>
-          {(pending > 0 || syncError) && typeof navigator !== 'undefined' && navigator.onLine ? (
+          {(pending > 0 || syncError) && isOnline ? (
             <button type="button" onClick={() => void requestSync()} disabled={syncing}>
               {syncing ? 'Syncing…' : 'Retry'}
             </button>

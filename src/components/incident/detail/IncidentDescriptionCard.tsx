@@ -16,6 +16,7 @@ import CopyButton from '@/components/common/CopyButton';
 import type { ReadablePayload } from '@/lib/payload-reader/types';
 import ReadablePayloadView from './ReadablePayloadView';
 import { FileText, Edit2, Check, X, Loader2, ChevronDown, ChevronUp, Code2 } from 'lucide-react';
+import { notify } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 
 type IncidentDescriptionCardProps = {
@@ -494,6 +495,7 @@ export function IncidentDescriptionCard({
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [editedText, setEditedText] = useState(description || '');
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isExpanded, setIsExpanded] = useState(false);
   const [showPayload, setShowPayload] = useState(false);
@@ -503,7 +505,9 @@ export function IncidentDescriptionCard({
   const structured = Boolean(readable && !['text', 'markdown'].includes(readable.format));
   const collapsible = Boolean(wholeJson) || structured;
   const isLong =
-    !wholeJson && (rawDescription.split('\n').length > 18 || rawDescription.length > 1200);
+    !clamp &&
+    !wholeJson &&
+    (rawDescription.split('\n').length > 18 || rawDescription.length > 1200);
 
   const parsedContent = useMemo(() => {
     if (!rawDescription) return null;
@@ -511,17 +515,26 @@ export function IncidentDescriptionCard({
   }, [rawDescription]);
 
   const handleSave = () => {
+    setSaveError(null);
     startTransition(async () => {
-      if (onUpdateDescription) {
-        await onUpdateDescription(editedText);
+      try {
+        if (onUpdateDescription) {
+          await onUpdateDescription(editedText);
+        }
+        setIsEditing(false);
+        router.refresh();
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Failed to save incident description.';
+        setSaveError(message);
+        notify.error(message);
       }
-      setIsEditing(false);
-      router.refresh();
     });
   };
 
   const handleCancel = () => {
     setEditedText(description || '');
+    setSaveError(null);
     setIsEditing(false);
   };
 
@@ -559,9 +572,10 @@ export function IncidentDescriptionCard({
               size="sm"
               onClick={() => {
                 setEditedText(description || '');
+                setSaveError(null);
                 setIsEditing(true);
               }}
-              className="h-6 px-2 gap-1 text-[11px] font-medium"
+              className="h-6 px-2 gap-1 text-xs font-medium"
             >
               <Edit2 className="h-3 w-3" />
               <span>Edit</span>
@@ -583,6 +597,7 @@ export function IncidentDescriptionCard({
             {isEditing ? (
               <div className="space-y-2.5">
                 <Textarea
+                  aria-label="Incident description"
                   value={editedText}
                   onChange={e => setEditedText(e.target.value)}
                   placeholder="Add incident diagnostic notes, customer impact, or context... (Markdown, JSON, logs supported)"
@@ -590,8 +605,13 @@ export function IncidentDescriptionCard({
                   className="w-full text-xs font-mono leading-relaxed resize-y border-border focus-visible:ring-1 focus-visible:ring-primary bg-background text-foreground"
                   disabled={isPending}
                 />
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] text-muted-foreground">
+                {saveError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {saveError}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="text-xs text-muted-foreground">
                     Tip: Markdown, JSON payloads, code blocks (<code>```</code>), and key: value
                     pairs are supported.
                   </span>

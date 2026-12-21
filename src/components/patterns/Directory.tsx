@@ -248,6 +248,7 @@ function SegmentedToggle<V extends string>({
 export function DirectoryColumnsMenu({ items, hidden, onToggle }: DirectoryColumnVisibility) {
   const hideable = items.filter((column, index) => index > 0 && column.hideable);
   if (hideable.length === 0) return null;
+  const hiddenCount = hideable.filter(c => hidden.has(c.id)).length;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -258,9 +259,9 @@ export function DirectoryColumnsMenu({ items, hidden, onToggle }: DirectoryColum
         >
           <Columns3 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
           Columns
-          {hidden.size > 0 && (
+          {hiddenCount > 0 && (
             <span className="tabular-nums text-muted-foreground">
-              {hideable.length - hideable.filter(c => hidden.has(c.id)).length}/{hideable.length}
+              {hideable.length - hiddenCount}/{hideable.length}
             </span>
           )}
         </Button>
@@ -783,7 +784,7 @@ export function DirectoryTable<T>({
                             onClick={() => onInspect(row)}
                             aria-label={inspectLabel?.(row) ?? 'Quick inspect'}
                             title="Quick inspect (o)"
-                            className="h-7 w-7 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
+                            className="h-7 w-7 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 [@media(hover:none)_and_(pointer:coarse)]:min-w-11 [@media(hover:none)_and_(pointer:coarse)]:opacity-100 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100"
                           >
                             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                           </Button>

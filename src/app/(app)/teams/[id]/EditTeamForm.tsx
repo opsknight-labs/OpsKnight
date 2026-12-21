@@ -52,6 +52,15 @@ export default function EditTeamForm({
   const [description, setDescription] = useState(team.description || '');
   const [teamLeadId, setTeamLeadId] = useState(team.teamLeadId || '');
 
+  const snapshot = `${team.id}\0${team.name}\0${team.description || ''}\0${team.teamLeadId || ''}`;
+  const [syncedSnapshot, setSyncedSnapshot] = useState(snapshot);
+  if (syncedSnapshot !== snapshot) {
+    setSyncedSnapshot(snapshot);
+    setName(team.name);
+    setDescription(team.description || '');
+    setTeamLeadId(team.teamLeadId || '');
+  }
+
   const isDirty =
     name !== team.name ||
     description !== (team.description || '') ||

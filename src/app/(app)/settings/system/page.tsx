@@ -39,6 +39,7 @@ import ScimSettingsSection from '@/components/settings/ScimSettingsSection';
 import { getScimConfig } from '@/lib/scim';
 import ScimIntegrationSummary from '@/components/settings/ScimIntegrationSummary';
 import { requirePageAccess } from '@/lib/access/server';
+import { getRetentionPolicy } from '@/lib/retention-policy';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -74,6 +75,7 @@ async function loadSystemSettings() {
     scimConfig,
     effectivePolicy,
     automationSettings,
+    retentionPolicy,
     incidentCount,
     serviceCount,
     userCount,
@@ -92,6 +94,7 @@ async function loadSystemSettings() {
     getScimConfig(),
     getAuthenticationPolicy(),
     getAutomationSettings(),
+    getRetentionPolicy().catch(() => null),
     prisma.incident.count(),
     prisma.service.count(),
     prisma.user.count(),
@@ -114,6 +117,7 @@ async function loadSystemSettings() {
     scimConfig,
     effectivePolicy,
     automationSettings,
+    retentionPolicy,
     metrics: {
       incidentCount,
       serviceCount,
@@ -169,7 +173,14 @@ export default async function SystemSettingsPage() {
     forbidden();
   }
 
-  const { systemSettings, rawOidcConfig, scimConfig, effectivePolicy, automationSettings } = loaded;
+  const {
+    systemSettings,
+    rawOidcConfig,
+    scimConfig,
+    effectivePolicy,
+    automationSettings,
+    retentionPolicy,
+  } = loaded;
 
   const appUrl = systemSettings?.appUrl ?? null;
   const appUrlFallback =
@@ -559,10 +570,14 @@ export default async function SystemSettingsPage() {
           },
           {
             label: 'Data Retention',
-            value: 'Active',
+            value: retentionPolicy
+              ? `${retentionPolicy.incidentRetentionDays}d incidents`
+              : 'Active',
             icon: <Database className="h-4 w-4" />,
             valueClassName: 'text-emerald-300',
-            subtext: '5 retention policies active',
+            subtext: retentionPolicy
+              ? `${retentionPolicy.alertRetentionDays}d alerts · ${retentionPolicy.logRetentionDays}d logs · ${retentionPolicy.metricsRetentionDays}d metrics`
+              : 'Retention policy active',
           },
           {
             label: 'Environment',

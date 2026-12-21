@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { notify } from '@/lib/toast';
 import { Button } from '@/components/ui/shadcn/button';
 import { Label } from '@/components/ui/shadcn/label';
@@ -48,8 +48,15 @@ export default function TeamMemberForm({
   const [searchResults, setSearchResults] = useState<User[]>(availableUsers.slice(0, 20));
   const [isSearching, setIsSearching] = useState(false);
   const [hasMore, setHasMore] = useState(availableUsers.length > 20);
+  const skipInitialMountSearchRef = useRef(true);
 
   useEffect(() => {
+    if (skipInitialMountSearchRef.current && !search) {
+      skipInitialMountSearchRef.current = false;
+      return;
+    }
+    skipInitialMountSearchRef.current = false;
+
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setIsSearching(true);
@@ -144,7 +151,7 @@ export default function TeamMemberForm({
           onValueChange={setSelectedUserId}
           disabled={isPending || isSearching || selectableUsers.length === 0}
         >
-          <SelectTrigger>
+          <SelectTrigger id="userId">
             <SelectValue
               placeholder={selectableUsers.length === 0 ? 'No matching users' : 'Choose a user...'}
             />
@@ -184,6 +191,7 @@ export default function TeamMemberForm({
         </Label>
         <Select value={selectedRole} onValueChange={setSelectedRole} disabled={isPending}>
           <SelectTrigger
+            id="role"
             title={
               !canAssignOwnerAdmin
                 ? 'Admin or Team Owner access required to assign OWNER or ADMIN roles'

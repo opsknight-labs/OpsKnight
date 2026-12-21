@@ -14,11 +14,17 @@ import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
 import { explainChangeDetailRiskAction } from '../helper-actions';
 import { ListChip, ListWhen } from '@/components/intelligence/lists/shared';
 import { EmptyState, PageHeader } from '@/components/patterns';
+import CopyButton from '@/components/common/CopyButton';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const kindLabel = (kind: string) => kind.toLowerCase().replace(/_/g, ' ');
+const formatChangeLabel = (value: string) =>
+  value
+    .split('_')
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
 
 export default async function ChangeReferencePage({ params }: { params: Promise<{ id: string }> }) {
   await requirePageAccess('/changes/[id]');
@@ -50,7 +56,17 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
         eyebrow="Recorded change"
         title={change.summary}
         icon={GitCommitHorizontal}
-        badges={<ListChip>{kindLabel(change.kind)}</ListChip>}
+        badges={
+          <div className="flex flex-wrap items-center gap-2">
+            <ListChip>{formatChangeLabel(change.kind)}</ListChip>
+            <CopyButton
+              text={change.id}
+              variant="button"
+              label="Copy ID"
+              className="h-6 px-2 text-xs"
+            />
+          </div>
+        }
         description="Timing is evidence to investigate; it does not establish that a change caused an incident."
         primaryAction={
           aiStatus?.squireEnabled ? (
@@ -143,7 +159,7 @@ export default async function ChangeReferencePage({ params }: { params: Promise<
                   </Link>
                   <span className="py-1 text-xs text-muted-foreground tabular-nums">
                     {incident.dependant ? `${incident.service.name} (depends on it) · ` : ''}
-                    {incident.minutesAfter} min after · {incident.status.toLowerCase()}
+                    {incident.minutesAfter} min after · {formatChangeLabel(incident.status)}
                   </span>
                 </li>
               ))}

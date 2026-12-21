@@ -20,11 +20,7 @@ import { CheckCircle2, Layers, Loader2, Plus, UserRound, Users, X } from 'lucide
 import ResponderCombobox, { type ResponderOption } from './ResponderCombobox';
 import LayerTimingFields from '@/components/schedules/LayerTimingFields';
 import LayerRestrictionsFields from '@/components/schedules/LayerRestrictionsFields';
-import {
-  LAYER_PRESETS,
-  parseLayerDescription,
-  type LayerPreset,
-} from '@/lib/schedules/layer-nlp';
+import { LAYER_PRESETS, parseLayerDescription, type LayerPreset } from '@/lib/schedules/layer-nlp';
 import { cn } from '@/lib/utils';
 
 type LayerCreateFormProps = {
@@ -92,7 +88,10 @@ export default function LayerCreateForm({
     if (parsed.days !== undefined) setSelectedDays(parsed.days);
     if (parsed.startHour !== undefined) setStartHour(parsed.startHour);
     if (parsed.endHour !== undefined) setEndHour(parsed.endHour);
-    if (parsed.suggestedName && (!name.trim() || LAYER_PRESETS.some(item => item.name === name.trim()))) {
+    if (
+      parsed.suggestedName &&
+      (!name.trim() || LAYER_PRESETS.some(item => item.name === name.trim()))
+    ) {
       setName(parsed.suggestedName);
     }
     const nextDays = parsed.days ?? selectedDays;
@@ -115,6 +114,27 @@ export default function LayerCreateForm({
     return `${hours} hour rotation`;
   }, [rotationDuration]);
 
+  const resetForm = () => {
+    setName('');
+    setActivePresetId(null);
+    setRuleText('');
+    setRuleFeedback(null);
+    setRestrictionsOpen(false);
+    setRotationDuration('168');
+    setShiftDuration('');
+    setSelectedDays([]);
+    setStartHour('');
+    setEndHour('');
+    setSelectedResponderIds([]);
+    setConfigureRespondersLater(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && isPending) return;
+    if (!nextOpen) resetForm();
+    setOpen(nextOpen);
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
@@ -133,18 +153,7 @@ export default function LayerCreateForm({
         } else {
           notify.success('Layer created successfully');
           setOpen(false);
-          // Reset form state
-          setName('');
-          setActivePresetId(null);
-          setRuleText('');
-          setRuleFeedback(null);
-          setRestrictionsOpen(false);
-          setSelectedDays([]);
-          setStartHour('');
-          setEndHour('');
-          setShiftDuration('');
-          setSelectedResponderIds([]);
-          setConfigureRespondersLater(false);
+          resetForm();
           router.refresh();
         }
       } catch {
@@ -164,7 +173,7 @@ export default function LayerCreateForm({
       : 'Custom coverage window';
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
         <Button className="h-10 w-full gap-2 text-sm font-medium shadow-xs sm:w-auto">
           <Plus className="h-4 w-4" />
@@ -410,7 +419,7 @@ export default function LayerCreateForm({
               type="button"
               variant="outline"
               className="h-10 flex-1"
-              onClick={() => setOpen(false)}
+              onClick={() => handleOpenChange(false)}
               disabled={isPending}
             >
               Cancel

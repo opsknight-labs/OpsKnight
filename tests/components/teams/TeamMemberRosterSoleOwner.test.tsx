@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import TeamMemberRosterTable from '@/components/teams/TeamMemberRosterTable';
 
@@ -39,5 +39,28 @@ describe('TeamMemberRosterTable sole-owner guard', () => {
       ['Cannot remove the sole team owner', true],
       ['Remove member', false],
     ]);
+  });
+
+  it('allows setting a sole active owner as team lead directly', async () => {
+    const designateLead = vi.fn().mockResolvedValue({});
+    render(
+      <TeamMemberRosterTable
+        members={[owner('alice', 'Alice', 'ACTIVE')]}
+        teamId="team-1"
+        ownerCount={1}
+        canManageMembers
+        canManageNotifications
+        canAssignOwnerAdmin
+        updateMemberRole={vi.fn()}
+        updateMemberNotifications={vi.fn()}
+        removeMember={vi.fn()}
+        designateTeamLeadAction={designateLead}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set lead' }));
+    await waitFor(() => {
+      expect(designateLead).toHaveBeenCalledWith('team-1', 'alice');
+    });
   });
 });

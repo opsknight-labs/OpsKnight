@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import DeletePolicyCard from '@/app/(app)/policies/[id]/DeletePolicyCard';
 
 // Mock next/navigation
@@ -59,5 +59,29 @@ describe('DeletePolicyCard', () => {
     fireEvent.click(deleteBtn);
     expect(screen.getByText('Delete Policy Permanently')).toBeInTheDocument();
     expect(screen.getByText(/Are you sure you want to delete/i)).toBeInTheDocument();
+  });
+
+  it('keeps dialog open and shows an alert error when deletion fails', async () => {
+    const failingAction = vi
+      .fn()
+      .mockResolvedValue({ error: 'Policy deletion blocked by audit lock' });
+    render(
+      <DeletePolicyCard
+        policyId="pol-3"
+        policyName="Locked Escalation"
+        servicesUsingPolicy={[]}
+        deletePolicyAction={failingAction}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /delete policy/i }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete Policy' })
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Policy deletion blocked by audit lock');
+    });
+    expect(screen.getByText('Delete Policy Permanently')).toBeInTheDocument();
   });
 });

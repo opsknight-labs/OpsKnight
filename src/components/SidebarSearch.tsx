@@ -31,10 +31,10 @@ export default function SidebarSearch() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        // Another modal owns the keyboard: do not stack the palette over it.
+        // Another modal or dropdown owns the keyboard: do not stack the palette over it.
         if (
           document.querySelector(
-            '[role="dialog"]:not([data-command-palette]), [role="alertdialog"]'
+            '[role="dialog"]:not([data-command-palette]), [role="alertdialog"], [role="menu"]'
           )
         )
           return;
@@ -68,7 +68,7 @@ export default function SidebarSearch() {
         <span className="hidden min-[880px]:inline flex-1 truncate text-left text-zinc-400">
           Search or jump to…
         </span>
-        <kbd className="hidden min-[880px]:inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/[0.1] bg-white/[0.06] px-1.5 font-mono text-[10px] font-medium text-zinc-400">
+        <kbd className="hidden min-[880px]:inline-flex h-5 shrink-0 items-center gap-0.5 rounded border border-white/[0.1] bg-white/[0.06] px-1.5 font-mono text-2xs font-medium text-zinc-400">
           {modKey}K
         </kbd>
       </button>

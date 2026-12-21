@@ -62,6 +62,14 @@ function routeContext(pathname: string) {
   if (pathname === '/m/incidents/create') {
     return { home: false, title: 'New incident', backHref: '/m/incidents' } as const;
   }
+  const automationMatch = pathname.match(/^\/m\/services\/([^/]+)\/automation(?:\/|$)/);
+  if (automationMatch) {
+    return {
+      home: false,
+      title: 'Automation',
+      backHref: `/m/services/${automationMatch[1]}`,
+    } as const;
+  }
   const detail = DETAIL_ROUTES.find(route => pathname.startsWith(route.prefix));
   if (detail) return { home: false, title: detail.title, backHref: detail.backHref } as const;
   return { home: false, title: getListTitle(pathname) } as const;

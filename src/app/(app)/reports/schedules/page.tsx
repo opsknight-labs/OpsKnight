@@ -10,9 +10,10 @@ import { CAPABILITIES } from '@/lib/authorization';
 import { actorHasCapability } from '@/lib/authorization-policy';
 import { dashboardUserReadWhere } from '@/lib/authorization-filters';
 import prisma from '@/lib/prisma';
-import { getCurrentAuthorizationActor } from '@/lib/rbac';
+import { getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { cadenceLabel, listSchedules } from '@/lib/reports/schedules';
 import { isShareLinksEnabled } from '@/lib/reports/share-links';
+import { getUserTimeZone } from '@/lib/timezone';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Scheduled reports | OpsKnight' };
@@ -21,7 +22,7 @@ export default async function SchedulesPage() {
   await requirePageAccess('/reports/schedules');
   const actor = await getCurrentAuthorizationActor();
   const canSchedule = actorHasCapability(actor, CAPABILITIES.REPORT_MANAGE);
-  const [schedules, views, linksEnabled, dashboards, people] = await Promise.all([
+  const [schedules, views, linksEnabled, dashboards, people, user] = await Promise.all([
     listSchedules(actor),
     prisma.analyticsView.findMany({
       where: { userId: actor.id, emailWeekly: true },
@@ -45,6 +46,7 @@ export default async function SchedulesPage() {
           take: 500,
         })
       : Promise.resolve([]),
+    getCurrentUser(),
   ]);
   return (
     <div className="space-y-6">
@@ -68,6 +70,7 @@ export default async function SchedulesPage() {
         canSchedule={canSchedule}
         dashboards={dashboards}
         people={people.map(person => ({ id: person.id, name: person.name || person.email }))}
+        timeZone={getUserTimeZone(user ?? undefined)}
       />
     </div>
   );

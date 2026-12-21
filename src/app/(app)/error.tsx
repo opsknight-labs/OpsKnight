@@ -4,8 +4,10 @@ import { useEffect } from 'react';
 import { logger } from '@/lib/logger';
 import { toUserFacingError, isChunkLoadError } from '@/lib/user-facing-error';
 import { purgeCachesAndReload } from '@/components/ChunkLoadErrorHandler';
+import ErrorState from '@/components/patterns/ErrorState';
+import { Lock, RefreshCw, RotateCcw } from 'lucide-react';
+import { Button } from '@/components/ui/shadcn/button';
 import Link from 'next/link';
-import { AlertCircle, Lock, RefreshCw, RotateCcw } from 'lucide-react';
 
 export default function AppRootError({
   error,
@@ -28,31 +30,53 @@ export default function AppRootError({
 
   if (!isChunk && userFacing.category === 'authorization') {
     return (
-      <div className="w-full px-4 py-12 flex justify-center">
+      <div className="flex w-full justify-center px-4 py-12">
         <div
           role="alert"
-          className="max-w-lg w-full rounded-xl border border-amber-200 bg-amber-50/60 p-6 text-center space-y-4 dark:border-amber-900/50 dark:bg-amber-950/20"
+          className="w-full max-w-lg space-y-4 rounded-xl border border-amber-200 bg-amber-50/60 p-6 text-center dark:border-amber-900/50 dark:bg-amber-950/20"
         >
-          <div className="mx-auto w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center dark:bg-amber-900/40">
-            <Lock className="w-6 h-6 text-amber-700 dark:text-amber-300" aria-hidden />
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
+            <Lock className="h-6 w-6 text-amber-700 dark:text-amber-300" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
-              {userFacing.title}
-            </h2>
+            <h2 className="text-lg font-semibold text-foreground">{userFacing.title}</h2>
             {userFacing.description && (
-              <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-                {userFacing.description}
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground">{userFacing.description}</p>
             )}
           </div>
           <div className="flex items-center justify-center gap-3">
-            <Link
-              href="/settings/access"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition"
-            >
-              See your access and request more
-            </Link>
+            <Button asChild size="sm">
+              <Link href="/settings/access">See your access and request more</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isChunk) {
+    return (
+      <div className="flex w-full justify-center px-4 py-12">
+        <div
+          role="alert"
+          className="w-full max-w-lg space-y-4 rounded-xl border border-destructive/25 bg-destructive/5 p-6 text-center"
+        >
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+            <RefreshCw className="h-6 w-6 text-destructive" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Application Update Available</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{userFacing.description}</p>
+          </div>
+          <div className="flex items-center justify-center gap-3">
+            <Button type="button" size="sm" onClick={() => purgeCachesAndReload()}>
+              <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Reload page
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={reset}>
+              <RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Try again
+            </Button>
           </div>
         </div>
       </div>
@@ -60,51 +84,13 @@ export default function AppRootError({
   }
 
   return (
-    <div className="w-full px-4 py-12 flex justify-center">
-      <div className="max-w-lg w-full rounded-xl border border-rose-200 bg-rose-50/60 p-6 text-center space-y-4 dark:border-rose-900/50 dark:bg-rose-950/20">
-        <div className="mx-auto w-12 h-12 rounded-full bg-rose-100 flex items-center justify-center dark:bg-rose-900/40">
-          <AlertCircle className="w-6 h-6 text-rose-600 dark:text-rose-400" />
-        </div>
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-100">
-            {isChunk ? 'Application Update Available' : "Dashboard couldn't load"}
-          </h2>
-          <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
-            {isChunk ? userFacing.description : userFacing.title}
-          </p>
-        </div>
-        <div className="flex items-center justify-center gap-3">
-          {isChunk ? (
-            <>
-              <button
-                type="button"
-                onClick={() => purgeCachesAndReload()}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition cursor-pointer"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Reload page
-              </button>
-              <button
-                type="button"
-                onClick={reset}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium text-sm hover:bg-slate-50 dark:hover:bg-zinc-700 transition cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-                Try again
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={reset}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium text-sm hover:bg-primary/90 transition cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Try again
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+    <ErrorState
+      title="Dashboard couldn't load"
+      message={userFacing.title}
+      errorCode={error.digest}
+      onRetry={reset}
+      backHref="/incidents"
+      backLabel="View incidents"
+    />
   );
 }

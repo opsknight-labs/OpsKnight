@@ -14,7 +14,7 @@ const mockConfig = {
   baseUrl: 'https://acme.atlassian.net',
   userEmail: 'ops@acme.com',
   enabled: true,
-  webhookSecretEncrypted: 'enc-secret-xyz',
+  hasWebhookSecret: true,
   updatedAt: new Date('2026-09-01T12:00:00Z'),
   updatedByUser: {
     name: 'Alice Admin',
@@ -81,7 +81,20 @@ describe('JiraIntegrationPage Component', () => {
 
     expect(screen.getByText('Not Configured')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /Enable Jira integration/i })).not.toBeChecked();
-    expect(screen.queryByRole('button', { name: /Remove Jira Workspace/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Remove Jira Workspace/i })
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save Changes/i })).toBeDisabled();
+  });
+
+  it('masks saved webhook secret only when hasWebhookSecret is true', () => {
+    const { unmount } = render(<JiraIntegrationPage config={mockConfig} isAdmin={true} />);
+    expect(screen.getByLabelText(/Webhook Secret Token/i)).toHaveValue('********');
+    unmount();
+
+    render(
+      <JiraIntegrationPage config={{ ...mockConfig, hasWebhookSecret: false }} isAdmin={true} />
+    );
+    expect(screen.getByLabelText(/Webhook Secret Token/i)).toHaveValue('');
   });
 });

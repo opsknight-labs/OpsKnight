@@ -29,10 +29,17 @@ export default function StatusPageAutoRefresh({
     const parsedInterval = Number.isFinite(intervalSeconds) ? intervalSeconds : 60;
     const refreshMs = Math.max(30, parsedInterval) * 1000;
 
+    const emitRefreshed = () => {
+      window.dispatchEvent(
+        new CustomEvent('status-page:refreshed', { detail: { at: Date.now() } })
+      );
+    };
+
     const tick = async () => {
       if (document.visibilityState === 'hidden') return;
       try {
         if (!apiPath) {
+          emitRefreshed();
           router.refresh();
           return;
         }
@@ -40,15 +47,20 @@ export default function StatusPageAutoRefresh({
           headers: etagRef.current ? { 'If-None-Match': etagRef.current } : undefined,
           credentials: 'same-origin',
         });
-        if (response.status === 304) return;
+        if (response.status === 304) {
+          emitRefreshed();
+          return;
+        }
         if (!response.ok) {
           // Token-gated or failing API: fall back to re-rendering the route.
+          emitRefreshed();
           router.refresh();
           return;
         }
         etagRef.current = response.headers.get('etag');
         const body = (await response.json()) as { projection?: { revision?: string } };
         const revision = body.projection?.revision ?? null;
+        emitRefreshed();
         // First poll only records the revision the page was rendered from.
         if (revisionRef.current !== null && revision !== revisionRef.current) router.refresh();
         revisionRef.current = revision;

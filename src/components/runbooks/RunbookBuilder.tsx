@@ -286,6 +286,25 @@ export default function RunbookBuilder({
     };
   }, [dirty, unappliedJson, pendingKeys.size]);
 
+  useEffect(() => {
+    if (readOnly) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        const saveBtn = document.getElementById(
+          'runbook-save-draft-btn'
+        ) as HTMLButtonElement | null;
+        if (saveBtn && !saveBtn.disabled) {
+          saveBtn.form?.requestSubmit(saveBtn);
+        } else {
+          document.getElementById('runbook-validate-draft-btn')?.click();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [readOnly]);
+
   // Tell the Publish button whether publishing now would discard edits that are not saved.
   const hasUnsavedEdits = dirty || unappliedJson || pendingKeys.size > 0;
   useEffect(() => {
@@ -862,7 +881,7 @@ export default function RunbookBuilder({
               <span>
                 Input {index + 1}: {input.label || input.key}
               </span>
-              <code className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-normal text-muted-foreground">
+              <code className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs font-normal text-muted-foreground">
                 {'${{ inputs.'}
                 {input.key}
                 {' }}'}
@@ -870,9 +889,18 @@ export default function RunbookBuilder({
               {input.required && <Pill tone="warning">required</Pill>}
             </legend>
             <div className="space-y-1.5">
-              <Label>Key</Label>
+              <Label htmlFor={`input-key-${identity}`}>Key</Label>
               <Input
+                id={`input-key-${identity}`}
                 aria-label={`Input ${index + 1} key`}
+                aria-invalid={
+                  Boolean(renameErrors.has(identity) || currentErrors?.key) || undefined
+                }
+                aria-describedby={
+                  renameErrors.has(identity) || currentErrors?.key
+                    ? `input-key-${identity}-error`
+                    : `input-key-${identity}-hint`
+                }
                 value={pendingKeys.get(identity) ?? input.key}
                 disabled={readOnly}
                 onChange={e => {
@@ -891,32 +919,49 @@ export default function RunbookBuilder({
                 }
               />
               {renameErrors.has(identity) && (
-                <p role="alert" className="text-xs text-destructive">
+                <p
+                  id={`input-key-${identity}-error`}
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
                   {renameErrors.get(identity)}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
+              <p id={`input-key-${identity}-hint`} className="text-xs text-muted-foreground">
                 Rename applies on blur or Enter. References change together.
               </p>
               {currentErrors?.key && (
-                <p className="text-xs text-destructive">{currentErrors.key}</p>
+                <p role="alert" className="text-xs text-destructive">
+                  {currentErrors.key}
+                </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>Label</Label>
+              <Label htmlFor={`input-label-${identity}`}>Label</Label>
               <Input
+                id={`input-label-${identity}`}
                 aria-label={`Input ${index + 1} label`}
+                aria-invalid={Boolean(currentErrors?.label) || undefined}
+                aria-describedby={
+                  currentErrors?.label ? `input-label-${identity}-error` : undefined
+                }
                 value={input.label}
                 disabled={readOnly}
                 onChange={e => update({ label: e.target.value })}
                 className={currentErrors?.label ? 'border-destructive' : ''}
               />
               {currentErrors?.label && (
-                <p className="text-xs text-destructive">{currentErrors.label}</p>
+                <p
+                  id={`input-label-${identity}-error`}
+                  role="alert"
+                  className="text-xs text-destructive"
+                >
+                  {currentErrors.label}
+                </p>
               )}
             </div>
             <div className="space-y-1.5">
-              <Label>Type</Label>
+              <Label htmlFor={`inputType-${index}`}>Type</Label>
               <FormSelect
                 name={`inputType-${index}`}
                 label={`Input ${index + 1} type`}
@@ -935,8 +980,9 @@ export default function RunbookBuilder({
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Default value / secret reference</Label>
+              <Label htmlFor={`input-default-${identity}`}>Default value / secret reference</Label>
               <Input
+                id={`input-default-${identity}`}
                 aria-label={`Input ${index + 1} default`}
                 value={input.defaultValue ?? ''}
                 disabled={readOnly}
@@ -979,8 +1025,9 @@ export default function RunbookBuilder({
               </p>
             )}
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Help text</Label>
+              <Label htmlFor={`input-help-${identity}`}>Help text</Label>
               <Input
+                id={`input-help-${identity}`}
                 aria-label={`Input ${index + 1} help`}
                 value={input.description}
                 disabled={readOnly}
@@ -1335,62 +1382,86 @@ export default function RunbookBuilder({
         </p>
       )}
 
-      {!readOnly && (
-        <div className="sticky bottom-0 z-20 rounded-lg border border-border bg-background/95 px-5 py-3 shadow-sm backdrop-blur-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span aria-live="polite" className="inline-flex items-center gap-1.5 font-medium">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'h-2 w-2 rounded-full',
-                    unappliedJson || dirty ? toneClasses('elevated').solid : toneClasses('ok').solid
+      {!readOnly &&
+        (() => {
+          const saveDisabledReason = unappliedJson
+            ? 'Apply or refresh Advanced JSON before saving.'
+            : pendingKeys.size > 0
+              ? 'Finish renaming input keys before saving.'
+              : errorCount > 0
+                ? `Fix ${errorCount} validation ${errorCount === 1 ? 'issue' : 'issues'} to enable saving.`
+                : null;
+          return (
+            <div className="sticky bottom-0 z-20 rounded-lg border border-border bg-background/95 px-5 py-3 shadow-sm backdrop-blur-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                  <span aria-live="polite" className="inline-flex items-center gap-1.5 font-medium">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'h-2 w-2 rounded-full',
+                        unappliedJson || dirty
+                          ? toneClasses('elevated').solid
+                          : toneClasses('ok').solid
+                      )}
+                    />
+                    {unappliedJson ? 'Unapplied JSON' : dirty ? 'Unsaved changes' : 'Saved draft'}
+                  </span>
+                  <span className="tabular-nums text-muted-foreground">
+                    Revision {draftRevision}
+                  </span>
+                  {saveDisabledReason ? (
+                    <p className="text-destructive">{saveDisabledReason}</p>
+                  ) : (
+                    validationMessage && (
+                      <p role="status" className="text-muted-foreground">
+                        {validationMessage}
+                      </p>
+                    )
                   )}
-                />
-                {unappliedJson ? 'Unapplied JSON' : dirty ? 'Unsaved changes' : 'Saved draft'}
-              </span>
-              <span className="tabular-nums text-muted-foreground">Revision {draftRevision}</span>
-              {validationMessage && (
-                <p role="status" className="text-muted-foreground">
-                  {validationMessage}
-                </p>
-              )}
+                </div>
+                <div className="flex items-center gap-2 max-sm:w-full">
+                  <Button
+                    id="runbook-validate-draft-btn"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="max-sm:flex-1"
+                    onClick={() => {
+                      if (errorCount > 0) {
+                        const firstStepWithIssue = [...stepErrors.keys()]
+                          .sort((a, b) => a - b)
+                          .at(0);
+                        if (firstStepWithIssue !== undefined)
+                          handleNavigateToStep(firstStepWithIssue);
+                        else handleNavigateToInputs();
+                      }
+                      setValidationMessage(
+                        errorCount > 0
+                          ? `${errorCount} ${errorCount === 1 ? 'issue needs' : 'issues need'} fixing before you can save.`
+                          : 'All checks pass. Validation doesn’t run actions or check live Agent policy.'
+                      );
+                    }}
+                  >
+                    <ListChecks className="h-4 w-4" aria-hidden="true" />
+                    Validate draft
+                  </Button>
+                  <SubmitButton
+                    id="runbook-save-draft-btn"
+                    size="sm"
+                    className="max-sm:flex-1"
+                    pendingLabel="Saving draft…"
+                    title={saveDisabledReason ?? 'Save draft (Ctrl/Cmd+S)'}
+                    disabled={Boolean(saveDisabledReason)}
+                  >
+                    <Save className="h-4 w-4" aria-hidden="true" />
+                    Save draft
+                  </SubmitButton>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2 max-sm:w-full">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="max-sm:flex-1"
-                onClick={() => {
-                  if (errorCount > 0) {
-                    const firstStepWithIssue = [...stepErrors.keys()].sort((a, b) => a - b).at(0);
-                    if (firstStepWithIssue !== undefined) handleNavigateToStep(firstStepWithIssue);
-                    else handleNavigateToInputs();
-                  }
-                  setValidationMessage(
-                    errorCount > 0
-                      ? `${errorCount} ${errorCount === 1 ? 'issue needs' : 'issues need'} fixing before you can save.`
-                      : 'All checks pass. Validation doesn’t run actions or check live Agent policy.'
-                  );
-                }}
-              >
-                <ListChecks className="h-4 w-4" aria-hidden="true" />
-                Validate draft
-              </Button>
-              <SubmitButton
-                size="sm"
-                className="max-sm:flex-1"
-                pendingLabel="Saving draft…"
-                disabled={unappliedJson || pendingKeys.size > 0 || errorCount > 0}
-              >
-                <Save className="h-4 w-4" aria-hidden="true" />
-                Save draft
-              </SubmitButton>
-            </div>
-          </div>
-        </div>
-      )}
+          );
+        })()}
     </ActionForm>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useCallback, useEffect, useState } from 'react';
+import { useActionState, useCallback, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { signOut } from 'next-auth/react';
@@ -32,7 +32,7 @@ function SubmitButton({ canSubmit }: { canSubmit: boolean }) {
         </>
       ) : (
         <>
-          <ShieldCheck className="h-4 w-4" /> Set password and activate
+          <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Set password and activate
         </>
       )}
     </button>
@@ -45,6 +45,8 @@ export default function SetPasswordForm({ token }: { token: string }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isProceeding, setIsProceeding] = useState(false);
+  const proceedingRef = useRef(false);
   const [state, formAction] = useActionState<SetPasswordState, FormData>(setPassword, {
     error: null,
     success: false,
@@ -53,7 +55,9 @@ export default function SetPasswordForm({ token }: { token: string }) {
   const canSubmit = isPasswordStrong(password) && passwordsMatch;
   const mismatch = !!confirmPassword && !passwordsMatch;
 
-  const handleProceedToLogin = useCallback(async () => {
+  const executeProceedToLogin = useCallback(async () => {
+    if (proceedingRef.current) return;
+    proceedingRef.current = true;
     try {
       await purgeBrowserAuthCaches();
     } catch {
@@ -69,17 +73,22 @@ export default function SetPasswordForm({ token }: { token: string }) {
     router.push('/login?password=1');
   }, [router]);
 
+  const handleManualProceed = () => {
+    setIsProceeding(true);
+    void executeProceedToLogin();
+  };
+
   useEffect(() => {
     if (state.success) {
-      void handleProceedToLogin();
+      void executeProceedToLogin();
     }
-  }, [state.success, handleProceedToLogin]);
+  }, [state.success, executeProceedToLogin]);
 
   if (state.success) {
     return (
       <div className="space-y-4" role="status" aria-live="polite">
         <div className="rounded-xl border border-status-ok/30 bg-status-ok-soft p-5 text-center">
-          <ShieldCheck className="mx-auto h-8 w-8 text-status-ok" />
+          <ShieldCheck className="mx-auto h-8 w-8 text-status-ok" aria-hidden="true" />
           <h3 className="mt-3 font-display font-semibold text-status-ok-deep">Account activated</h3>
           <p className="mt-1 text-sm text-status-ok-deep">
             Your password has been set. Redirecting to sign in…
@@ -87,10 +96,18 @@ export default function SetPasswordForm({ token }: { token: string }) {
         </div>
         <button
           type="button"
-          onClick={() => void handleProceedToLogin()}
-          className="flex w-full items-center justify-center rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          disabled={isProceeding}
+          aria-busy={isProceeding || undefined}
+          onClick={handleManualProceed}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          Continue to sign in
+          {isProceeding ? (
+            <>
+              <Spinner size="sm" variant="current" /> Redirecting…
+            </>
+          ) : (
+            'Continue to sign in'
+          )}
         </button>
       </div>
     );
@@ -106,7 +123,7 @@ export default function SetPasswordForm({ token }: { token: string }) {
           aria-live="assertive"
           className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3.5 text-sm"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
           <p id="invite-form-error" className="text-destructive">
             {state.error}
           </p>

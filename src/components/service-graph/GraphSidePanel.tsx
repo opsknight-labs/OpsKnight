@@ -239,7 +239,7 @@ export default function GraphSidePanel({
           </div>
           <Button
             size="icon"
-            className="h-8 w-8 shrink-0 rounded-lg"
+            className="h-8 w-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 [@media(hover:none)_and_(pointer:coarse)]:min-w-11 shrink-0 rounded-lg"
             variant="ghost"
             onClick={onClose}
             aria-label="Close details"

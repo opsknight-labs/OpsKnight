@@ -18,6 +18,12 @@ type ServicesFiltersProps = {
   currentStatus?: string;
   currentTeam?: string;
   currentSort?: string;
+  statusCounts?: {
+    total: number;
+    OPERATIONAL: number;
+    DEGRADED: number;
+    CRITICAL: number;
+  };
   teams: Array<{ id: string; name: string }>;
 };
 
@@ -58,6 +64,7 @@ export default function ServicesFilters({
   currentStatus = 'all',
   currentTeam = 'all',
   currentSort = 'name_asc',
+  statusCounts,
   teams,
 }: ServicesFiltersProps) {
   const { updateParams, resetPendingQuery, startTransition, router } = useServicesParams();
@@ -85,6 +92,7 @@ export default function ServicesFilters({
           <FilterChip
             active={currentStatus === 'all'}
             onClick={() => updateParams({ status: 'all' })}
+            count={statusCounts?.total}
           >
             All services
           </FilterChip>
@@ -93,6 +101,7 @@ export default function ServicesFilters({
             icon={<CheckCircle2 />}
             active={currentStatus === 'OPERATIONAL'}
             onClick={() => toggleStatus('OPERATIONAL')}
+            count={statusCounts?.OPERATIONAL}
           >
             Operational
           </FilterChip>
@@ -101,6 +110,7 @@ export default function ServicesFilters({
             icon={<AlertTriangle />}
             active={currentStatus === 'DEGRADED'}
             onClick={() => toggleStatus('DEGRADED')}
+            count={statusCounts?.DEGRADED}
           >
             Degraded
           </FilterChip>
@@ -109,6 +119,7 @@ export default function ServicesFilters({
             icon={<XCircle />}
             active={currentStatus === 'CRITICAL'}
             onClick={() => toggleStatus('CRITICAL')}
+            count={statusCounts?.CRITICAL}
           >
             Critical
           </FilterChip>

@@ -156,4 +156,20 @@ describe('FilterBar', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('Team filter')).toBeInTheDocument();
   });
+
+  it('forwards the click MouseEvent so trigger composition (e.g. PopoverTrigger) can read defaultPrevented', () => {
+    const events: Array<{ defaultPrevented: boolean; type: string }> = [];
+    render(
+      <FilterChip
+        onClick={event => {
+          events.push({ defaultPrevented: event.defaultPrevented, type: event.type });
+        }}
+      >
+        Custom
+      </FilterChip>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    expect(events).toEqual([{ defaultPrevented: false, type: 'click' }]);
+  });
 });

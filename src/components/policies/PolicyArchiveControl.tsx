@@ -34,11 +34,14 @@ export default function PolicyArchiveControl({
             startTransition(async () => {
               try {
                 const result = await setPolicyArchived(policyId, !archived);
-                if (!result.ok) setError(result.error);
+                if (!result.ok) {
+                  setError(result.error);
+                  return;
+                }
+                router.refresh();
               } catch {
                 setError('Unable to change the policy. Check your permissions and try again.');
               }
-              router.refresh();
             });
           }}
           className="h-8 gap-1.5 text-xs"

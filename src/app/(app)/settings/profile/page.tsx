@@ -359,7 +359,7 @@ export default async function ProfileSettingsPage({ searchParams }: ProfileSetti
               emailReady={emailReady}
             />
             {user?.id && (
-              <Suspense fallback={null}>
+              <Suspense fallback={<Skeleton className="h-24 w-full rounded-xl" />}>
                 <MyServiceReview userId={user.id} />
               </Suspense>
             )}

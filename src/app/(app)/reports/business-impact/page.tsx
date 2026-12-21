@@ -116,9 +116,20 @@ export default async function BusinessImpactPage({
           title="No business services in this view"
           description="Business services you can access appear here. Clear the team or tier filter, or create one."
           primaryAction={
-            <Button asChild variant="outline" size="sm">
-              <Link href="/services/business">Business services</Link>
-            </Button>
+            params.teamId || params.tier || params.days !== 30 || params.sort === 'cost' ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button asChild size="sm">
+                  <Link href="/reports/business-impact">Clear filters</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/services/business">Business services</Link>
+                </Button>
+              </div>
+            ) : (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/services/business">Business services</Link>
+              </Button>
+            )
           }
         />
       ) : (

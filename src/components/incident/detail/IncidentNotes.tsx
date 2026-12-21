@@ -294,7 +294,7 @@ export default function IncidentNotes({
                       onClick={() => void handleInsertSummary()}
                       disabled={isDraftingSummary}
                       title="Draft a summary of this incident into the note for you to edit"
-                      className="px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors flex items-center gap-1 cursor-pointer text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-60"
+                      className="px-2 py-0.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-60"
                     >
                       {isDraftingSummary ? (
                         <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -309,7 +309,7 @@ export default function IncidentNotes({
                     type="button"
                     onClick={() => setIsPreview(!isPreview)}
                     className={cn(
-                      'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors flex items-center gap-1 cursor-pointer',
+                      'px-2 py-0.5 rounded-md text-xs font-medium transition-colors flex items-center gap-1 cursor-pointer',
                       isPreview
                         ? 'bg-primary/10 text-primary border border-primary/20 font-semibold'
                         : 'text-muted-foreground hover:text-foreground hover:bg-muted'
@@ -333,15 +333,18 @@ export default function IncidentNotes({
 
               {/* Submission Error Banner */}
               {submitError && (
-                <div className="flex items-center justify-between px-3 py-1.5 bg-rose-500/10 border-b border-rose-500/20 text-xs text-rose-600 dark:text-rose-400">
+                <div
+                  role="alert"
+                  className="flex items-center justify-between px-3 py-1.5 bg-rose-500/10 border-b border-rose-500/20 text-xs text-rose-600 dark:text-rose-400"
+                >
                   <div className="flex items-center gap-1.5">
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
                     <span>{submitError}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSubmitError(null)}
-                    className="text-[10px] underline hover:no-underline font-medium cursor-pointer"
+                    className="rounded px-2 py-1 text-xs font-medium underline hover:bg-rose-500/15 hover:no-underline cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Dismiss
                   </button>
@@ -372,6 +375,7 @@ export default function IncidentNotes({
                   <Textarea
                     ref={textareaRef}
                     data-incident-note-input
+                    aria-label="Add incident note"
                     name="content"
                     value={noteContent}
                     onChange={e => setNoteContent(e.target.value)}
@@ -401,11 +405,11 @@ export default function IncidentNotes({
                   {!composing && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 text-[11px] text-muted-foreground/75 sm:inline-flex"
+                      className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1.5 text-xs text-muted-foreground/75 sm:inline-flex"
                     >
                       <span>Markdown</span>
                       <kbd className="rounded border border-border/70 bg-muted/60 px-1 py-px font-mono text-2xs">
-                        ⌘↵
+                        Ctrl/⌘+↵
                       </kbd>
                     </span>
                   )}
@@ -419,11 +423,11 @@ export default function IncidentNotes({
                   !composing && 'hidden'
                 )}
               >
-                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <span>
                     Markdown supported ·{' '}
                     <kbd className="rounded border border-border/70 bg-muted px-1 py-px font-mono text-2xs">
-                      ⌘↵
+                      Ctrl/⌘+↵
                     </kbd>{' '}
                     to post
                   </span>
@@ -457,7 +461,7 @@ export default function IncidentNotes({
           </div>
           <div>
             <p className="text-xs font-semibold text-foreground">Read Only</p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Only responders can add notes to this incident.
             </p>
           </div>
@@ -472,7 +476,7 @@ export default function IncidentNotes({
               <MessageSquare className="h-4 w-4" aria-hidden />
             </div>
             <p className="text-xs font-semibold text-foreground">No notes yet</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {canManage
                 ? 'Add the first response note to keep responders aligned.'
                 : 'No response notes have been added to this incident yet.'}

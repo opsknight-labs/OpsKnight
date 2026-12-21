@@ -151,6 +151,8 @@ export default function MicrosoftTeamsIntegrationPage({
   const [testing, setTesting] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [confirmRemoveNow, setConfirmRemoveNow] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
   const [destinationSearch, setDestinationSearch] = useState('');
   const [testResults, setTestResults] = useState<Record<string, TeamsTestResult>>({});
 
@@ -183,37 +185,51 @@ export default function MicrosoftTeamsIntegrationPage({
   };
 
   const onToggleInteractive = async (destination: DestinationRow) => {
-    const res = await fetch('/api/microsoft-teams/destinations', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        serviceId: destination.serviceId,
-        destinationId: destination.id,
-        interactiveEnabled: !destination.interactiveEnabled,
-      }),
-    });
-    if (res.ok) {
-      toast.success(
-        `Interactive actions ${destination.interactiveEnabled ? 'disabled' : 'enabled'}.`
-      );
-      router.refresh();
-    } else toast.error('Failed to update interactive actions.');
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/microsoft-teams/destinations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceId: destination.serviceId,
+          destinationId: destination.id,
+          interactiveEnabled: !destination.interactiveEnabled,
+        }),
+      });
+      if (res.ok) {
+        toast.success(
+          `Interactive actions ${destination.interactiveEnabled ? 'disabled' : 'enabled'}.`
+        );
+        router.refresh();
+      } else toast.error('Failed to update interactive actions.');
+    } catch {
+      toast.error('Failed to update interactive actions.');
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const onToggleWarRooms = async (destination: DestinationRow) => {
-    const res = await fetch('/api/microsoft-teams/destinations', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        serviceId: destination.serviceId,
-        destinationId: destination.id,
-        warRoomEnabled: !destination.warRoomEnabled,
-      }),
-    });
-    if (res.ok) {
-      toast.success(`War room routing ${destination.warRoomEnabled ? 'disabled' : 'enabled'}.`);
-      router.refresh();
-    } else toast.error('Failed to update war room routing.');
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/microsoft-teams/destinations', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceId: destination.serviceId,
+          destinationId: destination.id,
+          warRoomEnabled: !destination.warRoomEnabled,
+        }),
+      });
+      if (res.ok) {
+        toast.success(`War room routing ${destination.warRoomEnabled ? 'disabled' : 'enabled'}.`);
+        router.refresh();
+      } else toast.error('Failed to update war room routing.');
+    } catch {
+      toast.error('Failed to update war room routing.');
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const onDisconnect = async (): Promise<{ error?: string } | void> => {
@@ -239,22 +255,40 @@ export default function MicrosoftTeamsIntegrationPage({
   };
 
   const onRestore = async () => {
-    const res = await fetch('/api/settings/microsoft-teams', { method: 'PUT' });
-    if (res.ok) {
-      toast.success('Microsoft Teams restored');
-      router.refresh();
-      return;
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/settings/microsoft-teams', { method: 'PUT' });
+      if (res.ok) {
+        toast.success('Microsoft Teams restored');
+        router.refresh();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      toast.error(data?.error?.message || data?.error || 'Failed to restore Microsoft Teams');
+    } catch {
+      toast.error('Failed to restore Microsoft Teams');
+    } finally {
+      setActionBusy(false);
     }
-    const data = await res.json().catch(() => ({}));
-    toast.error(data?.error?.message || data?.error || 'Failed to restore Microsoft Teams');
   };
 
   const onRemoveNow = async () => {
-    const res = await fetch('/api/settings/microsoft-teams?permanent=1', { method: 'DELETE' });
-    if (res.ok) {
-      toast.success('Microsoft Teams removed');
-      router.refresh();
-    } else toast.error('Failed to remove Microsoft Teams');
+    setActionBusy(true);
+    try {
+      const res = await fetch('/api/settings/microsoft-teams?permanent=1', { method: 'DELETE' });
+      if (res.ok) {
+        setConfirmRemoveNow(false);
+        toast.success('Microsoft Teams removed');
+        router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data?.error?.message || data?.error || 'Failed to remove Microsoft Teams');
+      }
+    } catch {
+      toast.error('Failed to remove Microsoft Teams');
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const filteredDestinations = destinations.filter(d => {
@@ -348,14 +382,28 @@ export default function MicrosoftTeamsIntegrationPage({
         </p>
         {isAdmin && (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => void onRestore()}>
+            <Button size="sm" disabled={actionBusy} onClick={() => void onRestore()}>
               Restore Teams
             </Button>
-            <Button size="sm" variant="outline" onClick={() => void onRemoveNow()}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={actionBusy}
+              onClick={() => setConfirmRemoveNow(true)}
+            >
               Remove now
             </Button>
           </div>
         )}
+        <DeleteConfirmDialog
+          open={confirmRemoveNow}
+          onOpenChange={setConfirmRemoveNow}
+          title="Permanently remove Microsoft Teams?"
+          description="This permanently removes Microsoft Teams credentials, installations, and channel mappings immediately instead of waiting 7 days."
+          confirmText="Remove now"
+          disabled={actionBusy}
+          onConfirm={onRemoveNow}
+        />
       </div>
     );
   }
@@ -445,11 +493,17 @@ export default function MicrosoftTeamsIntegrationPage({
             <span className="text-muted-foreground block text-2xs">Bot Delivery</span>
             <span className="font-semibold text-foreground">
               {health?.botHealthy ? (
-                <span className="text-emerald-600 dark:text-emerald-400">● Healthy</span>
+                <span className="text-emerald-600 dark:text-emerald-400">
+                  <span aria-hidden="true">●</span> Healthy
+                </span>
               ) : isInstalled ? (
-                <span className="text-blue-600 dark:text-blue-400">● Installed</span>
+                <span className="text-blue-600 dark:text-blue-400">
+                  <span aria-hidden="true">●</span> Installed
+                </span>
               ) : (
-                <span className="text-muted-foreground">○ Awaiting Install</span>
+                <span className="text-muted-foreground">
+                  <span aria-hidden="true">○</span> Awaiting Install
+                </span>
               )}
             </span>
           </div>

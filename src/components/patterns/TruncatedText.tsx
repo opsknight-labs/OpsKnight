@@ -96,7 +96,7 @@ export default function TruncatedText({
         <TooltipContent
           side={side}
           className={cn(
-            'z-[70] max-w-sm whitespace-normal break-words text-left font-normal normal-case tracking-normal leading-relaxed shadow-lg',
+            'z-1070 max-w-sm whitespace-normal break-words text-left font-normal normal-case tracking-normal leading-relaxed shadow-lg',
             tooltipClassName
           )}
         >

@@ -217,14 +217,14 @@ export default function TeamMemberRosterTable({
           onChange={e => setSearchQuery(e.target.value)}
           placeholder="Filter members by name, email, or role..."
           aria-label="Filter team members"
-          className="h-9 pl-8 pr-8 text-xs placeholder:text-muted-foreground/70"
+          className="h-9 pl-8 pr-10 text-xs placeholder:text-muted-foreground/70"
         />
         {searchQuery && (
           <button
             type="button"
             onClick={() => setSearchQuery('')}
             aria-label="Clear member filter"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            className="absolute right-0.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -351,9 +351,13 @@ export default function TeamMemberRosterTable({
                           variant="outline"
                           size="sm"
                           disabled={isBusy}
-                          className="h-7.5 gap-1 border-border px-2.5 text-xs font-medium"
+                          className="h-8 gap-1 border-border px-2.5 text-xs font-medium capitalize"
                         >
-                          {isBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : member.role}
+                          {isBusy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : (
+                            member.role.toLowerCase()
+                          )}
                           <ChevronDown className="h-3 w-3 opacity-60" aria-hidden="true" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -395,7 +399,32 @@ export default function TeamMemberRosterTable({
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : (
-                    getRoleBadge(member.role)
+                    <div className="flex items-center gap-1.5">
+                      {getRoleBadge(member.role)}
+                      {designateTeamLeadAction && canManageMembers && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() =>
+                            handleDesignateLead(
+                              isLead ? null : member.userId,
+                              isLead ? undefined : member.user.name
+                            )
+                          }
+                          className="h-7 px-2 text-2xs font-medium"
+                        >
+                          {isBusy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : isLead ? (
+                            'Remove lead'
+                          ) : (
+                            'Set lead'
+                          )}
+                        </Button>
+                      )}
+                    </div>
                   )}
 
                   {/* Remove action */}
@@ -426,12 +455,14 @@ export default function TeamMemberRosterTable({
       {/* Remove Confirmation Dialog */}
       <AlertDialog
         open={Boolean(memberToRemove)}
-        onOpenChange={open => !open && setMemberToRemove(null)}
+        onOpenChange={open => {
+          if (!open && !isPending) setMemberToRemove(null);
+        }}
       >
         <AlertDialogContent className="text-xs sm:text-sm">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
               Remove Team Member
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -441,12 +472,23 @@ export default function TeamMemberRosterTable({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirmRemove}
+              disabled={isPending}
+              onClick={event => {
+                event.preventDefault();
+                handleConfirmRemove();
+              }}
               className="bg-destructive hover:bg-destructive/90"
             >
-              Remove Member
+              {isPending ? (
+                <>
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  Removing…
+                </>
+              ) : (
+                'Remove Member'
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

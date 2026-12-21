@@ -7,15 +7,25 @@ import {
 import { incidentLinkId } from '@/lib/status-pages/incident-link';
 
 const CSS = `
-.sp-doc{max-inline-size:760px;margin:0 auto;padding:24px 16px;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0f172a}
-@media (prefers-color-scheme:dark){.sp-doc{color:#e2e8f0}.sp-doc a{color:#93c5fd}}
+.sp-doc{max-inline-size:760px;margin:0 auto;padding:24px 16px;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#0f172a;background:#ffffff}
+.sp-doc a{color:#1d4ed8;text-decoration:underline;text-underline-offset:2px}
+.sp-doc a:focus-visible{outline:2px solid #2563eb;outline-offset:2px;border-radius:3px}
 .sp-doc h1{font-size:1.5rem;margin:.25rem 0}
 .sp-doc h2{font-size:1.05rem;margin:1.5rem 0 .5rem}
 .sp-doc ol{list-style:none;margin:0;padding:0;border-inline-start:2px solid #cbd5e1}
 .sp-doc ol li{padding:0 0 1rem 1rem}.sp-doc ul{margin:0;padding-inline-start:1.1rem}.sp-doc ul li{padding:0 0 .5rem}
-.sp-doc__meta{color:#64748b;font-size:.875rem}
+.sp-doc__meta{color:#475569;font-size:.875rem}
 .sp-doc__nav{display:flex;justify-content:space-between;gap:12px;margin-block:1rem}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#0b1120;color:#e2e8f0}.sp-doc{background:#0b1120;color:#e2e8f0}.sp-doc a{color:#93c5fd}.sp-doc a:focus-visible{outline-color:#60a5fa}.sp-doc__meta{color:#94a3b8}.sp-doc ol{border-inline-start-color:#334155}}
 `;
+
+function formatEnumLabel(value?: string): string {
+  if (!value) return '';
+  return value
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/^\w/, ch => ch.toUpperCase());
+}
 
 type Props = { snapshot: PublicStatusPageSnapshot };
 
@@ -37,10 +47,15 @@ export function StatusPageIncidentView({
   const locale = normalizeLocale(snapshot.page.presentation?.locale);
   const t = createTranslator(locale);
   const when = (value?: string) =>
-    value ? formatLocalizedDateTime(value, locale, 'UTC') + ' UTC' : null;
-  const affected = [
-    ...(incident.service?.name ? [incident.service.name] : []),
-    ...(incident.businessServices ?? []).map(group => group.name),
+    value ? (
+      <time dateTime={value}>{formatLocalizedDateTime(value, locale, 'UTC')} UTC</time>
+    ) : null;
+  const affected: Array<{ key: string; name: string }> = [
+    ...(incident.service?.name ? [{ key: 'service', name: incident.service.name }] : []),
+    ...(incident.businessServices ?? []).map((group, index) => ({
+      key: `business:${group.id ?? index}`,
+      name: group.name,
+    })),
   ];
   const pir =
     snapshot.page.showPostIncidentReview && incident.postmortem
@@ -51,7 +66,7 @@ export function StatusPageIncidentView({
       <a href={basePath}>{t('incident.back')}</a>
       <h1>{incident.title ?? t('incident.title')}</h1>
       <p className="sp-doc__meta">
-        {incident.status}
+        {formatEnumLabel(incident.status)}
         {incident.createdAt && (
           <>
             {' '}
@@ -70,8 +85,8 @@ export function StatusPageIncidentView({
         <>
           <h2>{t('incident.affected')}</h2>
           <ul>
-            {affected.map(name => (
-              <li key={name}>{name}</li>
+            {affected.map(item => (
+              <li key={item.key}>{item.name}</li>
             ))}
           </ul>
         </>
@@ -81,7 +96,7 @@ export function StatusPageIncidentView({
         <ol>
           {incident.updates.map(update => (
             <li key={update.id}>
-              <strong>{update.type}</strong>
+              <strong>{formatEnumLabel(update.type)}</strong>
               {update.createdAt && (
                 <span className="sp-doc__meta"> · {when(update.createdAt)}</span>
               )}
@@ -156,9 +171,13 @@ export function StatusPageHistoryView({
                 <span className="sp-doc__meta">
                   {' '}
                   ·{' '}
-                  {incident.createdAt
-                    ? formatLocalizedDateTime(incident.createdAt, locale, 'UTC')
-                    : ''}
+                  {incident.createdAt ? (
+                    <time dateTime={incident.createdAt}>
+                      {formatLocalizedDateTime(incident.createdAt, locale, 'UTC')} UTC
+                    </time>
+                  ) : (
+                    ''
+                  )}
                 </span>
               </li>
             );

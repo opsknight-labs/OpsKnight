@@ -127,6 +127,7 @@ export default async function MobileIncidentsPage(props: {
 
   // Past-the-end pages fall back to the last page instead of an empty list.
   const page = Math.min(requestedPage, Math.max(1, Math.ceil(totalCount / PAGE_SIZE)));
+  const canCreateIncident = hasCapability(context.actor.role, CAPABILITIES.OPERATIONS_MANAGE);
 
   type IncidentItem = React.ComponentProps<typeof MobileIncidentList>['incidents'][number];
   let incidents: IncidentItem[] = [];
@@ -268,16 +269,22 @@ export default async function MobileIncidentsPage(props: {
           icon={<SearchX aria-hidden="true" />}
           title="No incidents found"
           description={
-            query ? `Nothing matches “${query}”.` : 'Change the filters or create a new incident.'
+            query
+              ? `Nothing matches “${query}”.`
+              : canCreateIncident
+                ? 'Change the filters or create a new incident.'
+                : 'Try changing or clearing the current filters.'
           }
           size="sm"
           action={
-            <Button asChild size="lg" className="h-11 min-h-[44px] rounded-xl px-5">
-              <Link href="/m/incidents/create">
-                <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                New incident
-              </Link>
-            </Button>
+            canCreateIncident ? (
+              <Button asChild size="lg" className="h-11 min-h-[44px] rounded-xl px-5">
+                <Link href="/m/incidents/create">
+                  <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  New incident
+                </Link>
+              </Button>
+            ) : undefined
           }
           secondaryAction={
             hasFilters ? (

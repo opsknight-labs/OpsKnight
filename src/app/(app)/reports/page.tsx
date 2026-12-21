@@ -22,6 +22,7 @@ import {
 } from '@/components/analytics/sections';
 import { PageHeader } from '@/components/patterns';
 import { pageHeaderActionClass } from '@/components/patterns/PageHeader';
+import { Button } from '@/components/ui/shadcn/button';
 import { InlineNotice } from '@/components/ui/InlineNotice';
 import { requirePageAccess } from '@/lib/access/server';
 import { resolveAccessContext } from '@/lib/access-context';
@@ -47,7 +48,6 @@ import {
 import prisma from '@/lib/prisma';
 import { getCurrentAuthorizationActor, getCurrentUser } from '@/lib/rbac';
 import { formatDateKeyInTimeZone, getUserTimeZone } from '@/lib/timezone';
-import { cn } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -141,16 +141,12 @@ export default async function ReportsOverviewPage({
         icon={BarChart3}
         primaryAction={
           canExport ? (
-            <a
-              href={`/api/insights/export${exportQuery ? `?${exportQuery}` : ''}`}
-              className={cn(
-                'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors',
-                pageHeaderActionClass
-              )}
-            >
-              <Download className="h-4 w-4" aria-hidden />
-              Export CSV
-            </a>
+            <Button asChild size="sm" className={pageHeaderActionClass}>
+              <a href={`/api/insights/export${exportQuery ? `?${exportQuery}` : ''}`}>
+                <Download className="h-4 w-4" aria-hidden />
+                Export CSV
+              </a>
+            </Button>
           ) : undefined
         }
       />

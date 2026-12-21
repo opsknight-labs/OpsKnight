@@ -17,6 +17,7 @@ import { ALERT_DECISION_LABELS } from '@/lib/intelligence/lists/contract';
 import { getAiPublicStatus } from '@/lib/intelligence/ai/settings';
 import { summarizeAlertPayload } from '@/lib/alerts/payload-summary';
 import AskSquireQuestion from '@/components/squire/AskSquireQuestion';
+import CopyButton from '@/components/common/CopyButton';
 import { requirePageAccess } from '@/lib/access/server';
 import { cn } from '@/lib/utils';
 
@@ -263,10 +264,13 @@ export default async function AlertReferencePage({ params }: { params: Promise<{
 
       {payloadJson && (
         <details className="overflow-hidden rounded-lg border border-border bg-card shadow-xs">
-          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/30 sm:px-5">
+          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5">
             Raw alert payload (secrets redacted)
           </summary>
-          <div className="border-t border-border px-4 py-4 sm:px-5">
+          <div className="space-y-2 border-t border-border px-4 py-4 sm:px-5">
+            <div className="flex justify-end">
+              <CopyButton text={payloadJson} variant="button" label="Copy payload" />
+            </div>
             <pre className="max-h-96 overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground">
               {payloadJson}
             </pre>

@@ -18,7 +18,7 @@ import { formatDateTime } from '@/lib/timezone';
 import UserAvatar from '@/components/UserAvatar';
 import { cn } from '@/lib/utils';
 import { notify } from '@/lib/toast';
-import { Pencil, Globe, Eye, EyeOff, GitBranch } from 'lucide-react';
+import { Pencil, Globe, Loader2, Eye, EyeOff, GitBranch } from 'lucide-react';
 import { normalizeLegacyActionItems } from '@/lib/action-items';
 import type { JiraCapability } from '@/lib/jira-capabilities';
 import type { JiraIssueReference } from '@/lib/jira-references';
@@ -119,9 +119,10 @@ export default function PostmortemDetailView({
 
   const parseTimeline = (timeline: unknown): TimelineEvent[] => {
     if (!timeline || !Array.isArray(timeline)) return [];
-    return timeline.map((e: Partial<TimelineEvent>) => ({
-      id: e.id || `event-${Date.now()}`,
-      timestamp: e.timestamp || new Date().toISOString(),
+    const fallbackTimestamp = new Date(postmortem.createdAt).toISOString();
+    return timeline.map((e: Partial<TimelineEvent>, index: number) => ({
+      id: e.id || `postmortem-${postmortem.id}-event-${index}`,
+      timestamp: e.timestamp || fallbackTimestamp,
       type: e.type || 'DETECTION',
       title: e.title || '',
       description: e.description || '',
@@ -352,13 +353,22 @@ export default function PostmortemDetailView({
                   disabled={isUpdatingPublic}
                   className="h-9 gap-1.5 text-xs shadow-2xs"
                 >
-                  <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                  {isUpdatingPublic ? (
+                    <Loader2
+                      className="h-3.5 w-3.5 animate-spin text-muted-foreground"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Globe className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                  )}
                   <span>
-                    {isPublic
-                      ? 'Make Internal Only'
-                      : isPublished
-                        ? 'Publish to Status Page'
-                        : 'Allow on Status Page'}
+                    {isUpdatingPublic
+                      ? 'Updating…'
+                      : isPublic
+                        ? 'Make Internal Only'
+                        : isPublished
+                          ? 'Publish to Status Page'
+                          : 'Allow on Status Page'}
                   </span>
                 </Button>
 

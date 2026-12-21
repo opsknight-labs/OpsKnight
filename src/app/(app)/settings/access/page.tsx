@@ -242,7 +242,7 @@ export default async function MyAccessPage() {
                   <li key={team.id} className="p-0">
                     <Link
                       href={`/teams/${team.id}`}
-                      className="group -mx-4 flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 md:-mx-6 md:px-6"
+                      className="group -mx-4 flex items-center gap-3 rounded-md px-4 py-3.5 transition-colors hover:bg-muted/40 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:-mx-6 md:px-6"
                     >
                       <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
                         <Users className="h-4 w-4" aria-hidden="true" />

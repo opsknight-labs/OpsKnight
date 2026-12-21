@@ -58,6 +58,16 @@ export default async function GlobalJiraIntegrationPage() {
   }
 
   const isConnected = Boolean(config?.baseUrl && config?.userEmail && config?.enabled);
+  const clientConfig = config
+    ? {
+        baseUrl: config.baseUrl,
+        userEmail: config.userEmail,
+        enabled: config.enabled,
+        hasWebhookSecret: Boolean(config.webhookSecretEncrypted),
+        updatedAt: config.updatedAt,
+        updatedByUser: config.updatedByUser,
+      }
+    : null;
 
   return (
     <div className="space-y-6">
@@ -116,7 +126,7 @@ export default async function GlobalJiraIntegrationPage() {
 
       <JiraIntegrationPage
         key={config?.updatedAt.toISOString() ?? 'jira-unconfigured'}
-        config={config}
+        config={clientConfig}
         isAdmin={permissions.isAdmin}
         appUrl={appUrl}
       />

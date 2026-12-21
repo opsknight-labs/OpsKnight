@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { IncidentStatus } from '@prisma/client';
@@ -80,8 +81,9 @@ import {
 import { notify } from '@/lib/toast';
 
 function jiraStatusBadgeStyle(status: string | null): string {
-  if (!status)
-    return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700';
+  if (!status) {
+    return 'bg-muted text-muted-foreground border-border';
+  }
   if (isJiraStatusDone(status)) {
     return 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800';
   }
@@ -92,7 +94,7 @@ function jiraStatusBadgeStyle(status: string | null): string {
   if (lower === 'to do' || lower === 'open' || lower === 'backlog') {
     return 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800';
   }
-  return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700';
+  return 'bg-muted text-muted-foreground border-border';
 }
 
 export type JiraLinkItem = {
@@ -168,6 +170,40 @@ function guarded(action: () => void | Promise<void>) {
   };
 }
 
+function PendingFormButton({
+  label,
+  pendingLabel,
+  icon,
+  className,
+  variant = 'default',
+  ariaLabel,
+  dataIncidentAction,
+}: {
+  label: string;
+  pendingLabel: string;
+  icon: React.ReactNode;
+  className?: string;
+  variant?: 'default' | 'outline';
+  ariaLabel?: string;
+  dataIncidentAction?: string;
+}) {
+  const { pending } = useFormStatus();
+  return (
+    <Button
+      type="submit"
+      variant={variant}
+      size="sm"
+      disabled={pending}
+      aria-label={ariaLabel}
+      data-incident-action={dataIncidentAction}
+      className={className}
+    >
+      {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden /> : icon}
+      <span className="truncate">{pending ? pendingLabel : label}</span>
+    </Button>
+  );
+}
+
 function formatResumeIn(snoozedUntil: Date | null, now: number): string | null {
   if (!snoozedUntil) return null;
   const diffMs = new Date(snoozedUntil).getTime() - now;
@@ -218,9 +254,17 @@ export default function IncidentCommandBar({
   const [showJiraDialog, setShowJiraDialog] = useState(false);
   const [jiraLinkKey, setJiraLinkKey] = useState('');
   const [isJiraPending, startJiraTransition] = useTransition();
+  const [jiraAction, setJiraAction] = useState<'create' | 'link' | null>(null);
   const [jiraError, setJiraError] = useState<string | null>(null);
   const [syncingLinkId, setSyncingLinkId] = useState<string | null>(null);
   const [unlinkingLinkId, setUnlinkingLinkId] = useState<string | null>(null);
+  const isJiraBusy =
+    isJiraPending || jiraAction !== null || syncingLinkId !== null || unlinkingLinkId !== null;
+  const handleJiraDialogChange = (open: boolean) => {
+    if (!open && isJiraBusy) return;
+    setJiraError(null);
+    setShowJiraDialog(open);
+  };
   const [isTakingCommand, startTakeCommand] = useTransition();
   const showTakeCommand = canTakeCommand && Boolean(onTakeCommand);
   const handleTakeCommand = () => {
@@ -270,28 +314,38 @@ export default function IncidentCommandBar({
     hasVisibleWarRoom || Boolean(primaryJira) || jiraCapability.showOperationalJira;
 
   const handleCreateJira = () => {
-    if (!jiraCapability.canCreate) return;
+    if (!jiraCapability.canCreate || isJiraBusy) return;
     setJiraError(null);
+    setJiraAction('create');
     startJiraTransition(async () => {
-      const result = await createJiraIssueFromIncident(incidentId);
-      if (!result.success && result.error) setJiraError(result.error);
-      else {
-        setShowJiraDialog(false);
-        router.refresh();
+      try {
+        const result = await createJiraIssueFromIncident(incidentId);
+        if (!result.success && result.error) setJiraError(result.error);
+        else {
+          setShowJiraDialog(false);
+          router.refresh();
+        }
+      } finally {
+        setJiraAction(null);
       }
     });
   };
 
   const handleLinkJira = () => {
-    if (!jiraCapability.canLink || !jiraLinkKey.trim()) return;
+    if (!jiraCapability.canLink || !jiraLinkKey.trim() || isJiraBusy) return;
     setJiraError(null);
+    setJiraAction('link');
     startJiraTransition(async () => {
-      const result = await linkJiraIssueToIncident(incidentId, jiraLinkKey.trim());
-      if (!result.success && result.error) setJiraError(result.error);
-      else {
-        setJiraLinkKey('');
-        setShowJiraDialog(false);
-        router.refresh();
+      try {
+        const result = await linkJiraIssueToIncident(incidentId, jiraLinkKey.trim());
+        if (!result.success && result.error) setJiraError(result.error);
+        else {
+          setJiraLinkKey('');
+          setShowJiraDialog(false);
+          router.refresh();
+        }
+      } finally {
+        setJiraAction(null);
       }
     });
   };
@@ -635,28 +689,24 @@ export default function IncidentCommandBar({
               <>
                 {showAcknowledge && (
                   <form action={guarded(onAcknowledge)}>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      data-incident-action="acknowledge"
+                    <PendingFormButton
+                      label="Acknowledge"
+                      pendingLabel="Acknowledging…"
+                      dataIncidentAction="acknowledge"
+                      icon={<Check className="h-3.5 w-3.5" aria-hidden />}
                       className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold shadow-2xs text-xs transition-colors"
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      <span>Acknowledge</span>
-                    </Button>
+                    />
                   </form>
                 )}
                 {showUnsnooze && (
                   <form action={guarded(onUnsnooze)}>
-                    <Button
-                      type="submit"
+                    <PendingFormButton
+                      label="Unsnooze"
+                      pendingLabel="Unsnoozing…"
                       variant="outline"
-                      size="sm"
+                      icon={<Bell className="h-3.5 w-3.5" aria-hidden />}
                       className="h-8 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 gap-1.5 px-3.5 font-medium shadow-2xs border-border/80 bg-background hover:bg-muted/40 text-foreground text-xs"
-                    >
-                      <Bell className="h-3.5 w-3.5" />
-                      <span>Unsnooze</span>
-                    </Button>
+                    />
                   </form>
                 )}
                 {showResolve && (
@@ -740,14 +790,13 @@ export default function IncidentCommandBar({
             <>
               {showAcknowledge && (
                 <form action={guarded(onAcknowledge)} className="flex-1 min-w-0">
-                  <Button
-                    type="submit"
-                    aria-label="Acknowledge"
+                  <PendingFormButton
+                    label="Acknowledge"
+                    pendingLabel="Acknowledging…"
+                    ariaLabel="Acknowledge"
+                    icon={<Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
                     className="w-full h-11 gap-1 bg-amber-700 hover:bg-amber-800 px-2 text-white text-xs font-semibold truncate transition-colors"
-                  >
-                    <Check className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Acknowledge</span>
-                  </Button>
+                  />
                 </form>
               )}
               {showResolve && (
@@ -872,14 +921,13 @@ export default function IncidentCommandBar({
             )}
             {showUnsnooze && (
               <form action={guarded(onUnsnooze)}>
-                <Button
-                  type="submit"
+                <PendingFormButton
+                  label="Unsnooze"
+                  pendingLabel="Unsnoozing…"
                   variant="outline"
+                  icon={<Bell className="h-4 w-4" aria-hidden />}
                   className="w-full h-11 justify-start gap-2 text-sm font-medium"
-                >
-                  <Bell className="h-4 w-4" />
-                  <span>Unsnooze</span>
-                </Button>
+                />
               </form>
             )}
             {overflowItems.map(item => (
@@ -903,7 +951,7 @@ export default function IncidentCommandBar({
       </Sheet>
 
       {(primaryJira || hasOperationalJira) && (
-        <Dialog open={showJiraDialog} onOpenChange={setShowJiraDialog}>
+        <Dialog open={showJiraDialog} onOpenChange={handleJiraDialogChange}>
           <DialogContent className="sm:max-w-[480px]">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
@@ -921,37 +969,40 @@ export default function IncidentCommandBar({
 
             <div className="space-y-4 py-2">
               {jiraError && (
-                <div className="p-2.5 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-1.5 font-medium dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-300">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs flex items-center gap-1.5 font-medium"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
                   <span>{jiraError}</span>
                 </div>
               )}
 
               {jiraLinks.length > 0 && (
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                  <div className="text-xs font-semibold text-foreground">
                     Linked Issues ({jiraLinks.length})
                   </div>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                     {jiraLinks.map(link => (
                       <div
                         key={link.id}
-                        className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200/80 bg-slate-50/70 dark:bg-zinc-800/40 dark:border-zinc-800 text-xs"
+                        className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-muted/40 text-xs"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <a
                             href={link.externalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="font-semibold text-blue-600 hover:underline inline-flex items-center gap-1 dark:text-blue-400"
+                            className="font-semibold text-primary hover:underline inline-flex items-center gap-1"
                           >
                             <span>{link.externalKey}</span>
-                            <ExternalLink className="h-3 w-3" />
+                            <ExternalLink className="h-3 w-3" aria-hidden />
                           </a>
                           {link.externalStatus && (
                             <span
                               className={cn(
-                                'px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border',
+                                'px-1.5 py-0.5 rounded text-2xs font-bold uppercase border',
                                 jiraStatusBadgeStyle(link.externalStatus)
                               )}
                             >
@@ -959,7 +1010,7 @@ export default function IncidentCommandBar({
                             </span>
                           )}
                           {link.externalAssignee && (
-                            <span className="text-ink-500 text-[11px] truncate max-w-[120px]">
+                            <span className="text-muted-foreground text-xs truncate max-w-[120px]">
                               {link.externalAssignee}
                             </span>
                           )}
@@ -970,15 +1021,16 @@ export default function IncidentCommandBar({
                               <button
                                 type="button"
                                 onClick={() => handleSyncJira(link.id)}
-                                disabled={isJiraPending || syncingLinkId === link.id}
+                                disabled={isJiraBusy}
                                 title="Sync Jira Issue"
-                                className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 transition-colors cursor-pointer"
+                                aria-label={`Sync Jira issue ${link.externalKey}`}
+                                className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
                               >
                                 <RefreshCw
+                                  aria-hidden
                                   className={cn(
                                     'h-3.5 w-3.5',
-                                    syncingLinkId === link.id &&
-                                      'animate-spin text-blue-600 dark:text-blue-400'
+                                    syncingLinkId === link.id && 'animate-spin text-primary'
                                   )}
                                 />
                               </button>
@@ -988,15 +1040,18 @@ export default function IncidentCommandBar({
                                 <AlertDialogTrigger asChild>
                                   <button
                                     type="button"
-                                    disabled={isJiraPending || unlinkingLinkId === link.id}
+                                    disabled={isJiraBusy}
                                     title="Unlink Jira Issue"
                                     aria-label={`Unlink Jira issue ${link.externalKey}`}
-                                    className="p-1 rounded text-ink-400 hover:text-rose-600 transition-colors cursor-pointer dark:hover:text-rose-400"
+                                    className="p-1 rounded text-muted-foreground hover:text-destructive transition-colors cursor-pointer disabled:opacity-50"
                                   >
                                     {unlinkingLinkId === link.id ? (
-                                      <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600 dark:text-rose-400" />
+                                      <Loader2
+                                        className="h-3.5 w-3.5 animate-spin text-destructive"
+                                        aria-hidden
+                                      />
                                     ) : (
-                                      <Trash2 className="h-3.5 w-3.5" />
+                                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
                                     )}
                                   </button>
                                 </AlertDialogTrigger>
@@ -1009,9 +1064,14 @@ export default function IncidentCommandBar({
                                     </AlertDialogDescription>
                                   </AlertDialogHeader>
                                   <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleUnlinkJira(link.id)}>
-                                      Unlink
+                                    <AlertDialogCancel disabled={unlinkingLinkId === link.id}>
+                                      Cancel
+                                    </AlertDialogCancel>
+                                    <AlertDialogAction
+                                      disabled={unlinkingLinkId === link.id}
+                                      onClick={() => handleUnlinkJira(link.id)}
+                                    >
+                                      {unlinkingLinkId === link.id ? 'Unlinking…' : 'Unlink'}
                                     </AlertDialogAction>
                                   </AlertDialogFooter>
                                 </AlertDialogContent>
@@ -1026,11 +1086,11 @@ export default function IncidentCommandBar({
               )}
 
               {jiraCapability.canCreate ? (
-                <div className="p-3 rounded-lg border bg-slate-50/50 dark:bg-zinc-800/20 space-y-2">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                <div className="p-3 rounded-lg border border-border bg-muted/40 space-y-2">
+                  <div className="text-xs font-semibold text-foreground">
                     Create new issue in project
                   </div>
-                  <p className="text-xs text-ink-500">
+                  <p className="text-xs text-muted-foreground">
                     Automatically creates a Jira issue with this incident&apos;s title and
                     description.
                   </p>
@@ -1038,15 +1098,15 @@ export default function IncidentCommandBar({
                     type="button"
                     size="sm"
                     onClick={handleCreateJira}
-                    disabled={isJiraPending}
+                    disabled={isJiraBusy}
                     className="w-full h-9 gap-2 text-xs font-semibold"
                   >
-                    {isJiraPending ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {jiraAction === 'create' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                     ) : (
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-3.5 w-3.5" aria-hidden />
                     )}
-                    <span>Create Jira Issue</span>
+                    <span>{jiraAction === 'create' ? 'Creating…' : 'Create Jira Issue'}</span>
                   </Button>
                 </div>
               ) : hasOperationalJira && !serviceMapped ? (
@@ -1062,8 +1122,8 @@ export default function IncidentCommandBar({
               ) : null}
 
               {jiraCapability.canLink && (
-                <div className="p-3 rounded-lg border bg-slate-50/50 dark:bg-zinc-800/20 space-y-2">
-                  <div className="text-xs font-semibold text-slate-800 dark:text-zinc-200">
+                <div className="p-3 rounded-lg border border-border bg-muted/40 space-y-2">
+                  <div className="text-xs font-semibold text-foreground">
                     Or link an existing issue key
                   </div>
                   <div className="flex items-center gap-2">
@@ -1071,19 +1131,29 @@ export default function IncidentCommandBar({
                       value={jiraLinkKey}
                       onChange={event => setJiraLinkKey(event.target.value)}
                       placeholder="e.g. PROJ-123"
+                      aria-label="Jira issue key"
                       className="h-9 text-xs font-mono"
-                      disabled={isJiraPending}
-                      onKeyDown={event => event.key === 'Enter' && handleLinkJira()}
+                      disabled={isJiraBusy}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' && !isJiraBusy) {
+                          event.preventDefault();
+                          handleLinkJira();
+                        }
+                      }}
                     />
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       onClick={handleLinkJira}
-                      disabled={isJiraPending || !jiraLinkKey.trim()}
+                      disabled={isJiraBusy || !jiraLinkKey.trim()}
                       className="h-9 text-xs font-semibold shrink-0 px-3"
                     >
-                      {isJiraPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Link'}
+                      {jiraAction === 'link' ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      ) : (
+                        'Link'
+                      )}
                     </Button>
                   </div>
                 </div>
@@ -1095,7 +1165,8 @@ export default function IncidentCommandBar({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setShowJiraDialog(false)}
+                disabled={isJiraBusy}
+                onClick={() => handleJiraDialogChange(false)}
               >
                 Close
               </Button>

@@ -12,6 +12,7 @@ import {
   SheetTitle,
 } from '@/components/ui/shadcn/sheet';
 import { Button } from '@/components/ui/shadcn/button';
+import CopyButton from '@/components/common/CopyButton';
 import { RunbookStatusBadge } from '../RunbookStatusBadge';
 import { KeyValueGrid } from '../ui/primitives';
 import { ExecutionProgressBar } from './ExecutionProgressBar';
@@ -91,12 +92,15 @@ export function ExecutionDetailDrawer({
         <SheetHeader className="space-y-2 border-b pb-4 text-left">
           <div className="flex items-center justify-between gap-3 pr-8">
             <RunbookStatusBadge status={execution.status} />
-            <span
-              className="select-all truncate font-mono text-[11px] text-muted-foreground"
-              title={execution.id}
-            >
-              {execution.id}
-            </span>
+            <div className="flex min-w-0 items-center gap-1">
+              <span
+                className="select-all truncate font-mono text-xs text-muted-foreground"
+                title={execution.id}
+              >
+                {execution.id}
+              </span>
+              <CopyButton text={execution.id} label="Copy execution ID" />
+            </div>
           </div>
           <SheetTitle
             className="truncate text-xl font-semibold tracking-tight"
@@ -147,7 +151,10 @@ export function ExecutionDetailDrawer({
           )}
 
           {execution.failedStepName && (
-            <p className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300">
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300"
+            >
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
               <span>
                 Step requires attention:{' '}
@@ -158,23 +165,47 @@ export function ExecutionDetailDrawer({
 
           {execution.steps && execution.steps.length > 0 ? (
             <ol aria-label="Steps" className="relative space-y-0.5">
-              {execution.steps.map((st, i) => (
-                <li key={st.id || i} className="relative flex items-center gap-3 py-1.5 text-xs">
-                  {i < execution.steps!.length - 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute left-[9px] top-6 h-[calc(100%-0.75rem)] w-px bg-border"
-                    />
-                  )}
-                  <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-background">
-                    <StepStatusIcon status={st.status} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate font-medium" title={st.stepKey}>
-                    {st.stepKey}
-                  </span>
-                  <RunbookStatusBadge status={st.status} size="sm" />
-                </li>
-              ))}
+              {execution.steps.map((st, i) => {
+                const stepSecs = st.startedAt
+                  ? executionDurationSeconds(
+                      st.startedAt,
+                      st.completedAt ?? null,
+                      nowIso ?? st.completedAt ?? st.startedAt
+                    )
+                  : null;
+                return (
+                  <li key={st.id || i} className="relative py-1.5 text-xs">
+                    {i < execution.steps!.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-[9px] top-6 h-[calc(100%-0.75rem)] w-px bg-border"
+                      />
+                    )}
+                    <div className="flex items-center gap-3">
+                      <span className="relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-background">
+                        <StepStatusIcon status={st.status} />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium" title={st.stepKey}>
+                        {st.stepKey}
+                      </span>
+                      {stepSecs !== null && (
+                        <span className="shrink-0 font-mono text-2xs tabular-nums text-muted-foreground">
+                          {formatDurationSeconds(stepSecs)}
+                        </span>
+                      )}
+                      <RunbookStatusBadge status={st.status} size="sm" />
+                    </div>
+                    {st.errorMessage && (
+                      <p
+                        role="alert"
+                        className="mt-1 ml-8 rounded border border-destructive/25 bg-destructive/10 px-2 py-1 font-mono text-2xs text-destructive"
+                      >
+                        {st.errorMessage}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <p className="text-xs text-muted-foreground">

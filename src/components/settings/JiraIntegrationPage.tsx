@@ -55,7 +55,7 @@ type JiraConfigView = {
   baseUrl: string;
   userEmail: string;
   enabled: boolean;
-  webhookSecretEncrypted: string | null;
+  hasWebhookSecret: boolean;
   updatedAt: Date;
   updatedByUser?: {
     name: string | null;
@@ -106,9 +106,7 @@ export default function JiraIntegrationPage({
   const [baseUrl, setBaseUrl] = useState(config?.baseUrl ?? '');
   const [userEmail, setUserEmail] = useState(config?.userEmail ?? '');
   const [apiToken, setApiToken] = useState(config ? '********' : '');
-  const [webhookSecret, setWebhookSecret] = useState(
-    config?.webhookSecretEncrypted ? '********' : ''
-  );
+  const [webhookSecret, setWebhookSecret] = useState(config?.hasWebhookSecret ? '********' : '');
   const [enabled, setEnabled] = useState(config?.enabled ?? false);
   const [showApiToken, setShowApiToken] = useState(false);
   const [showWebhookSecret, setShowWebhookSecret] = useState(false);
@@ -147,7 +145,7 @@ export default function JiraIntegrationPage({
       userEmail !== config.userEmail ||
       (apiToken !== '********' && apiToken !== '') ||
       (webhookSecret !== '********' &&
-        webhookSecret !== (config.webhookSecretEncrypted ? '********' : '')) ||
+        webhookSecret !== (config.hasWebhookSecret ? '********' : '')) ||
       enabled !== config.enabled
     );
   }, [config, baseUrl, userEmail, apiToken, webhookSecret, enabled]);
@@ -156,15 +154,19 @@ export default function JiraIntegrationPage({
     setBaseUrl(config?.baseUrl ?? '');
     setUserEmail(config?.userEmail ?? '');
     setApiToken(config ? '********' : '');
-    setWebhookSecret(config?.webhookSecretEncrypted ? '********' : '');
+    setWebhookSecret(config?.hasWebhookSecret ? '********' : '');
     setEnabled(config?.enabled ?? false);
     setTestResult(null);
   };
 
   const copyValue = async (value: string, target: 'cloud' | 'base') => {
-    await navigator.clipboard.writeText(value);
-    setCopied(target);
-    window.setTimeout(() => setCopied(null), 1500);
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(target);
+      window.setTimeout(() => setCopied(null), 1500);
+    } catch {
+      notify.error('Could not copy to clipboard');
+    }
   };
 
   const testConnection = async () => {
@@ -247,7 +249,10 @@ export default function JiraIntegrationPage({
         </div>
       )}
       {state?.error && state.code !== 'SETTINGS_CHANGED' && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive flex gap-2">
+        <div
+          role="alert"
+          className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive flex gap-2"
+        >
           <XCircle className="h-4 w-4 mt-0.5 shrink-0" />
           <div>
             <p className="font-semibold">Configuration Error</p>
@@ -485,7 +490,7 @@ export default function JiraIntegrationPage({
         </div>
         <div className="space-y-2">
           <Label htmlFor="jiraCloudWebhookUrl">Jira Cloud Webhook URL</Label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               id="jiraCloudWebhookUrl"
               value={cloudWebhookUrl}
@@ -495,24 +500,30 @@ export default function JiraIntegrationPage({
             <Button
               type="button"
               variant="outline"
+              className="shrink-0"
               onClick={() => copyValue(cloudWebhookUrl, 'cloud')}
             >
-              <Copy className="h-4 w-4" />
+              <Copy className="h-4 w-4" aria-hidden="true" />
               {copied === 'cloud' ? 'Copied' : 'Copy Jira Cloud URL'}
             </Button>
           </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="jiraWebhookEndpoint">OpsKnight Webhook Endpoint</Label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               id="jiraWebhookEndpoint"
               value={webhookUrl}
               readOnly
               className="font-mono text-xs"
             />
-            <Button type="button" variant="outline" onClick={() => copyValue(webhookUrl, 'base')}>
-              <Copy className="h-4 w-4" />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => copyValue(webhookUrl, 'base')}
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
               {copied === 'base' ? 'Copied' : 'Copy URL'}
             </Button>
           </div>
@@ -626,7 +637,7 @@ export default function JiraIntegrationPage({
             </Badge>
           )}
           {config
-            ? `Last modified by ${config.updatedByUser?.name || 'Administrator'} on ${new Date(config.updatedAt).toLocaleDateString()}`
+            ? `Last modified by ${config.updatedByUser?.name || 'Administrator'} on ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(config.updatedAt))}`
             : 'Configure Atlassian Jira credentials to enable integration.'}
         </div>
         <div className="flex gap-2">

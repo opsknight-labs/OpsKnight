@@ -254,8 +254,8 @@ export default async function BusinessServicesPage({
               <DropdownMenuTrigger asChild>
                 <Button
                   size="sm"
-                  aria-label="More"
-                  title="More"
+                  aria-label="More business service options"
+                  title="More business service options"
                   className={cn('px-2.5', pageHeaderActionClass)}
                 >
                   <MoreHorizontal className="h-4 w-4" aria-hidden />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import { useT } from '@/lib/status-pages/i18n/context';
 import type { I18nKey } from '@/lib/status-pages/i18n/en';
 import StatusPageWebhookSubscribe from './StatusPageWebhookSubscribe';
@@ -375,12 +375,21 @@ function StatusPageEmailSubscribe({
   onClose,
   initialSelectedId = null,
 }: StatusPageSubscribeProps) {
+  const uid = useId();
   const [email, setEmail] = useState('');
   const scope = useServiceScope(services, initialSelectedId);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const successActionRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (success) {
+      successActionRef.current?.focus();
+    }
+  }, [success]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -429,6 +438,7 @@ function StatusPageEmailSubscribe({
           return;
         }
 
+        setSubmittedEmail(trimmed);
         setSuccess(true);
         setEmail('');
         if (onSuccess) onSuccess();
@@ -447,18 +457,28 @@ function StatusPageEmailSubscribe({
         </span>
         <strong className="status-subscribe__success-title">Check your inbox</strong>
         <p className="status-subscribe__success-msg">
-          We sent a verification link to your email. Please click it to confirm and activate your
-          updates.
+          {submittedEmail
+            ? `We sent a verification link to ${submittedEmail}. Please click it to confirm and activate your updates.`
+            : 'We sent a verification link to your email. Please click it to confirm and activate your updates.'}
         </p>
         {variant === 'modal' && onClose ? (
-          <button type="button" className="status-subscribe__success-close" onClick={onClose}>
+          <button
+            ref={successActionRef}
+            type="button"
+            className="status-subscribe__success-close"
+            onClick={onClose}
+          >
             Done
           </button>
         ) : (
           <button
+            ref={successActionRef}
             type="button"
             className="status-subscribe__success-close"
-            onClick={() => setSuccess(false)}
+            onClick={() => {
+              setSuccess(false);
+              setSubmittedEmail(null);
+            }}
           >
             Dismiss
           </button>
@@ -468,12 +488,12 @@ function StatusPageEmailSubscribe({
   }
 
   const isCard = variant === 'card';
-  const emailErrorId = `status-subscribe-error-${statusPageId}-${variant}`;
-  const hintId = `status-subscribe-hint-${statusPageId}-${variant}`;
+  const emailErrorId = `status-subscribe-error-${statusPageId}-${variant}-${uid}`;
+  const hintId = `status-subscribe-hint-${statusPageId}-${variant}-${uid}`;
   const describedBy = error ? `${hintId} ${emailErrorId}` : hintId;
   // The service-picker error is not about the email field, so it must not mark the field invalid.
   const emailInvalid = Boolean(error) && error !== SERVICES_ERROR;
-  const emailId = `status-subscribe-email-${statusPageId}-${variant}`;
+  const emailId = `status-subscribe-email-${statusPageId}-${variant}-${uid}`;
 
   return (
     <form
@@ -654,12 +674,15 @@ function StatusPageChatSubscribe({
   // eslint-disable-next-line security/detect-object-injection -- channel is a closed union
   const copy = CHAT_COPY[channel];
   const t = useT();
+  const uid = useId();
   const scope = useServiceScope(services, initialSelectedId);
   const [url, setUrl] = useState('');
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<null | { already: boolean }>(null);
-  const id = `status-subscribe-${channel.toLowerCase()}-${slug}`;
+  const id = `status-subscribe-${channel.toLowerCase()}-${slug}-${uid}`;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -705,8 +728,11 @@ function StatusPageChatSubscribe({
           placeholder={copy.placeholder}
           className="status-subscribe__input"
           value={url}
-          onChange={event => setUrl(event.target.value)}
-          aria-describedby={`${id}-hint`}
+          onChange={event => {
+            setUrl(event.target.value);
+            if (error) setError(null);
+          }}
+          aria-describedby={error ? `${hintId} ${errorId}` : hintId}
           aria-invalid={Boolean(error) || undefined}
           disabled={pending}
         />
@@ -718,11 +744,11 @@ function StatusPageChatSubscribe({
           {pending ? t('subscribe.submitting') : t('subscribe.submit')}
         </button>
       </div>
-      <p id={`${id}-hint`} className="status-subscribe__hint">
+      <p id={hintId} className="status-subscribe__hint">
         {t('subscribe.chatHint')}
       </p>
       {error && (
-        <div className="status-subscribe__error" role="alert">
+        <div id={errorId} className="status-subscribe__error" role="alert">
           <span>{error}</span>
         </div>
       )}
@@ -741,18 +767,23 @@ function StatusPageSmsSubscribe({
   initialSelectedId?: string | null;
 }) {
   const t = useT();
+  const uid = useId();
   const scope = useServiceScope(services, initialSelectedId);
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [step, setStep] = useState<'phone' | 'code' | 'done'>('phone');
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
   const base = `/api/status/${encodeURIComponent(slug)}/subscribe/sms`;
-  const id = `status-subscribe-sms-${slug}`;
+  const id = `status-subscribe-sms-${slug}-${uid}`;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+    setResendNotice(null);
     if (step === 'phone' && scope.missingSelection) return setError(SERVICES_ERROR);
     startTransition(async () => {
       const result =
@@ -764,6 +795,22 @@ function StatusPageSmsSubscribe({
           : await postJson(`${base}/verify`, { phone: phone.trim(), code: code.trim() });
       if (!result.ok) return setError(result.error ?? t('subscribe.failed'));
       setStep(step === 'phone' ? 'code' : 'done');
+    });
+  };
+
+  const handleResendCode = () => {
+    setError(null);
+    setResendNotice(null);
+    startTransition(async () => {
+      const result = await postJson(base, {
+        phone: phone.trim(),
+        ...(scope.preferences() ? { preferences: scope.preferences() } : {}),
+      });
+      if (!result.ok) {
+        setError(result.error ?? t('subscribe.failed'));
+        return;
+      }
+      setResendNotice('A new verification code has been sent.');
     });
   };
 
@@ -792,8 +839,11 @@ function StatusPageSmsSubscribe({
             placeholder="+14155550100"
             className="status-subscribe__input"
             value={phone}
-            onChange={event => setPhone(event.target.value)}
-            aria-describedby={`${id}-hint`}
+            onChange={event => {
+              setPhone(event.target.value);
+              if (error) setError(null);
+            }}
+            aria-describedby={error ? `${hintId} ${errorId}` : hintId}
             aria-invalid={Boolean(error) || undefined}
             disabled={pending}
           />
@@ -808,8 +858,11 @@ function StatusPageSmsSubscribe({
             placeholder="123456"
             className="status-subscribe__input"
             value={code}
-            onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
-            aria-describedby={`${id}-hint`}
+            onChange={event => {
+              setCode(event.target.value.replace(/\D/g, ''));
+              if (error) setError(null);
+            }}
+            aria-describedby={error ? `${hintId} ${errorId}` : hintId}
             aria-invalid={Boolean(error) || undefined}
             disabled={pending}
           />
@@ -826,13 +879,43 @@ function StatusPageSmsSubscribe({
               : t('subscribe.verify')}
         </button>
       </div>
-      <p id={`${id}-hint`} className="status-subscribe__hint">
+      <p id={hintId} className="status-subscribe__hint">
         {step === 'phone'
           ? t('subscribe.phoneHint')
           : t('subscribe.codeHint', { phone: phone.trim() })}
       </p>
+      {step === 'code' && (
+        <div className="status-subscribe__picker-actions">
+          <button
+            type="button"
+            className="status-subscribe__picker-btn"
+            disabled={pending}
+            onClick={() => {
+              setStep('phone');
+              setCode('');
+              setError(null);
+              setResendNotice(null);
+            }}
+          >
+            Change number
+          </button>
+          <button
+            type="button"
+            className="status-subscribe__picker-btn"
+            disabled={pending}
+            onClick={handleResendCode}
+          >
+            Resend code
+          </button>
+          {resendNotice && (
+            <span role="status" className="status-subscribe__hint">
+              {resendNotice}
+            </span>
+          )}
+        </div>
+      )}
       {error && (
-        <div className="status-subscribe__error" role="alert">
+        <div id={errorId} className="status-subscribe__error" role="alert">
           <span>{error}</span>
         </div>
       )}
@@ -851,6 +934,8 @@ const TAB_LABEL = {
 /** The channels this page offers (email by default), one tab each when there is more than one. */
 export default function StatusPageSubscribe(props: StatusPageSubscribeProps) {
   const t = useT();
+  const tabsUid = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const { webhookSlug, channels, subscribeSlug, ...emailProps } = props;
   const slug = subscribeSlug ?? webhookSlug ?? null;
   // Older callers pass only webhookSlug: email, plus webhook when it is set.
@@ -864,6 +949,32 @@ export default function StatusPageSubscribe(props: StatusPageSubscribeProps) {
   if (tabs.length === 1 && tabs[0] === 'EMAIL') return <StatusPageEmailSubscribe {...emailProps} />;
   const active = tabs.includes(tab) ? tab : tabs[0];
   const shared = { services: emailProps.services, initialSelectedId: emailProps.initialSelectedId };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = tabs.at(nextIndex);
+    if (!nextTab) return;
+    setTab(nextTab);
+    tabRefs.current.at(nextIndex)?.focus();
+  };
+
+  const panelContent =
+    active === 'EMAIL' ? (
+      <StatusPageEmailSubscribe {...emailProps} />
+    ) : active === 'WEBHOOK' ? (
+      <StatusPageWebhookSubscribe slug={slug!} />
+    ) : active === 'SMS' ? (
+      <StatusPageSmsSubscribe slug={slug!} {...shared} />
+    ) : (
+      <StatusPageChatSubscribe slug={slug!} channel={active} {...shared} />
+    );
+
   return (
     <div>
       {tabs.length > 1 && (
@@ -872,14 +983,21 @@ export default function StatusPageSubscribe(props: StatusPageSubscribeProps) {
           role="tablist"
           aria-label={t('subscribe.channelTabs')}
         >
-          {tabs.map(id => (
+          {tabs.map((id, index) => (
             <button
               key={id}
+              ref={el => {
+                tabRefs.current.splice(index, 1, el);
+              }}
+              id={`tab-${tabsUid}-${id}`}
               type="button"
               role="tab"
               aria-selected={active === id}
+              aria-controls={`panel-${tabsUid}-${id}`}
+              tabIndex={active === id ? 0 : -1}
               className={`status-subscribe__segbtn${active === id ? ' status-subscribe__segbtn--active' : ''}`}
               onClick={() => setTab(id)}
+              onKeyDown={event => handleTabKeyDown(event, index)}
             >
               {/* eslint-disable-next-line security/detect-object-injection -- id is a closed TabId */}
               <span>{id === 'WEBHOOK' ? t('subscribe.webhook') : t(TAB_LABEL[id])}</span>
@@ -887,14 +1005,16 @@ export default function StatusPageSubscribe(props: StatusPageSubscribeProps) {
           ))}
         </div>
       )}
-      {active === 'EMAIL' ? (
-        <StatusPageEmailSubscribe {...emailProps} />
-      ) : active === 'WEBHOOK' ? (
-        <StatusPageWebhookSubscribe slug={slug!} />
-      ) : active === 'SMS' ? (
-        <StatusPageSmsSubscribe slug={slug!} {...shared} />
+      {tabs.length > 1 ? (
+        <div
+          id={`panel-${tabsUid}-${active}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${tabsUid}-${active}`}
+        >
+          {panelContent}
+        </div>
       ) : (
-        <StatusPageChatSubscribe slug={slug!} channel={active} {...shared} />
+        panelContent
       )}
     </div>
   );

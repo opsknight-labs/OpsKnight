@@ -199,7 +199,7 @@ export function FilterBarSkeleton({
   );
 }
 
-/** Directory card: header row plus table rows; phone rows below `md` like DirectoryTable. */
+/** Directory card: header row plus table rows; phone rows below `sm` like DirectoryTable. */
 export function DirectorySkeleton({ rows = 8, columns = 4 }: { rows?: number; columns?: number }) {
   return (
     <div
@@ -213,7 +213,7 @@ export function DirectorySkeleton({ rows = 8, columns = 4 }: { rows?: number; co
         </div>
         <Skeleton className="h-8 w-40" />
       </div>
-      <div className="divide-y divide-border md:hidden">
+      <div className="divide-y divide-border sm:hidden">
         {Array.from({ length: rows }).map((_, r) => (
           <div key={r} className="flex items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -224,7 +224,7 @@ export function DirectorySkeleton({ rows = 8, columns = 4 }: { rows?: number; co
           </div>
         ))}
       </div>
-      <div className="hidden md:block">
+      <div className="hidden sm:block">
         <TableRows rows={rows} columns={columns} />
       </div>
     </div>

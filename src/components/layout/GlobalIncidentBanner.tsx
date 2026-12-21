@@ -37,13 +37,18 @@ export default function GlobalIncidentBanner() {
 
   const pathname = usePathname();
   const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const isPaused = isHovered || isFocused;
 
-  // Tick for elapsed duration every 30 seconds
+  // Tick for elapsed duration every 30 seconds while visible and active
   const [, setTick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setTick(t => t + 1), 30000);
+    if (!isBannerVisible || !currentIncident || pathname === '/') return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setTick(t => t + 1);
+    }, 30000);
     return () => clearInterval(timer);
-  }, []);
+  }, [isBannerVisible, currentIncident, pathname]);
 
   // The dashboard's Command Center and live feed already carry this signal (and need the space).
   if (!isBannerVisible || !currentIncident || pathname === '/') {
@@ -77,9 +82,13 @@ export default function GlobalIncidentBanner() {
         resumeAutoDismiss?.();
       }}
       // Keyboard users pause the auto-dismiss the same way hover does (WCAG 2.2.1).
-      onFocus={() => pauseAutoDismiss?.()}
+      onFocus={() => {
+        setIsFocused(true);
+        pauseAutoDismiss?.();
+      }}
       onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setIsFocused(false);
           resumeAutoDismiss?.();
         }
       }}
@@ -113,7 +122,7 @@ export default function GlobalIncidentBanner() {
               {!isAcked && (
                 <span
                   className={cn(
-                    'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
+                    'motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
                     isCritical ? 'bg-rose-200 dark:bg-rose-400' : 'bg-amber-200 dark:bg-amber-400'
                   )}
                 />
@@ -187,10 +196,10 @@ export default function GlobalIncidentBanner() {
               <button
                 type="button"
                 onClick={prevIncident}
-                className="h-8 w-8 sm:h-6 sm:w-6 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer"
+                className="h-11 w-11 sm:h-6 sm:w-6 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/60"
                 aria-label="Previous critical incident"
               >
-                <ChevronLeft size={13} className="shrink-0 stroke-[2.5]" />
+                <ChevronLeft size={13} className="shrink-0 stroke-[2.5]" aria-hidden="true" />
               </button>
               <span className="text-xs font-bold text-white px-1 select-none shrink-0 tabular-nums">
                 {currentIndex + 1} of {totalCount}
@@ -198,10 +207,10 @@ export default function GlobalIncidentBanner() {
               <button
                 type="button"
                 onClick={nextIncident}
-                className="h-8 w-8 sm:h-6 sm:w-6 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer"
+                className="h-11 w-11 sm:h-6 sm:w-6 rounded bg-white/10 hover:bg-white/25 flex items-center justify-center text-white shrink-0 border border-white/15 transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white/60"
                 aria-label="Next critical incident"
               >
-                <ChevronRight size={13} className="shrink-0 stroke-[2.5]" />
+                <ChevronRight size={13} className="shrink-0 stroke-[2.5]" aria-hidden="true" />
               </button>
             </div>
           )}
@@ -210,12 +219,12 @@ export default function GlobalIncidentBanner() {
           <Link
             href={`/incidents/${currentIncident.id}`}
             className={cn(
-              'inline-flex items-center gap-1.5 px-3 py-1 rounded-md font-semibold text-xs transition-all border shadow-2xs shrink-0',
-              'bg-white/15 hover:bg-white/25 active:bg-white/30 text-white border-white/30 hover:border-white/50 focus:outline-hidden focus:ring-2 focus:ring-white/60'
+              'inline-flex min-h-11 sm:min-h-0 items-center gap-1.5 px-3 py-1 rounded-md font-semibold text-xs transition-all border shadow-2xs shrink-0',
+              'bg-white/15 hover:bg-white/25 active:bg-white/30 text-white border-white/30 hover:border-white/50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/60'
             )}
           >
             <span>View</span>
-            <ArrowRight size={12} className="shrink-0 stroke-[2.5]" />
+            <ArrowRight size={12} className="shrink-0 stroke-[2.5]" aria-hidden="true" />
           </Link>
 
           {/* Dismiss Button - High contrast, explicit solid/elevated container visible in both dark & light browser configs */}
@@ -223,14 +232,13 @@ export default function GlobalIncidentBanner() {
             type="button"
             onClick={dismissBanner}
             className={cn(
-              'inline-flex items-center justify-center h-9 w-9 sm:h-7 sm:w-7 rounded-md shrink-0 transition-all cursor-pointer shadow-2xs border',
-              'bg-white/15 hover:bg-white/25 active:bg-white/30 text-white border-white/30 hover:border-white/50 focus:outline-hidden focus:ring-2 focus:ring-white/60'
+              'inline-flex items-center justify-center h-11 w-11 sm:h-7 sm:w-7 rounded-md shrink-0 transition-all cursor-pointer shadow-2xs border',
+              'bg-white/15 hover:bg-white/25 active:bg-white/30 text-white border-white/30 hover:border-white/50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/60'
             )}
-            title="Dismiss banner (auto-dismisses in 12s, reopens if a new P1 or high-urgency incident occurs)"
+            title={`Dismiss banner (auto-dismisses in ${Math.round(AUTO_DISMISS_TIMEOUT_MS / 1000)}s, reopens if a new P1 or high-urgency incident occurs)`}
             aria-label="Dismiss banner"
           >
-            <X size={15} className="shrink-0 stroke-[2.5] text-white" />
-            <span className="sr-only">Dismiss banner</span>
+            <X size={15} className="shrink-0 stroke-[2.5] text-white" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -238,20 +246,21 @@ export default function GlobalIncidentBanner() {
       {/* Bottom auto-dismiss countdown progress bar */}
       <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-black/20 overflow-hidden pointer-events-none">
         <div
+          key={currentIncident.id}
           className={cn(
-            'h-full origin-left',
+            'h-full w-full origin-left motion-reduce:hidden',
             isCritical ? 'bg-rose-300 dark:bg-rose-400' : 'bg-amber-300 dark:bg-amber-400'
           )}
           style={{
             animation: `bannerProgress ${AUTO_DISMISS_TIMEOUT_MS}ms linear forwards`,
-            animationPlayState: isHovered ? 'paused' : 'running',
+            animationPlayState: isPaused ? 'paused' : 'running',
           }}
         />
       </div>
       <style>{`
         @keyframes bannerProgress {
-          0% { width: 100%; }
-          100% { width: 0%; }
+          0% { transform: scaleX(1); }
+          100% { transform: scaleX(0); }
         }
       `}</style>
     </aside>

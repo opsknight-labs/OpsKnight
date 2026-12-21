@@ -27,6 +27,8 @@ import {
   LayoutTemplate,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/shadcn/badge';
+import { useAccess } from '@/components/access/AccessProvider';
+import { CAPABILITIES } from '@/lib/authorization';
 
 type QuickAction = {
   label: string;
@@ -43,6 +45,8 @@ type QuickActionsProps = {
 export default function QuickActions({ canCreate = true }: QuickActionsProps) {
   const router = useRouter();
   const { openCreateIncident } = useCreateIncidentModal();
+  const { snapshot: access, capabilities } = useAccess();
+  const canManageAdmin = !access || capabilities.has(CAPABILITIES.ADMIN_MANAGE);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -101,27 +105,31 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
       description: 'Set up on-call rotation',
       icon: <Calendar className="h-3.5 w-3.5" />,
     },
-    {
-      label: 'New Policy',
-      href: '/policies?create=1',
-      description: 'Define escalation rules',
-      icon: <Shield className="h-3.5 w-3.5" />,
-      badge: 'Admin',
-    },
-    {
-      label: 'New Objective',
-      href: '/settings/service-objectives?create=1',
-      description: 'Track uptime or latency SLO',
-      icon: <Target className="h-3.5 w-3.5" />,
-      badge: 'Admin',
-    },
-    {
-      label: 'Invite User',
-      href: '/users?create=1',
-      description: 'Add a responder or admin',
-      icon: <UserPlus className="h-3.5 w-3.5" />,
-      badge: 'Admin',
-    },
+    ...(canManageAdmin
+      ? [
+          {
+            label: 'New Policy',
+            href: '/policies?create=1',
+            description: 'Define escalation rules',
+            icon: <Shield className="h-3.5 w-3.5" />,
+            badge: 'Admin',
+          },
+          {
+            label: 'New Objective',
+            href: '/settings/service-objectives?create=1',
+            description: 'Track uptime or latency SLO',
+            icon: <Target className="h-3.5 w-3.5" />,
+            badge: 'Admin',
+          },
+          {
+            label: 'Invite User',
+            href: '/users?create=1',
+            description: 'Add a responder or admin',
+            icon: <UserPlus className="h-3.5 w-3.5" />,
+            badge: 'Admin',
+          },
+        ]
+      : []),
   ];
 
   const renderActionItem = (action: QuickAction) => (
@@ -152,7 +160,7 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
             </Badge>
           )}
         </span>
-        <span className="truncate text-[11px] leading-tight text-muted-foreground">
+        <span className="truncate text-xs leading-tight text-muted-foreground">
           {action.description}
         </span>
       </span>
@@ -165,7 +173,7 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
         <Button
           variant="default"
           aria-label="Create new"
-          className="group h-8 w-8 sm:w-auto sm:px-2 md:px-3 gap-1 md:gap-1.5 font-medium text-xs rounded-lg shadow-2xs transition-colors duration-150 bg-white/[0.1] hover:bg-white/[0.17] data-[state=open]:bg-white/[0.18] data-[state=open]:border-white/[0.26] text-zinc-100 border border-white/[0.16] hover:border-white/[0.24] focus-visible:ring-1 focus-visible:ring-white/35 focus-visible:ring-offset-0 select-none cursor-pointer"
+          className="group h-8 w-8 sm:w-auto sm:px-2 md:px-3 gap-1 md:gap-1.5 font-medium text-xs rounded-lg shadow-2xs transition-colors duration-150 bg-white/[0.1] hover:bg-white/[0.17] data-[state=open]:bg-white/[0.18] data-[state=open]:border-white/[0.26] text-zinc-100 border border-white/[0.16] hover:border-white/[0.24] focus-visible:ring-2 focus-visible:ring-white/35 focus-visible:ring-offset-0 select-none cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5 stroke-[2.25] shrink-0" />
           <span className="hidden md:inline tracking-tight">Create</span>
@@ -175,7 +183,7 @@ export default function QuickActions({ canCreate = true }: QuickActionsProps) {
       <DropdownMenuContent
         align="end"
         sideOffset={6}
-        className="z-1050 w-72 max-h-[min(78vh,460px)] overflow-y-auto rounded-xl border border-border/90 p-1.5 shadow-lg"
+        className="z-1035 w-72 max-h-[min(78vh,460px)] overflow-y-auto rounded-xl border border-border/90 p-1.5 shadow-lg"
       >
         <div className="flex items-center justify-between px-2 pt-0.5 pb-0.5">
           <DropdownMenuLabel className="p-0 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">

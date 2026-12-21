@@ -82,7 +82,7 @@ describe('business-service catalog', () => {
       '/services/business/checkout'
     );
     expect(within(table).getByRole('row', { name: /Billing/ })).toHaveTextContent('Operational');
-    expect(screen.getByText(/Showing/)).toHaveTextContent('Showing 1 to 2 of 3 entries');
+    expect(screen.getByText(/Showing/)).toHaveTextContent('Showing 1 to 2 of 3 business services');
   });
 
   it('pages with a cursor stack in the URL, so Previous works', async () => {

@@ -46,7 +46,21 @@ describe('UI Components', () => {
 
     it('should show error state', () => {
       render(<Input error="This field is required" />);
-      expect(screen.getByText('This field is required')).toBeDefined();
+      expect(screen.getByRole('alert')).toHaveTextContent('This field is required');
+    });
+
+    it('merges caller aria-describedby with error message and preserves aria-invalid', () => {
+      render(
+        <div>
+          <span id="ext-hint">External hint</span>
+          <Input aria-describedby="ext-hint" error="Invalid email" />
+        </div>
+      );
+      const input = screen.getByRole('textbox');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      const describedBy = input.getAttribute('aria-describedby') || '';
+      expect(describedBy).toContain('ext-hint');
+      expect(describedBy).toContain('-error');
     });
 
     it('should be disabled when disabled prop is true', () => {

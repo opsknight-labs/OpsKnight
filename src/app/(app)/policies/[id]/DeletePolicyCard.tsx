@@ -36,26 +36,30 @@ export default function DeletePolicyCard({
 }: DeletePolicyCardProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const hasDependencies = servicesUsingPolicy.length > 0;
 
   const handleDelete = () => {
+    if (isPending) return;
+    setErrorMessage(null);
     startTransition(async () => {
       try {
         const res = await deletePolicyAction(policyId);
         if (res?.error) {
+          setErrorMessage(res.error);
           notify.error(res.error);
         } else {
           notify.success(`Escalation policy "${policyName}" deleted successfully`);
+          setOpen(false);
           router.push('/policies');
           router.refresh();
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Failed to delete escalation policy';
+        setErrorMessage(msg);
         notify.error(msg);
-      } finally {
-        setOpen(false);
       }
     });
   };
@@ -89,7 +93,7 @@ export default function DeletePolicyCard({
             </div>
 
             <div className="space-y-2 pt-1 border-t border-amber-500/20">
-              <p className="text-[11px] font-medium text-foreground">Dependent Services:</p>
+              <p className="text-xs font-medium text-foreground">Dependent Services:</p>
               <div className="flex flex-wrap gap-2">
                 {servicesUsingPolicy.map(service => (
                   <Link
@@ -106,7 +110,7 @@ export default function DeletePolicyCard({
             </div>
 
             <div className="pt-1 flex items-center justify-between">
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Reassign all services above to enable deletion.
               </p>
               <Button
@@ -124,13 +128,20 @@ export default function DeletePolicyCard({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <p className="text-xs font-semibold text-foreground">Delete this escalation policy</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5 max-w-md">
+              <p className="text-xs text-muted-foreground mt-0.5 max-w-md">
                 Permanently delete <strong>{policyName}</strong> and all of its configured
                 notification steps. This action cannot be undone.
               </p>
             </div>
 
-            <AlertDialog open={open} onOpenChange={setOpen}>
+            <AlertDialog
+              open={open}
+              onOpenChange={nextOpen => {
+                if (!nextOpen && isPending) return;
+                setOpen(nextOpen);
+                if (!nextOpen) setErrorMessage(null);
+              }}
+            >
               <AlertDialogTrigger asChild>
                 <Button
                   variant="destructive"
@@ -144,7 +155,7 @@ export default function DeletePolicyCard({
               <AlertDialogContent className="text-xs sm:text-sm">
                 <AlertDialogHeader>
                   <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden />
                     Delete Policy Permanently
                   </AlertDialogTitle>
                   <AlertDialogDescription>
@@ -152,14 +163,29 @@ export default function DeletePolicyCard({
                     escalation steps will be permanently removed. This action cannot be undone.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+                {errorMessage && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    {errorMessage}
+                  </p>
+                )}
                 <AlertDialogFooter>
                   <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
                   <AlertDialogAction
-                    onClick={handleDelete}
+                    onClick={event => {
+                      event.preventDefault();
+                      handleDelete();
+                    }}
                     disabled={isPending}
-                    className="bg-destructive hover:bg-destructive/90"
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   >
-                    {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Delete Policy'}
+                    {isPending ? (
+                      <>
+                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+                        Deleting…
+                      </>
+                    ) : (
+                      'Delete Policy'
+                    )}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

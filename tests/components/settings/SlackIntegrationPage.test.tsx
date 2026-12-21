@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SlackIntegrationPage from '@/components/settings/SlackIntegrationPage';
 
 vi.mock('next/navigation', () => ({
@@ -109,5 +109,30 @@ describe('SlackIntegrationPage', () => {
     expect(screen.getByText('https://ops.example.com/api/slack/events')).toBeInTheDocument();
     expect(screen.getByText('https://ops.example.com/api/slack/actions')).toBeInTheDocument();
     expect(screen.getByText('https://ops.example.com/api/slack/commands')).toBeInTheDocument();
+  });
+
+  it('renders confirmation dialog for permanent removal when Slack is disconnected', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) } as Response);
+    global.fetch = fetchSpy;
+
+    render(
+      <SlackIntegrationPage
+        integration={{ ...integrationFixture, disconnectedAt: new Date('2026-12-20T00:00:00Z') }}
+        isOAuthConfigured={true}
+        isSigningSecretConfigured={true}
+        isAdmin={true}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove now' }));
+    expect(screen.getByText('Permanently remove Slack?')).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith('/api/slack/disconnect?permanent=1', {
+        method: 'DELETE',
+      });
+    });
   });
 });

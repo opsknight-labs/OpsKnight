@@ -1,6 +1,7 @@
 import prisma from '@/lib/prisma';
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
+import Link from 'next/link';
 import AuthBrand from '@/components/auth/AuthBrand';
 import BootstrapSetupForm from '@/components/BootstrapSetupForm';
 import { logger } from '@/lib/logger';
@@ -44,16 +45,27 @@ export default async function SetupPage({
               <AuthBrand size="hero" />
             </div>
             <div className="mx-auto my-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
-              <ShieldAlert className="h-6 w-6" />
+              <ShieldAlert className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h2 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold text-foreground mb-2 tracking-tight min-h-[1.25em] flex items-center justify-center">
+            <h1 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold text-foreground mb-2 tracking-tight min-h-[1.25em] flex items-center justify-center">
               Setup unavailable
-            </h2>
+            </h1>
             <p className="text-sm text-muted-foreground font-normal transition-colors duration-300">
               OpsKnight could not initialize the setup service. Check database connectivity and the
               server logs using the reference below.
             </p>
-            <p className="mt-4 font-mono text-xs text-muted-foreground">Reference: {requestId}</p>
+            <p className="mt-4 font-mono text-xs text-muted-foreground">
+              Reference:{' '}
+              <code className="select-all font-semibold text-foreground">{requestId}</code>
+            </p>
+            <div className="mt-5 flex justify-center">
+              <Link
+                href="/setup"
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-background px-4 text-xs font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                Retry setup
+              </Link>
+            </div>
           </div>
         </AuthCard>
       </AuthLayout>
@@ -77,9 +89,9 @@ export default async function SetupPage({
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-muted-foreground mb-2">
             System initialization
           </div>
-          <h2 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold text-foreground mb-2 tracking-tight min-h-[1.25em] flex items-center justify-center">
+          <h1 className="text-2xl sm:text-3xl 2xl:text-4xl font-bold text-foreground mb-2 tracking-tight min-h-[1.25em] flex items-center justify-center">
             Welcome to OpsKnight
-          </h2>
+          </h1>
           <p className="text-sm text-muted-foreground font-normal transition-colors duration-300">
             Create your administrator account to get started.
           </p>

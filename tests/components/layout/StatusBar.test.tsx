@@ -379,4 +379,21 @@ describe('StatusBar', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     hidden.mockRestore();
   });
+
+  it('exposes the third inline signal inside a responsive +1 overflow menu for lg viewports', async () => {
+    render(
+      withHealth({
+        awaitingAck: 2,
+        slaAtRisk: 1,
+        warRooms: { count: 1, incidentId: 'i', title: 'x', since: new Date(NOW).toISOString() },
+      })
+    );
+
+    const more = screen.getByRole('button', { name: '1 more active signal' });
+    expect(more).toBeTruthy();
+    await act(async () => more.click());
+    expect(screen.getAllByRole('link', { name: /2 awaiting ack/ }).length).toBeGreaterThanOrEqual(
+      1
+    );
+  });
 });

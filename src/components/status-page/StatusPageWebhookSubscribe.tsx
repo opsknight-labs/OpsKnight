@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useT } from '@/lib/status-pages/i18n/context';
 
 /**
@@ -9,10 +9,39 @@ import { useT } from '@/lib/status-pages/i18n/context';
  */
 export default function StatusPageWebhookSubscribe({ slug }: { slug: string }) {
   const t = useT();
+  const uid = useId();
+  const inputId = `webhook-url-${slug}-${uid}`;
+  const hintId = `webhook-hint-${slug}-${uid}`;
+  const errorId = `webhook-error-${slug}-${uid}`;
   const [url, setUrl] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
   const [result, setResult] = useState<{ secret?: string; unsubscribeUrl?: string } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const copySecret = async (secret: string) => {
+    try {
+      await navigator.clipboard.writeText(secret);
+      setCopyError(false);
+      setCopied(true);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopied(false);
+      }, 2500);
+    } catch {
+      setCopied(false);
+      setCopyError(true);
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -50,7 +79,22 @@ export default function StatusPageWebhookSubscribe({ slug }: { slug: string }) {
         {result.secret ? (
           <>
             <p className="status-subscribe__success-msg">Signing secret (shown once):</p>
-            <code style={{ wordBreak: 'break-all' }}>{result.secret}</code>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+              <code style={{ wordBreak: 'break-all' }}>{result.secret}</code>
+              <button
+                type="button"
+                className="status-subscribe__done"
+                onClick={() => void copySecret(result.secret!)}
+                aria-label="Copy webhook signing secret"
+              >
+                {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            {copyError && (
+              <p role="alert" className="status-subscribe__error">
+                Clipboard unavailable — select and copy the signing secret above.
+              </p>
+            )}
           </>
         ) : (
           <p className="status-subscribe__success-msg">This endpoint is already subscribed.</p>
@@ -66,29 +110,32 @@ export default function StatusPageWebhookSubscribe({ slug }: { slug: string }) {
       aria-busy={pending || undefined}
       className="status-subscribe"
     >
-      <label htmlFor={`webhook-url-${slug}`}>{t('subscribe.webhookUrl')}</label>
+      <label htmlFor={inputId}>{t('subscribe.webhookUrl')}</label>
       <input
-        id={`webhook-url-${slug}`}
+        id={inputId}
         type="url"
         inputMode="url"
         autoComplete="off"
         maxLength={2048}
         placeholder="https://example.com/hooks/status"
         value={url}
-        onChange={event => setUrl(event.target.value)}
-        aria-describedby={`webhook-hint-${slug}`}
+        onChange={event => {
+          setUrl(event.target.value);
+          if (error) setError(null);
+        }}
+        aria-describedby={error ? `${hintId} ${errorId}` : hintId}
         aria-invalid={Boolean(error) || undefined}
       />
-      <p id={`webhook-hint-${slug}`} className="status-subscribe__hint">
+      <p id={hintId} className="status-subscribe__hint">
         {t('subscribe.webhookHint')}
       </p>
       {error && (
-        <p role="alert" className="status-subscribe__error">
+        <p id={errorId} role="alert" className="status-subscribe__error">
           {error}
         </p>
       )}
       <button type="submit" className="status-subscribe__submit" disabled={pending || !url.trim()}>
-        {t('subscribe.webhook')}
+        {pending ? 'Subscribing…' : t('subscribe.webhook')}
       </button>
     </form>
   );

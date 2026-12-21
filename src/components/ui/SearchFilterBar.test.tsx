@@ -15,7 +15,7 @@ describe('SearchFilterBar', () => {
 
     const input = screen.getByPlaceholderText('Search postmortems, incidents, services...');
     expect(input).toBeInTheDocument();
-    expect(input).toHaveClass('pr-8');
+    expect(input).toHaveClass('pr-10');
   });
 
   it('handles search input and clear button', () => {

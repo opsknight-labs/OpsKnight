@@ -78,6 +78,7 @@ export default function FollowControl({
       {total > 0 && (
         <a
           href="#incident-subscribers"
+          aria-label={`${total} following — manage subscribers`}
           title={`${total} following — manage subscribers`}
           className="inline-flex h-8 items-center gap-1 rounded-md px-1 text-xs text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
         >

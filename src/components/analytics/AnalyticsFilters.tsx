@@ -22,12 +22,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/shadcn/command';
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/shadcn/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/shadcn/popover';
 import {
   Select,
   SelectContent,
@@ -119,17 +114,20 @@ function MultiSelect({
                 <span className="flex-1">{allLabel}</span>
                 {selected.length === 0 && <Check className="h-4 w-4" aria-hidden />}
               </CommandItem>
-              {all.map(option => (
-                <CommandItem
-                  key={option.id}
-                  value={`${option.name} ${option.id}`}
-                  onSelect={() => toggle(option.id)}
-                  aria-selected={selected.includes(option.id)}
-                >
-                  <span className="flex-1 truncate">{option.name}</span>
-                  {selected.includes(option.id) && <Check className="h-4 w-4" aria-hidden />}
-                </CommandItem>
-              ))}
+              {all.map(option => {
+                const isSelected = selected.includes(option.id);
+                return (
+                  <CommandItem
+                    key={option.id}
+                    value={`${option.name} ${option.id}`}
+                    onSelect={() => toggle(option.id)}
+                    aria-label={`${option.name}${isSelected ? ', selected' : ''}`}
+                  >
+                    <span className="flex-1 truncate">{option.name}</span>
+                    {isSelected && <Check className="h-4 w-4" aria-hidden />}
+                  </CommandItem>
+                );
+              })}
             </CommandGroup>
           </CommandList>
         </Command>
@@ -154,17 +152,15 @@ function CustomRange({
   const valid = Boolean(from && to && from <= to);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>
-        <span className="inline-flex">
-          <FilterChip
-            active={params.range === 'custom'}
-            icon={<CalendarRange />}
-            onClick={() => setOpen(value => !value)}
-          >
-            {params.range === 'custom' ? `${day(params.from)} → ${day(inclusiveTo)}` : 'Custom'}
-          </FilterChip>
-        </span>
-      </PopoverAnchor>
+      <PopoverTrigger asChild>
+        <FilterChip
+          active={params.range === 'custom'}
+          icon={<CalendarRange />}
+          aria-expanded={open}
+        >
+          {params.range === 'custom' ? `${day(params.from)} → ${day(inclusiveTo)}` : 'Custom'}
+        </FilterChip>
+      </PopoverTrigger>
       <PopoverContent className="w-72 space-y-3" align="start">
         <div className="grid grid-cols-2 gap-2">
           <label className="space-y-1 text-xs font-medium">

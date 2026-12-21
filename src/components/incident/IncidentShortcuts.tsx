@@ -26,9 +26,34 @@ export default function IncidentShortcuts({ summary }: { summary: string }) {
 
   useEffect(() => {
     let chordStartedAt = 0;
+    let focusRaf: number | null = null;
+    const cancelFocusRetry = () => {
+      if (focusRaf !== null) {
+        window.cancelAnimationFrame(focusRaf);
+        focusRaf = null;
+      }
+    };
+    const focusNoteInput = (attemptsLeft = 6) => {
+      const input = document.querySelector<HTMLTextAreaElement>('[data-incident-note-input]');
+      if (input && input.offsetParent !== null) {
+        input.focus();
+        focusRaf = null;
+        return;
+      }
+      if (attemptsLeft > 0) {
+        focusRaf = window.requestAnimationFrame(() => focusNoteInput(attemptsLeft - 1));
+      } else {
+        focusRaf = null;
+      }
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isShortcutBlocked(event) || document.querySelector('[role="dialog"]')) return;
+      if (
+        isShortcutBlocked(event) ||
+        document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')
+      ) {
+        return;
+      }
       const key = event.key.toLowerCase();
       if (key === 'g') {
         chordStartedAt = Date.now();
@@ -41,21 +66,28 @@ export default function IncidentShortcuts({ summary }: { summary: string }) {
       else if (key === 't') handled = press('[data-incident-tab="timeline"]');
       else if (key === 'w') {
         handled = press('[data-incident-tab="notes"]');
-        if (handled)
-          window.requestAnimationFrame(() =>
-            document.querySelector<HTMLTextAreaElement>('[data-incident-note-input]')?.focus()
-          );
+        if (handled) {
+          cancelFocusRetry();
+          focusRaf = window.requestAnimationFrame(() => focusNoteInput());
+        }
       } else if (key === 's') {
         handled = true;
-        void navigator.clipboard
-          ?.writeText(summaryRef.current)
-          .then(() => notify.success('Incident summary copied'))
-          .catch(() => notify.error('Could not copy the summary'));
+        if (!navigator.clipboard?.writeText) {
+          notify.error('Clipboard is unavailable in this browser');
+        } else {
+          void navigator.clipboard
+            .writeText(summaryRef.current)
+            .then(() => notify.success('Incident summary copied'))
+            .catch(() => notify.error('Could not copy the summary'));
+        }
       }
       if (handled) event.preventDefault();
     };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    return () => {
+      cancelFocusRetry();
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   return null;

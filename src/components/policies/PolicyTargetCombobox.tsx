@@ -74,7 +74,16 @@ export default function PolicyTargetCombobox({
 
   return (
     <div className="relative">
-      <input type="hidden" name={name} value={currentValue} required={required} />
+      <input
+        type="text"
+        name={name}
+        value={currentValue}
+        onChange={() => {}}
+        required={required}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-0 opacity-0"
+      />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -82,6 +91,7 @@ export default function PolicyTargetCombobox({
             variant="outline"
             role="combobox"
             aria-expanded={open}
+            aria-required={required || undefined}
             disabled={disabled}
             className={cn(
               'h-9 w-full justify-between border-border bg-card text-xs font-normal hover:border-primary/50 hover:bg-muted/50',
@@ -200,7 +210,7 @@ export default function PolicyTargetCombobox({
                           <TruncatedText
                             text={user.email}
                             side="right"
-                            className="text-[10px] text-muted-foreground"
+                            className="text-2xs text-muted-foreground"
                           />
                         </div>
                       </div>
@@ -225,8 +235,13 @@ export default function PolicyTargetCombobox({
                       className="text-xs flex items-center justify-between cursor-pointer py-2"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <div className="w-5 h-5 rounded-md bg-purple-50 flex items-center justify-center text-purple-600 shrink-0 border border-purple-100 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/30">
-                          <Users className="h-3 w-3" />
+                        <div
+                          className={cn(
+                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border',
+                            toneClasses('info').soft
+                          )}
+                        >
+                          <Users className="h-3 w-3" aria-hidden />
                         </div>
                         <TruncatedText text={team.name} side="right" className="font-medium" />
                       </div>
@@ -251,8 +266,13 @@ export default function PolicyTargetCombobox({
                       className="text-xs flex items-center justify-between cursor-pointer py-2"
                     >
                       <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <div className="w-5 h-5 rounded-md bg-emerald-50 flex items-center justify-center text-emerald-600 shrink-0 border border-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/30">
-                          <Calendar className="h-3 w-3" />
+                        <div
+                          className={cn(
+                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border',
+                            toneClasses('ok').soft
+                          )}
+                        >
+                          <Calendar className="h-3 w-3" aria-hidden />
                         </div>
                         <TruncatedText text={schedule.name} side="right" className="font-medium" />
                       </div>

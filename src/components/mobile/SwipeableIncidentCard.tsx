@@ -97,21 +97,11 @@ export default function SwipeableIncidentCard({
     }
   };
 
-  const handleTapFallback = () => {
-    if (isUpdating || isDraggingRef.current || dragDistanceRef.current > 15) return;
-    try {
-      haptics.soft();
-    } catch {
-      // best-effort
-    }
-    router.push(`/m/incidents/${incident.id}`);
-  };
-
   return (
     <div className="relative min-w-0 overflow-hidden rounded-xl" data-swipe-ignore="true">
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 flex items-center justify-between px-4 text-[11px] font-bold"
+        className="pointer-events-none absolute inset-0 flex items-center justify-between px-4 text-xs font-bold"
         style={{ background }}
       >
         <span className={acknowledgeAction ? 'text-amber-700 dark:text-amber-300' : 'opacity-0'}>
@@ -129,7 +119,6 @@ export default function SwipeableIncidentCard({
         dragMomentum={false}
         onDrag={handleDrag}
         onDragEnd={handleDragEnd}
-        onTap={handleTapFallback}
         animate={controls}
         style={{ x }}
         className={cn(
@@ -151,35 +140,53 @@ export default function SwipeableIncidentCard({
               <IncidentStatusBadge status={incident.status} />
               <IncidentUrgencyBadge urgency={incident.urgency} />
             </div>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
               <Clock3 className="h-3 w-3" aria-hidden="true" />
               <span suppressHydrationWarning>{timeAgo}</span>
             </span>
           </div>
 
-          <h3 className="mt-2 line-clamp-2 wrap-break-word text-[13px] font-semibold leading-[1.35] text-foreground sm:text-sm">
+          <h3 className="mt-2 line-clamp-2 wrap-break-word text-sm font-semibold leading-[1.35] text-foreground">
             {incident.title}
           </h3>
         </Link>
 
         <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border/70 px-3.5 py-2">
-          <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">
+          <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
             {incident.service?.name || 'Unassigned service'}
           </span>
-          {acknowledgeAction ? (
-            <button
-              type="button"
-              onClick={() => {
-                haptics.success();
-                acknowledgeAction(incident.id);
-              }}
-              disabled={isUpdating}
-              className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-xs font-bold text-white transition-colors hover:bg-amber-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-              aria-label={`Acknowledge incident ${incident.title}`}
-            >
-              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Acknowledge</span>
-            </button>
+          {acknowledgeAction || snoozeAction ? (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {snoozeAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.selection();
+                    snoozeAction(incident.id);
+                  }}
+                  disabled={isUpdating}
+                  className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center rounded-lg border border-border bg-secondary px-3 text-xs font-semibold text-secondary-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  aria-label={`Snooze incident ${incident.title}`}
+                >
+                  Snooze
+                </button>
+              )}
+              {acknowledgeAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.success();
+                    acknowledgeAction(incident.id);
+                  }}
+                  disabled={isUpdating}
+                  className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-amber-700 px-3.5 text-xs font-bold text-white transition-colors hover:bg-amber-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                  aria-label={`Acknowledge incident ${incident.title}`}
+                >
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Acknowledge</span>
+                </button>
+              )}
+            </div>
           ) : (
             <Link
               href={`/m/incidents/${incident.id}`}

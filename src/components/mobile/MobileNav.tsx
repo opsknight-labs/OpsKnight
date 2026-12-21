@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MOBILE_NAV_ITEMS, MOBILE_MORE_ROUTES } from '@/components/mobile/mobileNavItems';
 import { isFocusedMobileWorkflow } from '@/lib/mobile-chrome';
 import { haptics } from '@/lib/haptics';
@@ -14,6 +14,7 @@ export default function MobileNav() {
   const [pollingRequired, setPollingRequired] = useState(
     () => typeof window !== 'undefined' && typeof EventSource === 'undefined'
   );
+  const fetchSeqRef = useRef(0);
   const moreIndex = MOBILE_NAV_ITEMS.findIndex(item => item.href === '/m/more');
   const focusedWorkflow = isFocusedMobileWorkflow(pathname);
 
@@ -26,13 +27,15 @@ export default function MobileNav() {
 
   const fetchCount = useCallback(async () => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    const seq = ++fetchSeqRef.current;
     try {
       const response = await fetch('/api/notifications?limit=1', { cache: 'no-store' });
-      if (!response.ok) return;
+      if (!response.ok || seq !== fetchSeqRef.current) return;
       const data = (await response.json()) as {
         notifications?: Array<{ unread?: boolean }>;
         unreadCount?: number;
       };
+      if (seq !== fetchSeqRef.current) return;
       const fallback = (data.notifications ?? []).filter(item => item.unread).length;
       setUnreadCount(Math.max(0, data.unreadCount ?? fallback));
     } catch {
@@ -41,7 +44,10 @@ export default function MobileNav() {
   }, []);
 
   useNotificationStream({
-    onUnreadCount: count => setUnreadCount(count),
+    onUnreadCount: count => {
+      fetchSeqRef.current += 1;
+      setUnreadCount(count);
+    },
     onError: error => {
       // The shared stream reconnects itself after transient failures. Poll only
       // on platforms that genuinely have no EventSource implementation.
