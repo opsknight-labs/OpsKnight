@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type MouseEvent,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -391,7 +392,7 @@ export function FilterChip({
 }: {
   children: ReactNode;
   active?: boolean;
-  onClick?: () => void;
+  onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   onRemove?: () => void;
   count?: number;
   icon?: ReactNode;
@@ -403,7 +404,6 @@ export function FilterChip({
   const removable = Boolean(onRemove);
   const toneClasses = tone ? chipToneClasses(tone) : null;
   const isSelected = active || removable;
-  const clickHandler = removable ? onRemove : onClick;
   return (
     <button
       ref={ref}
@@ -414,10 +414,10 @@ export function FilterChip({
       }
       {...rest}
       onClick={event => {
-        clickHandler?.();
-        (
-          rest as ButtonHTMLAttributes<HTMLButtonElement> & { onClick?: (e: typeof event) => void }
-        ).onClick?.(event);
+        if (removable) {
+          onRemove?.();
+        }
+        onClick?.(event);
       }}
       className={cn(
         'inline-flex h-7.5 [@media(hover:none)_and_(pointer:coarse)]:min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium transition-colors duration-150',

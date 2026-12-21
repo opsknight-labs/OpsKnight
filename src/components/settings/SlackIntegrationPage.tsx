@@ -525,54 +525,49 @@ export default function SlackIntegrationPage({
     }
   };
 
-  // A disconnect stays undoable for 7 days: offer Restore instead of the connected view.
-  if (integration?.disconnectedAt) {
-    const restoreUntil = new Date(new Date(integration.disconnectedAt).getTime() + 7 * 86_400_000);
-    return (
-      <div
-        role="status"
-        className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"
-      >
-        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
-          {integration.workspaceName || 'Slack'} was disconnected. Notifications to it are off.
-        </p>
-        <p className="text-sm text-amber-800 dark:text-amber-200">
-          Restore it with its channels and service links until {restoreUntil.toLocaleString()}.
-          After that the workspace is removed and you connect Slack again.
-        </p>
-        {isAdmin && (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => void performRestore()}>
-              Restore Slack
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                setConfirmation({
-                  isOpen: true,
-                  title: 'Permanently remove Slack?',
-                  description:
-                    'This permanently removes the disconnected Slack workspace and clears its channel mappings right away instead of waiting 7 days.',
-                  variant: 'destructive',
-                  action: performRemoveNow,
-                })
-              }
-            >
-              Remove now
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  }
+  const restoreUntil = integration?.disconnectedAt
+    ? new Date(new Date(integration.disconnectedAt).getTime() + 7 * 86_400_000)
+    : null;
 
   return (
     <div className="space-y-6">
-      {/* ───────────────────────────────────────────────────────────── */}
-      {/* CASE 1: WORKSPACE IS CONNECTED                                */}
-      {/* ───────────────────────────────────────────────────────────── */}
-      {integration ? (
+      {integration?.disconnectedAt && restoreUntil ? (
+        <div
+          role="status"
+          className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/40"
+        >
+          <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+            {integration.workspaceName || 'Slack'} was disconnected. Notifications to it are off.
+          </p>
+          <p className="text-sm text-amber-800 dark:text-amber-200">
+            Restore it with its channels and service links until {restoreUntil.toLocaleString()}.
+            After that the workspace is removed and you connect Slack again.
+          </p>
+          {isAdmin && (
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => void performRestore()}>
+                Restore Slack
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setConfirmation({
+                    isOpen: true,
+                    title: 'Permanently remove Slack?',
+                    description:
+                      'This permanently removes the disconnected Slack workspace and clears its channel mappings right away instead of waiting 7 days.',
+                    variant: 'destructive',
+                    action: performRemoveNow,
+                  })
+                }
+              >
+                Remove now
+              </Button>
+            </div>
+          )}
+        </div>
+      ) : integration ? (
         <div className="space-y-6">
           {/* Card 1: Workspace Header & Identity */}
           <SlackWorkspaceHeader

@@ -363,6 +363,9 @@ function Signals({ health }: { health: WorkspaceHealth }) {
   const { userTimeZone } = useTimezone();
   const [overflowOpen, setOverflowOpen] = useState(false);
   const { inline, overflow } = splitSignals(buildSignals(health, userTimeZone), MAX_INLINE_SIGNALS);
+  const thirdSignal = inline[2];
+  const hasPopover = overflow.length > 0 || Boolean(thirdSignal);
+  const titleSignals = thirdSignal ? [thirdSignal, ...overflow] : overflow;
   return (
     <>
       {inline.map((signal, index) => (
@@ -372,17 +375,39 @@ function Signals({ health }: { health: WorkspaceHealth }) {
           className={index === 2 ? 'hidden xl:inline-flex' : undefined}
         />
       ))}
-      {overflow.length > 0 && (
+      {hasPopover && (
         <Popover open={overflowOpen} onOpenChange={setOverflowOpen}>
           <PopoverTrigger
-            className={cn(item, interactive, 'font-medium')}
-            aria-label={`${overflow.length} more active signals`}
-            title={overflow.map(signal => signal.label).join(' · ')}
+            className={cn(item, interactive, 'font-medium', overflow.length === 0 && 'xl:hidden')}
+            aria-label={
+              overflow.length > 0
+                ? `${overflow.length} more active signals`
+                : '1 more active signal'
+            }
+            title={titleSignals.map(signal => signal.label).join(' · ')}
           >
-            <span className="tabular-nums">+{overflow.length}</span>
+            {overflow.length > 0 ? (
+              <>
+                <span className="hidden tabular-nums xl:inline">+{overflow.length}</span>
+                <span className="tabular-nums xl:hidden">
+                  +{overflow.length + (thirdSignal ? 1 : 0)}
+                </span>
+              </>
+            ) : (
+              <span className="tabular-nums">+1</span>
+            )}
           </PopoverTrigger>
           <PopoverContent side="top" align="end" className="w-auto min-w-56 p-1 text-xs">
             <ul className="flex flex-col">
+              {thirdSignal && (
+                <li key={thirdSignal.key} className="xl:hidden">
+                  <SignalItem
+                    signal={thirdSignal}
+                    className="h-7 w-full"
+                    onNavigate={() => setOverflowOpen(false)}
+                  />
+                </li>
+              )}
               {overflow.map(signal => (
                 <li key={signal.key}>
                   <SignalItem
