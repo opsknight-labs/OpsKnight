@@ -80,6 +80,50 @@ spec:
               node scripts/create-voice-attempt-online-indexes.cjs
               node scripts/backfill-automation-source-classification.cjs
               node scripts/prepare-authentication-diagnostics.cjs
+              {{- if and .Values.postgresql.enabled .Values.postgresql.runtimeUser.enabled (not .Values.secrets.existingSecret) }}
+              node -e '
+                const { createPrismaClient } = require("./scripts/lib/db-runtime.cjs");
+                const runtimeUser = process.env.RUNTIME_POSTGRES_USER || "";
+                const runtimePassword = process.env.RUNTIME_POSTGRES_PASSWORD || "";
+                const ownerUser = process.env.OWNER_POSTGRES_USER || "";
+                const dbName = process.env.POSTGRES_DB || "";
+                if (!/^[a-z_][a-z0-9_]{0,62}$/.test(runtimeUser)) {
+                  throw new Error("Invalid RUNTIME_POSTGRES_USER identifier");
+                }
+                if (!runtimePassword) {
+                  throw new Error("RUNTIME_POSTGRES_PASSWORD is required");
+                }
+                if (runtimeUser === ownerUser) {
+                  throw new Error("RUNTIME_POSTGRES_USER must differ from POSTGRES_USER");
+                }
+                const db = createPrismaClient();
+                (async () => {
+                  const exists = await db.$queryRaw`SELECT 1 FROM pg_roles WHERE rolname = ${runtimeUser}`;
+                  const [roleStmt] = exists.length
+                    ? await db.$queryRaw`SELECT format('\''ALTER ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT'\'', ${runtimeUser}::text, ${runtimePassword}::text) AS sql`
+                    : await db.$queryRaw`SELECT format('\''CREATE ROLE %I LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT'\'', ${runtimeUser}::text, ${runtimePassword}::text) AS sql`;
+                  await db.$executeRawUnsafe(roleStmt.sql);
+                  const grantStmts = await db.$queryRaw`
+                    SELECT unnest(ARRAY[
+                      format('\''GRANT CONNECT ON DATABASE %I TO %I'\'', ${dbName}::text, ${runtimeUser}::text),
+                      format('\''GRANT USAGE ON SCHEMA public TO %I'\'', ${runtimeUser}::text),
+                      format('\''GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I'\'', ${runtimeUser}::text),
+                      format('\''GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO %I'\'', ${runtimeUser}::text),
+                      format('\''GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO %I'\'', ${runtimeUser}::text),
+                      format('\''ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO %I'\'', ${runtimeUser}::text),
+                      format('\''ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO %I'\'', ${runtimeUser}::text),
+                      format('\''ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO %I'\'', ${runtimeUser}::text)
+                    ]) AS sql
+                  `;
+                  for (const row of grantStmts) {
+                    await db.$executeRawUnsafe(row.sql);
+                  }
+                })().finally(() => db.$disconnect()).catch(err => {
+                  console.error(err);
+                  process.exit(1);
+                });
+              '
+              {{- end }}
               echo "Migration Job completed successfully."
           env:
             - name: DATABASE_URL
@@ -93,6 +137,25 @@ spec:
                   name: {{ include "opsknight.secretName" . }}
                   key: {{ .Values.secrets.keys.directDatabaseUrl }}
                   optional: true
+            {{- if and .Values.postgresql.enabled .Values.postgresql.runtimeUser.enabled (not .Values.secrets.existingSecret) }}
+            - name: POSTGRES_DB
+              value: {{ .Values.postgresql.database | quote }}
+            - name: OWNER_POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "opsknight.secretName" . }}
+                  key: {{ .Values.secrets.keys.postgresUser }}
+            - name: RUNTIME_POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "opsknight.secretName" . }}
+                  key: RUNTIME_POSTGRES_USER
+            - name: RUNTIME_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "opsknight.secretName" . }}
+                  key: RUNTIME_POSTGRES_PASSWORD
+            {{- end }}
             - name: NEXTAUTH_SECRET
               valueFrom:
                 secretKeyRef:

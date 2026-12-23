@@ -327,7 +327,7 @@ upgradeGates:
     mode: auto
 
 networkPolicy:
-  enabled: false
+  enabled: true
   ingressNamespaceLabels:
     kubernetes.io/metadata.name: ingress-nginx
   # When postgresql.enabled=false, restrict database egress to these provider
@@ -372,6 +372,13 @@ postgresql:
   port: '5432'
   username: opsknight
   password: 'opsknight_secure_password_change_me'
+  # Least-privilege non-superuser role used by application Pods when using bundled
+  # PostgreSQL. Schema migrations continue using DIRECT_DATABASE_URL (postgresql.username).
+  # Replace the password in production (or supply secrets.existingSecret).
+  runtimeUser:
+    enabled: true
+    username: opsknight_app
+    password: 'opsknight_runtime_password_change_me'
   tls:
     enabled: false
     existingSecret: ''

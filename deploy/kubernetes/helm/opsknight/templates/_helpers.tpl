@@ -110,13 +110,42 @@ app.kubernetes.io/component: {{ .role }}
 {{- end -}}
 {{- end }}
 
+{{- define "opsknight.runtimeDatabaseUsername" -}}
+{{- if and .Values.postgresql.enabled .Values.postgresql.runtimeUser.enabled -}}
+{{- .Values.postgresql.runtimeUser.username -}}
+{{- else -}}
+{{- .Values.postgresql.username -}}
+{{- end -}}
+{{- end }}
+
+{{- define "opsknight.runtimeDatabasePassword" -}}
+{{- if and .Values.postgresql.enabled .Values.postgresql.runtimeUser.enabled -}}
+{{- .Values.postgresql.runtimeUser.password -}}
+{{- else -}}
+{{- .Values.postgresql.password -}}
+{{- end -}}
+{{- end }}
+
 {{- define "opsknight.webDatabaseUrl" -}}
 {{- if .Values.pgbouncer.enabled -}}
-{{- printf "postgresql://%s:%s@%s:%d/%s?schema=public" (.Values.postgresql.username | urlquery) (.Values.postgresql.password | urlquery) (include "opsknight.pgbouncer.fullname" .) (int .Values.pgbouncer.port) .Values.postgresql.database -}}
+{{- printf "postgresql://%s:%s@%s:%d/%s?schema=public" ((include "opsknight.runtimeDatabaseUsername" .) | urlquery) ((include "opsknight.runtimeDatabasePassword" .) | urlquery) (include "opsknight.pgbouncer.fullname" .) (int .Values.pgbouncer.port) .Values.postgresql.database -}}
 {{- if .Values.pgbouncer.prismaCompatibilityMode -}}&pgbouncer=true{{- end -}}
 {{- else -}}
-{{- include "opsknight.databaseUrl" . -}}
+{{- include "opsknight.runtimeDatabaseUrl" . -}}
 {{- end -}}
+{{- end }}
+
+{{- define "opsknight.runtimeDatabaseUrl" -}}
+{{- if .Values.database.url }}
+{{- .Values.database.url }}
+{{- else if and .Values.postgresql.enabled .Values.postgresql.runtimeUser.enabled }}
+{{- $connLimit := default 40 .Values.postgresql.connectionLimit }}
+{{- $poolTimeout := default 30 .Values.postgresql.poolTimeout }}
+{{- $host := include "opsknight.postgresql.serviceName" . }}
+{{- printf "postgresql://%s:%s@%s:%s/%s?schema=public&connection_limit=%d&pool_timeout=%d" (.Values.postgresql.runtimeUser.username | urlquery) (.Values.postgresql.runtimeUser.password | urlquery) $host .Values.postgresql.port .Values.postgresql.database (int $connLimit) (int $poolTimeout) }}
+{{- else }}
+{{- include "opsknight.databaseUrl" . }}
+{{- end }}
 {{- end }}
 
 {{/*
