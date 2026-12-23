@@ -59,7 +59,7 @@ export async function renderPublicPostmortem(incidentId: string, slug?: string) 
     }
     if (!isAuthorized && isAppHost) {
       const session = await getServerSession(await getAuthOptions());
-      isAuthorized = !!session;
+      isAuthorized = Boolean(session?.user);
     }
 
     if (!isAuthorized) {

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   txUserFindUnique: vi.fn(),
   txUserUpdate: vi.fn(),
   transaction: vi.fn(),
+  revokeAllRegisteredSessions: vi.fn(),
 }));
 
 vi.mock('@/lib/rbac', () => ({ getCurrentUser: mocks.getCurrentUser }));
@@ -25,6 +26,9 @@ vi.mock('@/lib/authentication-policy', () => ({ assertPasswordOperationAllowed: 
 vi.mock('@/lib/audit', () => ({ logAudit: mocks.logAudit }));
 vi.mock('@/lib/session-security-projection', () => ({
   invalidateSessionSecurityProjection: vi.fn(),
+}));
+vi.mock('@/lib/session-registry', () => ({
+  revokeAllRegisteredSessions: mocks.revokeAllRegisteredSessions,
 }));
 vi.mock('bcryptjs', () => ({
   default: {
@@ -104,6 +108,7 @@ describe('updatePassword', () => {
     const result = await updatePassword({}, form('Old-Passw0rd!x'));
 
     expect(result).toEqual({ success: true });
+    expect(mocks.revokeAllRegisteredSessions).toHaveBeenCalledWith('user-1', expect.any(Object));
     expect(mocks.assertRecentAuthentication).not.toHaveBeenCalled();
     expect(mocks.sendPasswordChangedNotice).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'user-1', email: 'una@example.com' }),

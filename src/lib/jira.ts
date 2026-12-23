@@ -3,6 +3,7 @@ import { decrypt } from '@/lib/encryption';
 import { AppError } from '@/lib/errors';
 import { integrationProviderError } from '@/lib/provider-errors';
 import { normalizeJiraBaseUrl, stripTrailingSlashes } from '@/lib/jira-validation';
+import { safeOutboundFetch } from '@/lib/network-security';
 import { logger } from '@/lib/logger';
 
 export type JiraIssueSummary = {
@@ -146,7 +147,11 @@ async function jiraRequest<T>(
   }
 
   try {
-    response = await fetch(`${config.baseUrl}${path}`, {
+    const requestUrl = `${config.baseUrl}${path}`;
+    if (new URL(requestUrl).protocol !== 'https:') {
+      throw new Error('Jira URL must use HTTPS.');
+    }
+    response = await safeOutboundFetch(requestUrl, {
       ...init,
       // Never forward Jira credentials to an HTTP redirect target.
       redirect: 'error',

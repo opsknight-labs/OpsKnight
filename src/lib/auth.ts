@@ -1484,6 +1484,8 @@ export async function revokeUserSessions(userId: string) {
     where: { id: userId },
     data: { tokenVersion: { increment: 1 }, mcpRevocationVersion: { increment: 1 } },
   });
+  const { revokeAllRegisteredSessions } = await import('@/lib/session-registry');
+  await revokeAllRegisteredSessions(userId);
   invalidateSessionSecurityProjection(userId);
 }
 

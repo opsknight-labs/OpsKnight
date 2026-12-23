@@ -16,7 +16,7 @@ export type AccessControlSettings = AccessPolicySettings & {
 export const DEFAULT_ACCESS_CONTROL_SETTINGS: AccessControlSettings = {
   ...DEFAULT_ACCESS_POLICY_SETTINGS,
   requestsEnabled: true,
-  breakGlassEnabled: true,
+  breakGlassEnabled: false,
   breakGlassMaxMinutes: 60,
   selfApprovalAllowed: false,
   reviewIntervalDays: null,

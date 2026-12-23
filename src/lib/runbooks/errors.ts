@@ -262,6 +262,18 @@ export class RunbookApprovalPlanChangedError extends RunbookError {
   }
 }
 
+export class RunbookSelfApprovalNotAllowedError extends RunbookError {
+  constructor(executionId: string, stepId: string) {
+    super({
+      code: 'AUTHORIZATION_DENIED',
+      userMessage:
+        'A different user must approve this runbook step than the user who started the execution.',
+      details: { executionId, stepId },
+    });
+    this.name = 'RunbookSelfApprovalNotAllowedError';
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Policy / Safety Errors
 // ---------------------------------------------------------------------------

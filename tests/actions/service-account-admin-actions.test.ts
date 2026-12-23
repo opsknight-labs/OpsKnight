@@ -15,7 +15,9 @@ vi.mock('@/lib/rbac', () => ({
   getCurrentUser: m.getCurrentUser,
   assertPermanentAdminForAdminTargets: m.assertPermanentAdminForAdminTargets,
 }));
-vi.mock('@/lib/access/step-up', () => ({ assertRecentAuthentication: m.assertRecentAuthentication }));
+vi.mock('@/lib/access/step-up', () => ({
+  assertRecentAuthentication: m.assertRecentAuthentication,
+}));
 vi.mock('@/lib/api-v2/service-accounts', () => ({
   createServiceAccount: m.createServiceAccount,
   issueServiceAccountToken: m.issueServiceAccountToken,
@@ -70,7 +72,10 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
 
     await expect(
       createServiceAccountAction({}, form({ name: 'bot', role: 'ADMIN' }))
-    ).resolves.toEqual({ error: 'Only an assigned administrator can grant the Admin role.' });
+    ).resolves.toEqual({
+      error:
+        'Only an assigned administrator can create service accounts. Temporary admin access cannot do this.',
+    });
     expect(m.createServiceAccount).not.toHaveBeenCalled();
   });
 
@@ -83,14 +88,24 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
     expect(m.createServiceAccount).not.toHaveBeenCalled();
   });
 
-  it('does not ask for the step-up for other roles, and never marks a temporary admin a console admin', async () => {
+  it('refuses a temporary admin creating even a non-admin service account', async () => {
     m.getCurrentUser.mockResolvedValue({ id: 'jit-1', role: 'ADMIN', baseRole: 'RESPONDER' });
 
+    await expect(
+      createServiceAccountAction({}, form({ name: 'bot', role: 'RESPONDER' }))
+    ).resolves.toEqual({
+      error:
+        'Only an assigned administrator can create service accounts. Temporary admin access cannot do this.',
+    });
+    expect(m.createServiceAccount).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for the step-up when an assigned admin creates a non-admin service account', async () => {
     await createServiceAccountAction({}, form({ name: 'bot', role: 'RESPONDER' }));
 
     expect(m.assertRecentAuthentication).not.toHaveBeenCalled();
     expect(m.createServiceAccount).toHaveBeenCalledWith(
-      expect.objectContaining({ role: 'RESPONDER', consoleSession: false })
+      expect.objectContaining({ role: 'RESPONDER', consoleSession: true })
     );
   });
 
@@ -116,9 +131,16 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
     await expect(
       issueServiceAccountTokenAction(
         {},
-        form({ serviceAccountId: 'sa-1', name: 'ci', scopes: ['incidents:read'], expirationDays: '0' })
+        form({
+          serviceAccountId: 'sa-1',
+          name: 'ci',
+          scopes: ['incidents:read'],
+          expirationDays: '0',
+        })
       )
-    ).resolves.toEqual({ error: 'Only an assigned administrator can change administrator accounts.' });
+    ).resolves.toEqual({
+      error: 'Only an assigned administrator can change administrator accounts.',
+    });
     expect(m.issueServiceAccountToken).not.toHaveBeenCalled();
   });
 
@@ -140,7 +162,12 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
 
     const result = await issueServiceAccountTokenAction(
       {},
-      form({ serviceAccountId: 'sa-2', name: 'ci', scopes: ['incidents:read'], expirationDays: '30' })
+      form({
+        serviceAccountId: 'sa-2',
+        name: 'ci',
+        scopes: ['incidents:read'],
+        expirationDays: '30',
+      })
     );
 
     expect(result).toEqual({ success: true, token: 'ok_secret' });

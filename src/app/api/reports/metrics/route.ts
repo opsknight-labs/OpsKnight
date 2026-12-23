@@ -31,7 +31,7 @@ const STATUSES = ['ACTIVE', 'OPEN', 'ACKNOWLEDGED', 'SNOOZED', 'SUPPRESSED', 'RE
 export async function GET(request: NextRequest) {
   try {
     const session = await getServerSession(await getAuthOptions());
-    if (!session) {
+    if (!session?.user) {
       return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
     }
 

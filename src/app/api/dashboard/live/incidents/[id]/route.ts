@@ -8,12 +8,9 @@ import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(await getAuthOptions());
-  if (!session) return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
+  if (!session?.user) return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
 
   const { id } = await params;
   if (!id || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) {

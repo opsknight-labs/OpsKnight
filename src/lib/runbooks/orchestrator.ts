@@ -67,6 +67,7 @@ import {
   RunbookDefinitionError,
   RunbookExecutionInvalidTransitionError,
   RunbookExecutionNotFoundError,
+  RunbookSelfApprovalNotAllowedError,
 } from './errors';
 import { lockRunbookForShare } from './locking';
 import { assertIndependentPreviewReview } from './preview-review';
@@ -1775,6 +1776,7 @@ export async function approveExecutionStep(
             resolvedTargetAgentId: true,
             resolvedTargetAgentPoolId: true,
             incidentId: true,
+            triggeredByUserId: true,
           },
         },
       },
@@ -1782,6 +1784,9 @@ export async function approveExecutionStep(
     if (!step) throw new RunbookExecutionNotFoundError(input.executionId);
     if (step.status !== 'WAITING_APPROVAL')
       throw new RunbookExecutionInvalidTransitionError(input.executionId, step.status, 'READY');
+    if (step.execution.triggeredByUserId && step.execution.triggeredByUserId === input.actorId) {
+      throw new RunbookSelfApprovalNotAllowedError(input.executionId, step.id);
+    }
     const expected = resolvedPlanDigest(step, step.execution);
     if (expected !== input.planDigest) throw new RunbookApprovalPlanChangedError(step.id);
     const approved = await tx.runbookExecutionStep.updateMany({

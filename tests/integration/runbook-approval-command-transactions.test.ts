@@ -13,6 +13,7 @@ beforeEach(async () => {
 
 async function fixture() {
   const actor = await createTestUser({ role: 'RESPONDER' });
+  const approver = await createTestUser({ role: 'RESPONDER' });
   const runbook = await createRunbook(
     {
       name: 'Approval transaction fixture',
@@ -59,7 +60,8 @@ async function fixture() {
   return {
     execution,
     step,
-    input: { executionId: execution.id, stepId: step.id, planDigest, actorId: actor.id },
+    initiatorId: actor.id,
+    input: { executionId: execution.id, stepId: step.id, planDigest, actorId: approver.id },
   };
 }
 
@@ -125,4 +127,16 @@ it('keeps the shared UI decision path and rejects stale plan digests atomically'
   });
   expect(audit.details).toMatchObject({ source: 'UI', metadata: { stepId: step.id } });
   expect(audit.details).not.toHaveProperty('metadata.apiClientId');
+});
+
+it('rejects self-approval by the user who started the execution', async () => {
+  const { step, initiatorId, input } = await fixture();
+  const jobs = await db.backgroundJob.count();
+  await expect(approveExecutionStep({ ...input, actorId: initiatorId })).rejects.toThrow(
+    'A different user must approve this runbook step'
+  );
+  expect((await db.runbookExecutionStep.findUniqueOrThrow({ where: { id: step.id } })).status).toBe(
+    'WAITING_APPROVAL'
+  );
+  expect(await db.backgroundJob.count()).toBe(jobs);
 });

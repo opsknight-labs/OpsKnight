@@ -41,6 +41,14 @@ vi.mock('@/lib/auth-control/security-events', () => ({
   dedupedSecurityEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/lib/session-registry', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/lib/session-registry')>();
+  return {
+    ...actual,
+    revokeAllRegisteredSessions: vi.fn().mockResolvedValue(0),
+  };
+});
+
 vi.mock('@/lib/prisma', () => ({
   default: {
     authenticationPolicy: {
@@ -67,6 +75,7 @@ import { resolveOidcIdentityForSignIn } from '@/lib/oidc-identity-resolution';
 import { updateUserSecurityState } from '@/lib/users/admin-invariants';
 import { dedupedSecurityEvent } from '@/lib/auth-control/security-events';
 import { getAuthOptions, resetAuthOptionsCache, revokeUserSessions } from '@/lib/auth';
+import { revokeAllRegisteredSessions } from '@/lib/session-registry';
 
 type SignInCallback = NonNullable<NonNullable<NextAuthOptions['callbacks']>['signIn']>;
 type JwtCallback = NonNullable<NonNullable<NextAuthOptions['callbacks']>['jwt']>;
@@ -925,6 +934,7 @@ describe('Auth JWT + OIDC callback contract', () => {
       where: { id: 'u1' },
       data: { tokenVersion: { increment: 1 }, mcpRevocationVersion: { increment: 1 } },
     });
+    expect(revokeAllRegisteredSessions).toHaveBeenCalledWith('u1');
   });
 });
 

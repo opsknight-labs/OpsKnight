@@ -18,7 +18,7 @@ export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(await getAuthOptions());
-  if (!session) {
+  if (!session?.user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   let readScope;

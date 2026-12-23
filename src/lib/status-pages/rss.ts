@@ -92,7 +92,7 @@ export async function getStatusRssResponse(req: NextRequest, slug?: string) {
       }
       if (!isAuthorized && isAppHost) {
         const session = await getServerSession(await getAuthOptions());
-        isAuthorized = !!session;
+        isAuthorized = Boolean(session?.user);
       }
       if (!isAuthorized) {
         return new NextResponse('Authentication required', { status: 401 });

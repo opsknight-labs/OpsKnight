@@ -18,7 +18,7 @@ import { updateDefinitionSchema, validateDefinition } from '@/lib/custom-fields/
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getServerSession(await getAuthOptions());
-    if (!session) {
+    if (!session?.user) {
       return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
     }
 
@@ -68,11 +68,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         throw new AppError({ code: 'RESOURCE_NOT_FOUND', userMessage: 'Custom field not found.' });
       }
 
-      const nextOptions = options === undefined
-        ? (Array.isArray(existing.options) ? existing.options.filter((item): item is string => typeof item === 'string') : null)
-        : options;
+      const nextOptions =
+        options === undefined
+          ? Array.isArray(existing.options)
+            ? existing.options.filter((item): item is string => typeof item === 'string')
+            : null
+          : options;
       validateDefinition({
-        name: name ?? existing.name, type: existing.type,
+        name: name ?? existing.name,
+        type: existing.type,
         required: required ?? existing.required,
         defaultValue: defaultValue === undefined ? existing.defaultValue : defaultValue,
         options: nextOptions,
@@ -81,7 +85,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         const incompatible = await tx.customFieldValue.count({
           where: { customFieldId: id, value: { not: null, notIn: nextOptions ?? [] } },
         });
-        if (incompatible) throw new AppError({ code: 'RESOURCE_CONFLICT', userMessage: 'Existing incident values use options being removed.' });
+        if (incompatible)
+          throw new AppError({
+            code: 'RESOURCE_CONFLICT',
+            userMessage: 'Existing incident values use options being removed.',
+          });
       }
 
       const updated = await tx.customField.update({
@@ -142,7 +150,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getServerSession(await getAuthOptions());
-    if (!session) {
+    if (!session?.user) {
       return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
     }
 

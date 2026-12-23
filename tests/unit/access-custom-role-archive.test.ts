@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => {
   const tx = {
     customRole: { findUnique: vi.fn(), update: vi.fn() },
-    user: { findMany: vi.fn(), updateMany: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn() },
   };
   return {
     tx,
-    prisma: { $transaction: vi.fn(async (operation: (client: unknown) => unknown) => operation(tx)) },
+    prisma: {
+      $transaction: vi.fn(async (operation: (client: unknown) => unknown) => operation(tx)),
+    },
     logAudit: vi.fn(),
   };
 });
@@ -24,6 +26,7 @@ import { archiveCustomRole } from '@/lib/access/admin';
 describe('archiving a custom role', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.tx.user.findUnique.mockResolvedValue({ role: 'ADMIN', status: 'ACTIVE' });
     mocks.tx.user.findMany.mockResolvedValue([{ id: 'holder-1' }]);
   });
 

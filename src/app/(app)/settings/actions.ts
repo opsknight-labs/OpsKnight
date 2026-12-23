@@ -668,6 +668,8 @@ export async function updatePassword(
           mcpRevocationVersion: { increment: 1 },
         },
       });
+      const { revokeAllRegisteredSessions } = await import('@/lib/session-registry');
+      await revokeAllRegisteredSessions(user.id, tx);
       await logAudit(
         {
           action: 'user.password.updated',
@@ -832,7 +834,13 @@ export async function createServiceAccountAction(
     if (!name) {
       return { error: 'Service account name is required.' };
     }
-    // An ADMIN identity outlives a time-boxed grant, so only an assigned admin with a fresh sign-in mints one.
+    // Service accounts outlive time-boxed admin grants, so only a permanent admin may create one.
+    if (user.baseRole !== 'ADMIN') {
+      return {
+        error:
+          'Only an assigned administrator can create service accounts. Temporary admin access cannot do this.',
+      };
+    }
     if (isAdministratorRole(role)) {
       await assertPermanentAdminForAdminTargets(user, [], role);
       await assertRecentAuthentication(undefined, 'creating an administrator service account');
