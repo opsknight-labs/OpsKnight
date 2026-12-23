@@ -139,7 +139,8 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
         })
       )
     ).resolves.toEqual({
-      error: 'Only an assigned administrator can change administrator accounts.',
+      error:
+        'Only an assigned administrator can issue service account tokens. Temporary admin access cannot do this.',
     });
     expect(m.issueServiceAccountToken).not.toHaveBeenCalled();
   });
@@ -156,8 +157,28 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
     expect(m.issueServiceAccountToken).not.toHaveBeenCalled();
   });
 
-  it('leaves tokens for non-admin accounts alone but never marks a temporary admin a console admin', async () => {
+  it('refuses a temporary admin issuing a token for a non-admin account', async () => {
     m.getCurrentUser.mockResolvedValue({ id: 'jit-1', role: 'ADMIN', baseRole: 'RESPONDER' });
+    m.findUnique.mockResolvedValue({ role: 'RESPONDER' });
+
+    const result = await issueServiceAccountTokenAction(
+      {},
+      form({
+        serviceAccountId: 'sa-2',
+        name: 'ci',
+        scopes: ['incidents:read'],
+        expirationDays: '30',
+      })
+    );
+
+    expect(result).toEqual({
+      error:
+        'Only an assigned administrator can issue service account tokens. Temporary admin access cannot do this.',
+    });
+    expect(m.issueServiceAccountToken).not.toHaveBeenCalled();
+  });
+
+  it('leaves tokens for non-admin accounts without step-up for an assigned admin', async () => {
     m.findUnique.mockResolvedValue({ role: 'RESPONDER' });
 
     const result = await issueServiceAccountTokenAction(
@@ -173,7 +194,7 @@ describe('minting an ADMIN service account or its token needs an assigned admin 
     expect(result).toEqual({ success: true, token: 'ok_secret' });
     expect(m.assertRecentAuthentication).not.toHaveBeenCalled();
     expect(m.issueServiceAccountToken).toHaveBeenCalledWith(
-      expect.objectContaining({ serviceAccountId: 'sa-2', consoleSession: false })
+      expect.objectContaining({ serviceAccountId: 'sa-2', consoleSession: true })
     );
   });
 });

@@ -42,12 +42,15 @@ export function extractIntegrationKeyCandidates(req: NextRequest): string[] {
   if (direct) candidates.push(direct.trim());
 
   // Fallback for providers that cannot set headers (e.g., some webhook senders).
-  const { searchParams } = new URL(req.url);
-  const queryKey =
-    searchParams.get('integrationKey') ||
-    searchParams.get('integration_key') ||
-    searchParams.get('key');
-  if (queryKey) candidates.push(queryKey.trim());
+  // Operators can disable URL query-parameter credentials via DISABLE_QUERY_PARAM_CREDENTIALS=true.
+  if (process.env.DISABLE_QUERY_PARAM_CREDENTIALS !== 'true') {
+    const { searchParams } = new URL(req.url);
+    const queryKey =
+      searchParams.get('integrationKey') ||
+      searchParams.get('integration_key') ||
+      searchParams.get('key');
+    if (queryKey) candidates.push(queryKey.trim());
+  }
 
   return candidates.filter(Boolean);
 }

@@ -450,25 +450,44 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
 
                   const { checkRateLimit, releaseRateLimit } = await import('@/lib/rate-limit');
                   const ACCOUNT_WINDOW_MS = 15 * 60 * 1000;
-                  const accountKey = `auth:credentials:account:${email}`;
-                  // Reserve the attempt atomically before the password check, so a parallel burst
-                  // across replicas cannot all slip under the limit. Only failed attempts keep their
-                  // slot: a correct password refunds it, so responders switching devices never lock
-                  // the account.
-                  const accountReservation = await checkRateLimit(
-                    accountKey,
+                  const normalizedIp = ip || 'unknown';
+                  // Scope the strict lockout to (email, ip) so one attacker cannot lock out
+                  // password login for a legitimate responder on another IP, while retaining a
+                  // higher account-wide ceiling against distributed spraying.
+                  const accountIpKey = `auth:credentials:account:${email}:ip:${normalizedIp}`;
+                  const accountCeilingKey = `auth:credentials:account:${email}`;
+                  const accountIpReservation = await checkRateLimit(
+                    accountIpKey,
                     10,
                     ACCOUNT_WINDOW_MS
                   );
-                  const refundAccountAttempt = () =>
-                    releaseRateLimit(accountKey, ACCOUNT_WINDOW_MS, accountReservation.resetAt);
-                  if (!accountReservation.allowed) {
+                  const accountReservation = await checkRateLimit(
+                    accountCeilingKey,
+                    50,
+                    ACCOUNT_WINDOW_MS
+                  );
+                  const refundAccountAttempt = async () => {
+                    await releaseRateLimit(
+                      accountIpKey,
+                      ACCOUNT_WINDOW_MS,
+                      accountIpReservation.resetAt
+                    );
+                    await releaseRateLimit(
+                      accountCeilingKey,
+                      ACCOUNT_WINDOW_MS,
+                      accountReservation.resetAt
+                    );
+                  };
+                  if (!accountIpReservation.allowed || !accountReservation.allowed) {
+                    const resetAt = !accountIpReservation.allowed
+                      ? accountIpReservation.resetAt
+                      : accountReservation.resetAt;
                     await logLoginBlocked(
                       email,
                       ip,
                       userAgent,
                       'RATE_LIMITED',
-                      Math.max(0, accountReservation.resetAt - Date.now())
+                      Math.max(0, resetAt - Date.now())
                     );
                     return null;
                   }

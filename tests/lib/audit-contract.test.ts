@@ -102,6 +102,7 @@ describe('audit event contract', () => {
         actorName: 'Actor',
         details: {
           contractVersion: 1,
+          integrityHash: expect.stringMatching(/^[a-f0-9]{64}$/),
           source: 'API',
           requestId: 'request-1',
           occurredAt: '2026-08-28T10:00:00.000Z',

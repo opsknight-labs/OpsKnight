@@ -25,7 +25,7 @@ OpsKnight is a modern, open-source incident management, on-call scheduling, and 
                                      ▼
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                      OpsKnight Application Layer                        │
-│   Server Actions (Next.js 15)  │  REST API Routes  │  Webhook Ingestion │
+│   Server Actions (Next.js 16)  │  REST API Routes  │  Webhook Ingestion │
 ├─────────────────────────────────────────────────────────────────────────┤
 │                          Core Subsystems                                │
 │   • SLA Engine (Tier-2)        • Escalation & On-Call Dispatcher        │

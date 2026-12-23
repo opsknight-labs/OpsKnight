@@ -10,6 +10,7 @@ import { getEncryptionKeyringEntries, isWeakKey } from './encryption';
 
 export const KNOWN_PLACEHOLDER_NEXTAUTH_SECRETS = new Set([
   'opsknight_super_secret_jwt_and_session_signing_key_change_in_production_min32chars',
+  'change_this_to_a_random_secret_in_production_min_32_chars',
   'change_this_to_a_random_secret_in_production',
   'change_this_to_a_complex_random_secret_in_production_min_32_chars',
   'change_this_in_production_min_32_chars',

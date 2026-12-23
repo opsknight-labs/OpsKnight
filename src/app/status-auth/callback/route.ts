@@ -38,14 +38,22 @@ export async function GET(req: NextRequest) {
     return new NextResponse('Invalid or expired status authentication ticket', { status: 401 });
   }
 
-  // Ensure returnTo is a relative path to prevent open redirect
+  // Ensure returnTo is a relative path on this origin to prevent open redirect (including /\evil.com)
   let safeReturnTo = '/';
-  if (rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')) {
+  const hasUnsafeControlOrBackslash = /[\u0000-\u001f\u007f\\]/.test(rawReturnTo);
+  if (
+    !hasUnsafeControlOrBackslash &&
+    rawReturnTo.startsWith('/') &&
+    !rawReturnTo.startsWith('//')
+  ) {
     safeReturnTo = rawReturnTo;
-  } else {
+  } else if (!hasUnsafeControlOrBackslash) {
     try {
       const parsed = new URL(rawReturnTo);
-      if (parsed.host.toLowerCase().split(':')[0] === cleanHost) {
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        parsed.host.toLowerCase().split(':')[0] === cleanHost
+      ) {
         safeReturnTo = parsed.pathname + parsed.search;
       }
     } catch {
@@ -54,7 +62,11 @@ export async function GET(req: NextRequest) {
   }
 
   const sessionToken = await createStatusSessionToken(statusPage.id, ticketPayload.userId);
-  const redirectUrl = new URL(safeReturnTo, req.nextUrl.origin);
+  const candidateRedirectUrl = new URL(safeReturnTo, req.nextUrl.origin);
+  const redirectUrl =
+    candidateRedirectUrl.origin === req.nextUrl.origin
+      ? candidateRedirectUrl
+      : new URL('/', req.nextUrl.origin);
   const response = NextResponse.redirect(redirectUrl);
 
   response.cookies.set({

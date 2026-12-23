@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { getAuthOptions } from '@/lib/auth';
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
 
@@ -8,6 +10,11 @@ import { logger } from '@/lib/logger';
  * Optimized with aggressive caching headers.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getServerSession(await getAuthOptions());
+  if (!session?.user) {
+    return new NextResponse(null, { status: 401 });
+  }
+
   const { id } = await params;
 
   try {

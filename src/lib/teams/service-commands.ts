@@ -43,13 +43,11 @@ export async function assignTeamServices(
         code: 'RESOURCE_NOT_FOUND',
         userMessage: 'One or more services could not be found.',
       });
-    if (
-      !isOrgAdmin &&
-      services.some(service => service.teamId !== null && service.teamId !== teamId)
-    )
+    if (!isOrgAdmin && services.some(service => service.teamId !== teamId))
       throw new AppError({
         code: 'AUTHORIZATION_DENIED',
-        userMessage: 'Only administrators can move a service between teams.',
+        userMessage:
+          'Only administrators can assign unassigned services or move services between teams.',
       });
     if (
       options.expectedServiceRevision !== undefined &&

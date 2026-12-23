@@ -1392,8 +1392,20 @@ async function processCurrentStep(executionId: string, step: RunbookExecutionSte
   if (step.type === 'HTTP') {
     const execution = await prisma.runbookExecution.findUniqueOrThrow({
       where: { id: executionId },
-      select: { deadlineAt: true, inputValues: true },
+      select: { deadlineAt: true, inputValues: true, triggeredByType: true },
     });
+    const rawUrl =
+      typeof (step.config as Record<string, unknown>)?.url === 'string'
+        ? ((step.config as Record<string, unknown>).url as string).trim()
+        : '';
+    if (execution.triggeredByType !== 'USER' && rawUrl) {
+      const schemeAndAuthority = rawUrl.split(/[/?#]/, 3).join('/');
+      if (schemeAndAuthority.includes('{{')) {
+        throw new RunbookDefinitionError(
+          'Automated runbook executions cannot use input-templated hostnames in HTTP steps.'
+        );
+      }
+    }
     const config = resolveInputTemplates(
       step.config,
       execution.inputValues as Record<string, unknown>

@@ -50,11 +50,14 @@ async function postEvent(req: NextRequest) {
 
     const payload = validation.data;
     const paramId = searchParams.get('integrationId');
+    const allowQueryCreds = process.env.DISABLE_QUERY_PARAM_CREDENTIALS !== 'true';
     const providedKey =
-      searchParams.get('integrationKey') ||
-      searchParams.get('integration_key') ||
-      searchParams.get('key') ||
-      searchParams.get('token') ||
+      (allowQueryCreds
+        ? searchParams.get('integrationKey') ||
+          searchParams.get('integration_key') ||
+          searchParams.get('key') ||
+          searchParams.get('token')
+        : null) ||
       payload.routing_key ||
       payload.routingKey ||
       req.headers.get('x-routing-key') ||
