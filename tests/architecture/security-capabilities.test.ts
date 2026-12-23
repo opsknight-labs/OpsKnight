@@ -34,7 +34,7 @@ describe('security capability manifest', () => {
     const securityWorkflow = readFileSync('.github/workflows/security.yml', 'utf8');
     expect(securityWorkflow).toContain('github/codeql-action');
     expect(securityWorkflow).toContain('trufflesecurity/trufflehog');
-    expect(manifest.securityAutomation.vulnerabilitySeverityGate).toBe(false);
+    expect(manifest.securityAutomation.vulnerabilitySeverityGate).toBe(true);
 
     expect(manifest.identity.nativeServerVerifiedMfa).toBe(false);
     expect(manifest.identity.scimGroups).toBe(false);

@@ -30,7 +30,7 @@
     "validatedSourceSbom": true,
     "releaseImageSbomRequested": true,
     "releaseImageProvenanceRequested": true,
-    "vulnerabilitySeverityGate": false
+    "vulnerabilitySeverityGate": true
   },
   "privacy": {
     "personalDataRegistry": true,
