@@ -148,12 +148,12 @@ spec:
             - name: RUNTIME_POSTGRES_USER
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "opsknight.secretName" . }}
+                  name: {{ include "opsknight.fullname" . }}-runtime-db-bootstrap
                   key: RUNTIME_POSTGRES_USER
             - name: RUNTIME_POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "opsknight.secretName" . }}
+                  name: {{ include "opsknight.fullname" . }}-runtime-db-bootstrap
                   key: RUNTIME_POSTGRES_PASSWORD
             {{- end }}
             - name: NEXTAUTH_SECRET

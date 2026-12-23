@@ -451,3 +451,20 @@ jobs:
           comment_mode: 'always'
           fail_on: 'nothing'
         continue-on-error: true
+
+      - name: Enforce blocking security scanner results
+        if: always()
+        env:
+          SCA_RESULT: ${{ needs.sca.result }}
+          SECRETS_RESULT: ${{ needs.secrets.result }}
+        run: |
+          failed=0
+          if [ "$SCA_RESULT" != "success" ] && [ "$SCA_RESULT" != "skipped" ]; then
+            echo "::error::Blocking SCA scan did not pass (result: $SCA_RESULT)"
+            failed=1
+          fi
+          if [ "$SECRETS_RESULT" != "success" ] && [ "$SECRETS_RESULT" != "skipped" ]; then
+            echo "::error::Blocking secret scan did not pass (result: $SECRETS_RESULT)"
+            failed=1
+          fi
+          exit "$failed"
