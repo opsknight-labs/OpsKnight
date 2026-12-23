@@ -28,7 +28,7 @@ function identifier(value: string | undefined, name: string): string | undefined
 
 export async function GET(request: Request) {
   const session = await getServerSession(await getAuthOptions());
-  if (!session) return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
+  if (!session?.user) return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
   try {
     const params = new URL(request.url).searchParams;
     for (const key of params.keys()) {

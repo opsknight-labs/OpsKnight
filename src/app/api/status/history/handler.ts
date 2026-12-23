@@ -106,7 +106,7 @@ export async function getStatusHistoryResponse(req: NextRequest, slug?: string) 
       }
       if (!isAuthorized && isAppHost) {
         const session = await getServerSession(await getAuthOptions());
-        isAuthorized = !!session;
+        isAuthorized = Boolean(session?.user);
       }
       if (!isAuthorized) {
         return jsonError('Authentication required', 401);

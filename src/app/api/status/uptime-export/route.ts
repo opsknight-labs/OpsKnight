@@ -78,7 +78,7 @@ export async function getUptimeExportResponse(req: NextRequest, slug?: string) {
       }
       if (!isAuthorized && isAppHost) {
         const session = await getServerSession(await getAuthOptions());
-        isAuthorized = !!session;
+        isAuthorized = Boolean(session?.user);
       }
 
       if (!isAuthorized) {

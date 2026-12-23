@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
 
   const appUrl = await getAppUrl();
   const session = await getServerSession(await getAuthOptions());
-  if (!session) {
+  if (!session?.user) {
     const loginUrl = new URL(`${appUrl}/login`);
     loginUrl.searchParams.set('callbackUrl', req.nextUrl.pathname + req.nextUrl.search);
     return NextResponse.redirect(loginUrl);

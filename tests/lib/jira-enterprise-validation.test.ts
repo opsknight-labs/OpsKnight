@@ -115,6 +115,9 @@ describe('Jira enterprise security boundaries', () => {
       'must not contain query parameters or fragments'
     );
     expect(() => normalizeJiraBaseUrl('https://127.0.0.1')).toThrow('forbidden local');
+    expect(() => normalizeJiraBaseUrl('https://10.0.0.1')).toThrow('forbidden local');
+    expect(() => normalizeJiraBaseUrl('https://172.16.0.1')).toThrow('forbidden local');
+    expect(() => normalizeJiraBaseUrl('https://192.168.1.1')).toThrow('forbidden local');
     expect(() => normalizeJiraBaseUrl('https://169.254.169.254')).toThrow('forbidden local');
     expect(() => normalizeJiraBaseUrl('https://metadata.google.internal')).toThrow(
       'forbidden local'

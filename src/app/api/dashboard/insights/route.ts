@@ -98,7 +98,7 @@ function parseFilters(params: URLSearchParams): DashboardAnalyticsFilters {
 
 export async function GET(request: Request) {
   const session = await getServerSession(await getAuthOptions());
-  if (!session) return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
+  if (!session?.user) return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
 
   let filters: DashboardAnalyticsFilters;
   try {

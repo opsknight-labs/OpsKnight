@@ -18,13 +18,21 @@ function isForbiddenJiraHost(hostname: string): boolean {
       Number(ipv4Match[4]),
     ];
     if (octets.some(o => o < 0 || o > 255)) return true;
-    const [a, b] = octets;
+    const [a, b, c] = octets;
     return (
       a === 0 ||
+      a === 10 ||
       a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       host.startsWith('169.254') ||
-      (a === 100 && b >= 64 && b <= 127)
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113) ||
+      a >= 224
     );
   }
 

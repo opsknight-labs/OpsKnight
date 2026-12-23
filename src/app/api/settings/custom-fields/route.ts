@@ -29,7 +29,7 @@ const CUSTOM_FIELD_ORDER_LOCK = 'settings:custom-fields:order';
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(await getAuthOptions());
-    if (!session) {
+    if (!session?.user) {
       return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
     }
 
@@ -131,7 +131,7 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   try {
     const session = await getServerSession(await getAuthOptions());
-    if (!session) {
+    if (!session?.user) {
       return jsonError(new AppError({ code: 'AUTHENTICATION_REQUIRED' }));
     }
 

@@ -28,8 +28,9 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 
-// Mock global fetch
-global.fetch = mocks.fetch as unknown as typeof fetch;
+vi.mock('@/lib/network-security', () => ({
+  safeOutboundFetch: (...args: unknown[]) => mocks.fetch(...args),
+}));
 
 import { createJiraIssue } from '@/lib/jira';
 

@@ -100,9 +100,11 @@ async function startRunbookExecution(input: RunbookExecutionRequest) {
         data: { unattendedWritesScopeHash: scopeHash },
       });
     }
-    const currentRevision = (await testPrisma.serviceAutomationRule.findUniqueOrThrow({
-      where: { id: binding.id },
-    })).configurationRevision;
+    const currentRevision = (
+      await testPrisma.serviceAutomationRule.findUniqueOrThrow({
+        where: { id: binding.id },
+      })
+    ).configurationRevision;
     const incidentId =
       input.incidentId ??
       (await createTestIncident('Automatic safety fixture', binding.serviceId)).id;
@@ -732,10 +734,11 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
       where: { executionId: execution.id },
     });
     expect(step.name).toBe(preview.steps[0]?.name);
+    const approver = await createTestUser({ role: 'RESPONDER' });
     await approveExecutionStep({
       executionId: execution.id,
       stepId: step.id,
-      actorId: target.actor.id,
+      actorId: approver.id,
       planDigest: computePlanDigest({
         stepKey: step.stepKey,
         stepType: step.type,
@@ -1284,14 +1287,20 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     await testPrisma.runbookAgent.createMany({
       data: [
         { name: 'Fresh', status: 'ENROLLING', enrollmentExpiresAt: new Date(Date.now() + 600_000) },
-        { name: 'Abandoned', status: 'ENROLLING', enrollmentExpiresAt: new Date(Date.now() - 600_000) },
+        {
+          name: 'Abandoned',
+          status: 'ENROLLING',
+          enrollmentExpiresAt: new Date(Date.now() - 600_000),
+        },
       ],
     });
     expect((await getRunbookFleetSummary()).enrolling).toBe(1);
   });
 
   it('degrades an Agent only when its result spool stays non-empty across heartbeats', async () => {
-    const agent = await testPrisma.runbookAgent.create({ data: { name: 'Spool', status: 'ONLINE' } });
+    const agent = await testPrisma.runbookAgent.create({
+      data: { name: 'Spool', status: 'ONLINE' },
+    });
     const beat = (spoolDepth: number) =>
       recordAgentHeartbeat({ agentId: agent.id, version: '2.0.0', platform: 'linux', spoolDepth });
     const status = async () =>
@@ -2867,12 +2876,13 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
     });
 
     // Fire approval and cancellation simultaneously against real PostgreSQL
+    const approver = await createTestUser({ role: 'RESPONDER' });
     await Promise.allSettled([
       approveExecutionStep({
         executionId: execution.id,
         stepId: step.id,
         planDigest: digest,
-        actorId: target.actor.id,
+        actorId: approver.id,
       }),
       cancelExecution(execution.id, target.actor.id, 'racing cancel'),
     ]);
@@ -3057,11 +3067,12 @@ describeIfRealDB('runbook execution safety (real PostgreSQL)', () => {
       versionChecksum: target.version.checksum,
     });
 
+    const approver = await createTestUser({ role: 'RESPONDER' });
     await approveExecutionStep({
       executionId: execution.id,
       stepId: step.id,
       planDigest: digest,
-      actorId: target.actor.id,
+      actorId: approver.id,
     });
     await advanceExecution(execution.id);
 

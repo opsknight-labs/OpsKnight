@@ -297,6 +297,23 @@ export async function listCustomRoles() {
   });
 }
 
+async function assertPermanentAdminActor(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
+  actorId: string,
+  action: string
+) {
+  const actor = await tx.user.findUnique({
+    where: { id: actorId },
+    select: { role: true, status: true },
+  });
+  if (!actor || actor.status !== 'ACTIVE' || actor.role !== 'ADMIN') {
+    throw new AppError({
+      code: 'AUTHORIZATION_DENIED',
+      userMessage: `Only an assigned administrator can ${action}. Temporary admin access cannot do this.`,
+    });
+  }
+}
+
 export async function saveCustomRole(
   actorId: string,
   input: z.input<typeof customRoleInput> & { id?: string | null }
@@ -305,6 +322,7 @@ export async function saveCustomRole(
   let holderIds: string[] = [];
   try {
     const saved = await prisma.$transaction(async tx => {
+      await assertPermanentAdminActor(tx, actorId, 'create or edit custom roles');
       const before = input.id ? await tx.customRole.findUnique({ where: { id: input.id } }) : null;
       if (input.id && (!before || before.archivedAt)) {
         throw new AppError({ code: 'RESOURCE_NOT_FOUND', userMessage: 'Custom role not found.' });
@@ -363,6 +381,7 @@ export async function saveCustomRole(
 
 export async function archiveCustomRole(actorId: string, id: string) {
   const holderIds = await prisma.$transaction(async tx => {
+    await assertPermanentAdminActor(tx, actorId, 'archive custom roles');
     const role = await tx.customRole.findUnique({ where: { id } });
     if (!role || role.archivedAt) {
       throw new AppError({ code: 'RESOURCE_NOT_FOUND', userMessage: 'Custom role not found.' });
@@ -394,7 +413,14 @@ export async function assignCustomRole(
   userId: string,
   customRoleId: string | null
 ) {
+  if (actorId === userId) {
+    throw new AppError({
+      code: 'AUTHORIZATION_DENIED',
+      userMessage: 'You cannot assign or remove your own custom role.',
+    });
+  }
   const result = await prisma.$transaction(async tx => {
+    await assertPermanentAdminActor(tx, actorId, 'assign custom roles');
     const user = await tx.user.findUnique({
       where: { id: userId },
       select: { id: true, customRoleId: true, email: true },

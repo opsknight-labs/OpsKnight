@@ -3513,7 +3513,7 @@ model SystemSettings {
   // Access control
   accessUserIncidentActionsEnabled Boolean   @default(true)
   accessRequestsEnabled            Boolean   @default(true)
-  accessBreakGlassEnabled          Boolean   @default(true)
+  accessBreakGlassEnabled          Boolean   @default(false)
   accessBreakGlassMaxMinutes       Int       @default(60)
   /// Separation of duties: when false, nobody may approve a request they raised.
   accessSelfApprovalAllowed        Boolean   @default(false)
