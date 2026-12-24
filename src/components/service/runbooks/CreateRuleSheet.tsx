@@ -41,14 +41,12 @@ export function CreateRuleSheet({
   const [open, setOpen] = useState(false);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState('');
-  const [ruleName, setRuleName] = useState('');
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
       setSelectedVersionId(null);
       setSelectedId('');
-      setRuleName('');
     }
   };
 
@@ -87,7 +85,6 @@ export function CreateRuleSheet({
             label="Choose workflow"
             value={runbook?.id ?? ''}
             onValueChange={value => {
-              if (value !== runbook?.id) setRuleName('');
               setSelectedId(value);
               setSelectedVersionId(null);
             }}
@@ -147,8 +144,7 @@ export function CreateRuleSheet({
                       <Field label="Rule name">
                         <Input
                           name="ruleName"
-                          value={ruleName}
-                          onChange={event => setRuleName(event.target.value)}
+                          defaultValue=""
                           placeholder={`${runbook.name} · production`}
                           maxLength={200}
                         />

@@ -741,35 +741,65 @@ describe('deployment configuration invariants', () => {
     expect(workflow).not.toContain("grep -q 'AGPL-3.0-only' docs/v1.5/licensing.md");
   });
 
-  it('reports non-gating security scan findings as skipped in the PR summary', () => {
-    const { sanitizeSecurityJunitContent } = require(
-      path.join(root, 'scripts/ci/sanitize-security-junit.cjs')
-    ) as {
-      sanitizeSecurityJunitContent: (xml: string) => { content: string; converted: number };
-    };
-    const securityWorkflow = read('.github/workflows/security.yml');
-    const junit = [
-      '<?xml version="1.0"?>',
-      '<testsuites tests="1" failures="1">',
-      '  <testsuite name="Checkov" tests="1" failures="1">',
-      '    <testcase name="CKV_NON_GATING" classname="checkov">',
-      '      <failure message="policy finding">details</failure>',
-      '    </testcase>',
-      '  </testsuite>',
-      '</testsuites>',
-    ].join('\n');
+  it('retains raw findings and requires dependency evidence before promotion', () => {
+    const security = read('.github/workflows/security.yml');
+    expect(security).not.toContain('sanitize-security-junit');
+    expect(security).toContain('npm audit --audit-level=high');
+    expect(security).toContain('reports/sca-reports/trivy-results.json');
+    const release = read('.github/workflows/docker-image.yml');
+    expect(release).toContain('needs.release-scans.result');
+    expect(release).toContain('arch: [amd64, arm64]');
+    expect(release).toContain('image: [opsknight, opsknight-agent, opsknight-pgbouncer]');
+  });
 
-    const sanitized = sanitizeSecurityJunitContent(junit);
-
-    expect(securityWorkflow).toContain('scripts/ci/sanitize-security-junit.cjs');
-    expect(sanitized.converted).toBe(1);
-    expect(sanitized.content).toContain('failures="0"');
-    expect(sanitized.content).toContain('errors="0"');
-    expect(sanitized.content).toContain('skipped="1"');
-    expect(sanitized.content).toContain(
-      '<skipped message="Advisory (non-gating) security finding: policy finding">'
+  it('blocks missing, failed and high-severity scan evidence', () => {
+    const workflow = YAML.parse(read('.github/workflows/security.yml'));
+    const step = workflow.jobs['security-summary'].steps.find(
+      (item: { name: string }) => item.name === 'Require completed scans and raw dependency reports'
     );
-    expect(sanitized.content).not.toContain('<failure');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'opsknight-sca-'));
+    const reports = path.join(dir, 'reports/sca-reports');
+    const combined = path.join(dir, 'combined-reports');
+    const run = (status = 'success') =>
+      spawnSync('bash', ['-e', '-c', step.run], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          RESULTS: JSON.stringify({
+            sca: { result: status },
+            sast: { result: 'success' },
+            iac: { result: 'success' },
+            secrets: { result: 'success' },
+          }),
+        },
+      }).status;
+    try {
+      fs.mkdirSync(reports, { recursive: true });
+      fs.mkdirSync(combined);
+      for (const name of ['eslint-security.xml', 'results_junitxml.xml']) {
+        fs.writeFileSync(path.join(combined, name), '<testsuite/>');
+      }
+      fs.writeFileSync(
+        path.join(reports, 'npm-audit.json'),
+        JSON.stringify({
+          metadata: { vulnerabilities: { high: 0, critical: 0 } },
+        })
+      );
+      expect(run()).not.toBe(0);
+      const trivy = path.join(reports, 'trivy-results.json');
+      fs.writeFileSync(trivy, JSON.stringify({ Results: [{ Target: 'package-lock.json' }] }));
+      expect(run()).toBe(0);
+      expect(run('failure')).not.toBe(0);
+      fs.writeFileSync(
+        trivy,
+        JSON.stringify({
+          Results: [{ Target: 'package-lock.json', Vulnerabilities: [{ Severity: 'HIGH' }] }],
+        })
+      );
+      expect(run()).not.toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('keeps integration certification seeded secrets encrypted with the compose key', () => {

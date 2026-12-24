@@ -355,7 +355,8 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
           create: [
             {
               widgetType: 'metric',
-              metricKey: 'mttd',
+              metricKey: 'unassignedActive',
+              title: 'Unassigned incidents',
               position: { x: 1, y: 0, w: 1, h: 1 },
               config: {},
             },
@@ -375,9 +376,16 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
         },
       },
     });
-    const sql = readFileSync(
-      'prisma/migrations/20261216100000_report_catalog_widgets/migration.sql',
+    // The test database already contains the snapshot table. Exercise the data
+    // portion of the upgrade before the original catalog migration.
+    const preserve = readFileSync(
+      'prisma/migrations/20261216095900_preserve_legacy_report_metrics/migration.sql',
       'utf8'
+    );
+    const sql = (
+      preserve.slice(preserve.indexOf('INSERT INTO')) +
+      '\n' +
+      readFileSync('prisma/migrations/20261216100000_report_catalog_widgets/migration.sql', 'utf8')
     )
       .replace(/^--.*$/gm, '')
       .split(/;\s*\n/)
@@ -391,7 +399,21 @@ describeIfRealDB('report dashboards (database)', { timeout: 90_000 }, () => {
     expect(dashboard.filters).toBe('');
     expect(dashboard.showMigrationNotice).toBe(true);
     const byKey = Object.fromEntries(dashboard.widgets.map(item => [item.metricKey, item]));
-    expect(byKey.mttaP50.position).toEqual({ x: 3, y: 0, w: 3, h: 2 });
+    expect(byKey.openNow).toBeUndefined();
+    expect(byKey.note.config.text).toContain('unassignedActive');
+    expect(byKey.note.title).toBe('Metric needs review');
+    const saved = await testPrisma.dashboardMigrationSnapshot.findUniqueOrThrow({
+      where: { dashboardId: legacy.id },
+    });
+    expect(saved.original).toMatchObject({
+      config: { timeRange: 30, refreshInterval: 60 },
+      widgets: expect.arrayContaining([
+        expect.objectContaining({
+          metricKey: 'unassignedActive',
+          title: 'Unassigned incidents',
+        }),
+      ]),
+    });
     expect(byKey.ackSla.config).toMatchObject({ viz: 'gauge', target: 90 });
     expect(byKey.responseTimes.config).toMatchObject({ viz: 'line' });
     expect(byKey.responseTimes.position.w).toBe(6);

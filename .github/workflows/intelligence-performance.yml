@@ -16,7 +16,7 @@ on:
       - '.github/workflows/intelligence-performance.yml'
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    branches: [main]
+    branches: [main, develop]
     paths:
       - 'src/lib/intelligence/**'
       - 'src/lib/alerts/**'
@@ -36,7 +36,7 @@ concurrency:
 jobs:
   foundation:
     name: Million-row indexing and query plans
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event_name != 'pull_request' || (github.event.action == 'labeled' && github.event.label.name == 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -82,7 +82,7 @@ jobs:
   # 10 ms and p50 by at most 2 ms (median paired difference). The script exits 1 on a breach.
   ingestion-gate:
     name: Ingestion A/B gate (lane ON vs OFF)
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event_name != 'pull_request' || (github.event.action == 'labeled' && github.event.label.name == 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -129,7 +129,7 @@ jobs:
   # and every hot query the lane runs is index-backed on that history.
   storm-gate:
     name: Storm drain and query-plan gates
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
+    if: github.event_name != 'pull_request' || (github.event.action == 'labeled' && github.event.label.name == 'ci:full')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     services:

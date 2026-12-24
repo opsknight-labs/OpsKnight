@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const inboundDelivery = vi.hoisted(() => ({
-  create: vi.fn(),
+  createManyAndReturn: vi.fn(),
   findUnique: vi.fn(),
   updateMany: vi.fn(),
 }));
@@ -17,30 +17,29 @@ import {
 describe('inbound delivery inbox', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    inboundDelivery.create.mockResolvedValue({ id: 'delivery-1', attempt: 1 });
+    inboundDelivery.createManyAndReturn.mockResolvedValue([{ id: 'delivery-1', attempt: 1 }]);
     inboundDelivery.updateMany.mockResolvedValue({ count: 1 });
   });
 
   it('does not claim identical bodies without a provider delivery nonce', async () => {
     expect(await claimInboundDelivery('integration-1', 'GITHUB', null)).toBeNull();
-    expect(inboundDelivery.create).not.toHaveBeenCalled();
+    expect(inboundDelivery.createManyAndReturn).not.toHaveBeenCalled();
   });
 
   it('creates a leased claim for a new provider delivery', async () => {
     const claim = await claimInboundDelivery('integration-1', 'GITHUB', 'delivery-1');
 
     expect(claim).toMatchObject({ disposition: 'CLAIMED', id: 'delivery-1', attempt: 1 });
-    expect(inboundDelivery.create).toHaveBeenCalledWith(
+    expect(inboundDelivery.createManyAndReturn).toHaveBeenCalledWith(
       expect.objectContaining({
+        skipDuplicates: true,
         data: expect.objectContaining({ integrationId: 'integration-1', provider: 'GITHUB' }),
       })
     );
   });
 
   it('returns completed without executing a duplicate delivery', async () => {
-    // A standalone build may throw this from a different Prisma runtime, so it
-    // must be recognized structurally rather than with `instanceof`.
-    inboundDelivery.create.mockRejectedValueOnce({ code: 'P2002', meta: {} });
+    inboundDelivery.createManyAndReturn.mockResolvedValueOnce([]);
     inboundDelivery.findUnique.mockResolvedValueOnce({
       id: 'delivery-1',
       status: 'COMPLETED',
@@ -53,7 +52,7 @@ describe('inbound delivery inbox', () => {
   });
 
   it('asks the sender to retry when the conflicting row vanished before the re-read', async () => {
-    inboundDelivery.create.mockRejectedValueOnce({ code: 'P2002', meta: {} });
+    inboundDelivery.createManyAndReturn.mockResolvedValueOnce([]);
     inboundDelivery.findUnique.mockResolvedValueOnce(null);
 
     expect(await claimInboundDelivery('integration-1', 'GITHUB', 'delivery-1')).toEqual({
@@ -62,7 +61,7 @@ describe('inbound delivery inbox', () => {
   });
 
   it('waits and resolves to completed when an in-flight delivery finishes during backoff', async () => {
-    inboundDelivery.create.mockRejectedValueOnce({ code: 'P2002', meta: {} });
+    inboundDelivery.createManyAndReturn.mockResolvedValueOnce([]);
     // First query: PROCESSING with active lease
     inboundDelivery.findUnique.mockResolvedValueOnce({
       id: 'delivery-1',
@@ -108,7 +107,7 @@ describe('inbound delivery inbox', () => {
   });
 
   it('reclaims an expired lease after polling with a refreshed cutoff timestamp', async () => {
-    inboundDelivery.create.mockRejectedValueOnce({ code: 'P2002' });
+    inboundDelivery.createManyAndReturn.mockResolvedValueOnce([]);
     // First query: active lease expiring very shortly (e.g. 10ms)
     inboundDelivery.findUnique.mockResolvedValueOnce({
       id: 'delivery-1',

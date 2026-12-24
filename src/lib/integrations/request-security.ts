@@ -4,7 +4,6 @@ import { createHash, randomUUID } from 'crypto';
 import { InboundDeliveryStatus } from '@prisma/client';
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import { isPrismaErrorCode } from '@/lib/prisma-errors';
 
 export const MAX_INTEGRATION_BODY_BYTES = 1024 * 1024;
 const INBOUND_DELIVERY_LEASE_MS = 5 * 60 * 1000;
@@ -92,26 +91,21 @@ export async function claimInboundDelivery(
   const now = new Date();
   const leaseToken = randomUUID();
   const leaseExpiresAt = new Date(now.getTime() + INBOUND_DELIVERY_LEASE_MS);
-  try {
-    const created = await prisma.inboundDelivery.create({
-      data: {
-        integrationId,
-        provider,
-        deliveryHash: hash,
-        status: InboundDeliveryStatus.PROCESSING,
-        leaseToken,
-        leaseExpiresAt,
-      },
-      select: { id: true, attempt: true },
-    });
-    return { disposition: 'CLAIMED', ...created, leaseToken };
-  } catch (error) {
-    // `instanceof` is unreliable when the standalone image bundles more than one
-    // Prisma runtime. The stable machine code is the cross-bundle contract.
-    if (!isPrismaErrorCode(error, 'P2002')) {
-      throw error;
-    }
-  }
+  // Duplicate nonces are normal during provider retries. Let the unique index
+  // arbitrate ownership without logging a Prisma exception for every replay.
+  const [created] = await prisma.inboundDelivery.createManyAndReturn({
+    skipDuplicates: true,
+    data: {
+      integrationId,
+      provider,
+      deliveryHash: hash,
+      status: InboundDeliveryStatus.PROCESSING,
+      leaseToken,
+      leaseExpiresAt,
+    },
+    select: { id: true, attempt: true },
+  });
+  if (created) return { disposition: 'CLAIMED', ...created, leaseToken };
 
   let existing = await prisma.inboundDelivery.findUnique({
     where: { integrationId_deliveryHash: { integrationId, deliveryHash: hash } },

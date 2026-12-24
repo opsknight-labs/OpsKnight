@@ -818,31 +818,20 @@ export function vizAllowed(entry: CatalogEntry, viz: string): viz is ReportViz {
 }
 
 /**
- * Old dashboards (before the metric catalog) stored keys from the SLA engine. Each maps onto
- * the closest catalog metric so saved dashboards keep working; MTTA/MTTR become medians.
+ * Old dashboards (before the metric catalog) stored keys from the SLA engine. Only map compatible keys.
+ * Reject retired metrics rather than changing units or populations; MTTA/MTTR become medians.
  */
 export const LEGACY_METRIC_KEYS: Record<string, { id: string; viz?: ReportViz }> = {
   totalIncidents: { id: 'incidents' },
   activeIncidents: { id: 'openNow' },
-  unassignedActive: { id: 'openNow' },
   mttr: { id: 'mttrP50' },
-  mttd: { id: 'mttaP50' },
   mtta: { id: 'mttaP50' },
-  ackBreaches: { id: 'ackSla' },
-  resolveBreaches: { id: 'resolveSla' },
   ackCompliance: { id: 'ackSla', viz: 'gauge' },
   resolveCompliance: { id: 'resolveSla', viz: 'gauge' },
-  ackRate: { id: 'ackSla', viz: 'gauge' },
-  resolveRate: { id: 'resolveSla', viz: 'gauge' },
   escalationRate: { id: 'escalationRate' },
-  highUrgencyRate: { id: 'byUrgency' },
   afterHoursRate: { id: 'afterHoursRate' },
-  coverageGapDays: { id: 'onCallHours' },
-  coveragePercent: { id: 'onCallHours' },
-  mtbfMs: { id: 'incidents' },
   trendSeries: { id: 'incidentVolume' },
   urgencyMix: { id: 'byUrgency', viz: 'donut' },
-  statusMix: { id: 'byPriority', viz: 'donut' },
   heatmapData: { id: 'incidentTiming' },
   topServices: { id: 'serviceTable' },
   serviceMetrics: { id: 'serviceTable' },
@@ -850,12 +839,7 @@ export const LEGACY_METRIC_KEYS: Record<string, { id: string; viz?: ReportViz }>
   assigneeLoad: { id: 'responderLoad' },
   onCallLoad: { id: 'responderLoad' },
   recurringTitles: { id: 'recurringIncidents' },
-  activeIncidentSummaries: { id: 'serviceTable' },
   insights: { id: 'note' },
-  currentShifts: { id: 'responderLoad' },
-  // Report API v1 keys
-  totalAlerts: { id: 'alertsPerIncident' },
-  onCallCoverage: { id: 'onCallHours' },
 };
 
 /** Map a stored metric key (catalog id or legacy key) to a catalog entry. */

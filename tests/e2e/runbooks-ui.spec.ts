@@ -220,12 +220,15 @@ test('library, ordered builder, typed inputs and publish confirmation', async ({
 
 test('Agent enrollment, pool membership, scoped secret grants and rotation', async ({ page }) => {
   await login(page);
-  await page.goto('/runbooks/agents');
+  await page.goto('/runbooks/agents', { waitUntil: 'domcontentloaded' });
   const suffix = Date.now();
   const agentName = `UI Agent ${suffix}`;
   const poolName = `UI Pool ${suffix}`;
   const secretName = `ui-secret-${suffix}`;
-  await page.getByRole('button', { name: 'Enroll agent', exact: true }).click();
+  const enroll = page.getByRole('button', { name: 'Enroll agent', exact: true });
+  await expect(enroll).toBeVisible();
+  await enroll.scrollIntoViewIfNeeded();
+  await enroll.click();
   await page.getByLabel('Agent name', { exact: true }).fill(agentName);
   await page.getByLabel('Hostname hint (optional)').fill('ui-fixture.invalid');
   await page.getByRole('button', { name: 'Create enrollment', exact: true }).click();
@@ -310,7 +313,9 @@ test('Agent enrollment, pool membership, scoped secret grants and rotation', asy
   // top-right action can keep its overlapping success stack alive indefinitely.
   await page.mouse.move(0, 0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Enroll agent', exact: true }).click();
+  await expect(enroll).toBeVisible();
+  await enroll.scrollIntoViewIfNeeded();
+  await enroll.click();
   const cancelledName = `UI cancelled enrollment ${Date.now()}`;
   await page.getByLabel('Agent name', { exact: true }).fill(cancelledName);
   await page.getByRole('button', { name: 'Create enrollment', exact: true }).click();
@@ -719,7 +724,10 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
   await page.getByRole('option', { name: 'Pinned', exact: true }).click();
   await page.getByRole('combobox', { name: 'Pinned version', exact: true }).click();
   await page.getByRole('option', { name: 'v1 · PUBLISHED', exact: true }).click();
-  await page.getByLabel('Rule name', { exact: true }).fill(ruleName);
+  const nameField = page.getByLabel('Rule name', { exact: true });
+  await nameField.fill(ruleName);
+  await nameField.blur();
+  await expect(nameField).toHaveValue(ruleName);
   await page.getByRole('button', { name: 'Continue to target and inputs', exact: true }).click();
   await page.getByRole('textbox', { name: /Legacy input/ }).fill('selected-old-schema');
   await expect(page.getByLabel('Service unit', { exact: false })).not.toBeVisible();

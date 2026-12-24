@@ -37,7 +37,7 @@ describe('security capability manifest', () => {
     expect(manifest.securityAutomation.vulnerabilitySeverityGate).toBe(true);
 
     expect(manifest.identity.nativeServerVerifiedMfa).toBe(false);
-    expect(manifest.identity.scimGroups).toBe(false);
+    expect(manifest.identity.scimGroups).toBe(true);
     expect(manifest.audit.immutableOrWormStorage).toBe(false);
     expect(manifest.privacy.subjectErasure).toBe(false);
   });

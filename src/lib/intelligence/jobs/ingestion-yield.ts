@@ -127,7 +127,14 @@ export class IngestionYield {
   async pause(workMs: number, signal?: AbortSignal, minMs = 0): Promise<number> {
     if (!this.isYielding()) return 0;
     const { duty, maxPauseMs, pollMs } = this.options;
-    const target = Math.min(maxPauseMs, Math.max(minMs, Math.max(0, workMs) * ((1 - duty) / duty)));
+    // Under a burst, reserve more of the shared database for paging. Keep the
+    // same maximum sleep and quiet checks so background work still progresses.
+    const pressure = Math.max(this.source().inFlight, this.load);
+    const share = pressure >= 12 ? duty / 4 : duty;
+    const target = Math.min(
+      maxPauseMs,
+      Math.max(minMs, Math.max(0, workMs) * ((1 - share) / share))
+    );
     let waited = 0;
     while (waited < target && !signal?.aborted) {
       const step = Math.min(pollMs, target - waited);

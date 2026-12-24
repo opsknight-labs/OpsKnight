@@ -36,13 +36,11 @@ jobs:
         uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           languages: javascript-typescript
-        continue-on-error: true
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           output: codeql-results
-        continue-on-error: true
 
       - name: Preserve complete analysis for the legacy report identity
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -203,10 +201,10 @@ jobs:
 
       - name: Run npm audit (JSON)
         run: |
-          npm audit --json > reports/npm-audit.json 2>&1 || true
-        continue-on-error: true
+          npm audit --audit-level=high --json > reports/npm-audit.json
 
       - name: Convert npm audit to JUnit
+        if: always()
         run: |
           node -e "
           const fs = require('fs');
@@ -231,11 +229,10 @@ jobs:
           xml += '  </testsuite>\n</testsuites>';
           fs.writeFileSync('reports/npm-audit.xml', xml);
           console.log('Generated npm-audit.xml with ' + entries.length + ' entries');
-          " || echo '<?xml version="1.0"?><testsuites><testsuite name="npm-audit" tests="0"/></testsuites>' > reports/npm-audit.xml
-        continue-on-error: true
+          "
 
       - name: Run Trivy vulnerability scanner (SARIF)
-        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: 'fs'
           format: 'sarif'
@@ -244,13 +241,16 @@ jobs:
         continue-on-error: true
 
       - name: Run Trivy vulnerability scanner (JSON)
-        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
+        if: always()
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           scan-type: 'fs'
           format: 'json'
           output: 'reports/trivy-results.json'
-          severity: 'CRITICAL,HIGH,MEDIUM'
-        continue-on-error: true
+          exit-code: '1'
+          scanners: vuln
+          list-all-pkgs: true
+          severity: 'CRITICAL,HIGH'
 
       - name: Enforce critical vulnerability gate (Trivy)
         uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78 # master
@@ -261,6 +261,7 @@ jobs:
           exit-code: '1'
 
       - name: Convert Trivy JSON to JUnit
+        if: always()
         run: |
           node -e "
           const fs = require('fs');
@@ -288,11 +289,9 @@ jobs:
             fs.writeFileSync('reports/trivy-results.xml', xml);
             console.log('Generated trivy-results.xml with ' + totalVulns + ' vulnerabilities');
           } catch (e) {
-            console.log('No Trivy results, creating empty report');
-            fs.writeFileSync('reports/trivy-results.xml', '<?xml version=\"1.0\"?><testsuites><testsuite name=\"trivy\" tests=\"0\"/></testsuites>');
+            throw new Error('Cannot read Trivy JSON', { cause: e });
           }
           "
-        continue-on-error: true
 
       - name: Upload Trivy SARIF
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
@@ -307,6 +306,8 @@ jobs:
         with:
           name: sca-reports
           path: |
+            reports/npm-audit.json
+            reports/trivy-results.json
             reports/npm-audit.xml
             reports/trivy-results.xml
         continue-on-error: true
@@ -361,7 +362,6 @@ jobs:
           output_format: sarif,junitxml
           output_file_path: reports
           soft_fail: true
-        continue-on-error: true
 
       - name: Upload Checkov SARIF
         uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
@@ -424,22 +424,33 @@ jobs:
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: reports
-        continue-on-error: true
 
       - name: Combine all JUnit reports
         run: |
           mkdir -p combined-reports
           find reports -name "*.xml" -exec cp {} combined-reports/ \; 2>/dev/null || true
-          ls -la combined-reports/ || true
+          ls -la combined-reports/
 
-          # Create fallback if no reports
-          if [ -z "$(ls -A combined-reports 2>/dev/null)" ]; then
-            echo '<?xml version="1.0"?><testsuites><testsuite name="security" tests="0"/></testsuites>' > combined-reports/fallback.xml
-          fi
-        continue-on-error: true
-
-      - name: Mark advisory findings as skipped (original finding text retained)
-        run: node scripts/ci/sanitize-security-junit.cjs combined-reports/*.xml
+      - name: Require completed scans and raw dependency reports
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node - <<'NODE'
+          const jobs = JSON.parse(process.env.RESULTS);
+          for (const name of ['sast', 'sca', 'iac', 'secrets']) {
+            if (jobs[name]?.result !== 'success') throw new Error(name + ' did not pass');
+          }
+          const npm = require('./reports/sca-reports/npm-audit.json');
+          const trivy = require('./reports/sca-reports/trivy-results.json');
+          const counts = npm.metadata?.vulnerabilities;
+          if (counts?.high !== 0 || counts?.critical !== 0 || !Array.isArray(trivy.Results)
+              || !trivy.Results.some(r => r.Target === 'package-lock.json')
+              || trivy.Results.some(r => r.Vulnerabilities?.some(v => ['HIGH','CRITICAL'].includes(v.Severity)))) {
+            throw new Error('Dependency reports incomplete or contain high/critical findings');
+          }
+          NODE
+          test -s combined-reports/eslint-security.xml
+          test -s combined-reports/results_junitxml.xml
 
       - name: Publish Security Results
         uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2

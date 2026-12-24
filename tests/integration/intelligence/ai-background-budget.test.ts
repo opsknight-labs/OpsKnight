@@ -92,18 +92,32 @@ it('preserves a saved allocation when an older settings client omits the new fie
   const admin = await createTestUser({ role: 'ADMIN' });
   const actor = { actorId: admin.id, source: 'UI' as const };
   await updateAiSettings(
-    { ...AI_SETTINGS_DEFAULTS, backgroundEmbeddingBudgetPercent: 40, expectedRevision: 0 },
+    {
+      ...AI_SETTINGS_DEFAULTS,
+      backgroundEmbeddingBudgetPercent: 40,
+      squireHistoryEnabled: true,
+      squireHistoryRetentionDays: 14,
+      expectedRevision: 0,
+    },
     actor
   );
   const { backgroundEmbeddingBudgetPercent: _allocation, ...older } = AI_SETTINGS_DEFAULTS;
   expect(_allocation).toBe(20);
   const saved = await updateAiSettings(
-    { ...older, squireName: 'Updated name', expectedRevision: 1 },
+    {
+      ...older,
+      squireName: 'Updated name',
+      squireHistoryEnabled: undefined,
+      squireHistoryRetentionDays: undefined,
+      expectedRevision: 1,
+    },
     actor
   );
   expect(saved).toMatchObject({
     squireName: 'Updated name',
     backgroundEmbeddingBudgetPercent: 40,
+    squireHistoryEnabled: true,
+    squireHistoryRetentionDays: 14,
     revision: 2,
   });
 });

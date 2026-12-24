@@ -12,6 +12,9 @@ if (
 ) {
   throw new Error('Runbook browser tests require a dedicated runbook_ui_test database.');
 }
+// Test workers mint credentials with the same fixture key as the isolated server.
+process.env.API_KEY_SECRET = 'runbook-ui-test-api-key-independent-secret';
+
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: /(runbooks-ui|team-administration|user-administration|user-invitations)\.spec\.ts/,
@@ -48,7 +51,7 @@ export default defineConfig({
       NEXTAUTH_URL: origin,
       NEXT_PUBLIC_APP_URL: origin,
       NEXTAUTH_SECRET: 'runbook-ui-test-session-signing-independent-secret',
-      API_KEY_SECRET: 'runbook-ui-test-api-key-independent-secret',
+      API_KEY_SECRET: process.env.API_KEY_SECRET,
       ENCRYPTION_KEY: '68112f544b2c8b0f84436ea34293f733c33e49b41e657b9db0275f5edf09c7ba',
       NEXTAUTH_COOKIE_SECURE: 'false',
       TRUST_PROXY_HEADERS: process.env.TRUST_PROXY_HEADERS || 'false',

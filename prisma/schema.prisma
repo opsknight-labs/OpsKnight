@@ -3799,6 +3799,14 @@ model SystemHealthSample {
   @@index([at])
 }
 
+/// Original report configuration before the 2.3 catalog conversion. Kept out of
+/// dashboard responses and removed automatically when the dashboard is deleted.
+model DashboardMigrationSnapshot {
+  dashboardId String @id
+  original Json
+  dashboard Dashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+}
+
 model Dashboard {
   id          String              @id @default(cuid())
   revision    Int                 @default(1)
@@ -3816,6 +3824,7 @@ model Dashboard {
   updatedAt   DateTime            @updatedAt
   user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   team        Team?               @relation(fields: [teamId], references: [id])
+  migrationSnapshot DashboardMigrationSnapshot?
   widgets     DashboardWidget[]
   schedules   ReportSchedule[]
   shareLinks  DashboardShareLink[]
@@ -6650,7 +6659,7 @@ model AiSettings {
   allowedDataRegions      String[] @default([])
   embeddingsEnabled       Boolean  @default(false)
   // Saved assistant conversations are opt-in, encrypted and visible only to their owner.
-  squireHistoryEnabled    Boolean  @default(true)
+  squireHistoryEnabled    Boolean  @default(false)
   squireHistoryRetentionDays Int   @default(90)
   // Extended assistant actions (escalate, urgency, snooze, Jira, status drafts, runbooks): opt-in.
   squireExtendedActions   Boolean  @default(false)

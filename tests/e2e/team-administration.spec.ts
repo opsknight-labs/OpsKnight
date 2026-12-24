@@ -79,16 +79,18 @@ test('UI and REST share team membership, lead, revision and session-revocation o
         where: { userId_teamId: { userId: target.id, teamId: team.id } },
       });
     await expect.poll(async () => (await membership())?.role).toBe('MEMBER');
-    await page.getByRole('button', { name: 'MEMBER', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Admin', exact: true }).click();
-    await expect.poll(async () => (await membership())?.role).toBe('ADMIN');
     const row = () =>
       page
         .getByRole('tabpanel', { name: /Members/ })
         .locator('p')
         .filter({ hasText: target.email })
         .locator('xpath=ancestor::div[contains(@class, "p-3.5")][1]');
-    const roleButton = row().getByRole('button', { name: 'ADMIN', exact: true });
+    await row()
+      .getByRole('button', { name: /^member$/i })
+      .click();
+    await page.getByRole('menuitem', { name: 'Admin', exact: true }).click();
+    await expect.poll(async () => (await membership())?.role).toBe('ADMIN');
+    const roleButton = row().getByRole('button', { name: /^admin$/i });
     const notificationSwitch = row().getByRole('switch');
     await expect(roleButton).toBeVisible();
     await notificationSwitch.click();
@@ -123,7 +125,7 @@ test('UI and REST share team membership, lead, revision and session-revocation o
     });
     expect(change.status()).toBe(200);
     await page.reload();
-    await expect(row().getByRole('button', { name: 'MEMBER', exact: true })).toBeVisible();
+    await expect(row().getByRole('button', { name: /^member$/i })).toBeVisible();
     await expect(row().getByRole('switch')).toBeChecked();
     await row().getByTitle('Remove member', { exact: true }).click();
     await page

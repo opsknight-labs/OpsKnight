@@ -5,7 +5,7 @@ name: Squire live-model evaluation
 # (tests/evals/squire/judge.ts) and gates pass rate, must-pass cases, the per-case token ceiling and the
 # judge's scores against tests/evals/squire/baseline.json. The structural tiers (basic mode, and AI mode
 # against a scripted model) run on every pull request inside the database integration suite in tests.yml.
-# Without the secret the live suite is skipped, no report is written and the compare step is skipped.
+# Missing credentials are a failed certification, never a successful evaluation.
 on:
   schedule:
     - cron: '47 3 * * *'
@@ -53,7 +53,9 @@ jobs:
       - run: npm ci --legacy-peer-deps --ignore-scripts --no-audit --no-fund
       - run: npx prisma generate
       - run: npx prisma migrate deploy
-      - name: Live evaluation and judge (skipped without SQUIRE_EVAL_API_KEY)
+      - name: Require live evaluation credentials
+        run: test -n "$SQUIRE_EVAL_API_KEY" || { echo "::error::SQUIRE_EVAL_API_KEY is required"; exit 1; }
+      - name: Live evaluation and judge
         run: npm run test:squire:eval
       - name: Upload report
         if: always()
@@ -61,7 +63,6 @@ jobs:
         with:
           name: squire-eval-report
           path: reports/squire-eval.json
-          if-no-files-found: ignore
+          if-no-files-found: error
       - name: Compare with the stored baseline (pass rate, must-pass, tokens, judge)
-        if: always() && env.SQUIRE_EVAL_API_KEY != ''
         run: node scripts/check-squire-eval-baseline.cjs

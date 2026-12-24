@@ -393,7 +393,11 @@ async function noHorizontalOverflow(page: Page) {
 async function touchTargets(page: Page, selector: string) {
   const small = await page.locator(selector).evaluate(root =>
     [...root.querySelectorAll<HTMLElement>('button, select, input:not([type=hidden]), [role=tab]')]
-      .filter(el => el.offsetParent !== null)
+      // Radix mirrors the visible combobox button with an aria-hidden form
+      // proxy. Measure the button, and still check every native user control.
+      .filter(
+        el => el.offsetParent !== null && !el.matches('select[aria-hidden="true"][tabindex="-1"]')
+      )
       // CSS height, before any page-level zoom (settings render at zoom 0.95 across the product).
       .map(el => ({ el, height: parseFloat(getComputedStyle(el).height) }))
       .filter(({ height }) => height < 43.5)

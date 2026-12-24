@@ -757,7 +757,8 @@ export default function DashboardWorkspace({
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span>
               This dashboard now uses the same metrics as the Analytics overview. MTTA and MTTR are
-              medians (they were averages), so some numbers changed.
+              medians (they were averages). Widgets without an equivalent metric now show a review
+              note. Replace these widgets before sharing or scheduling the dashboard.
             </span>
             <button
               type="button"
