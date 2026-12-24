@@ -32,6 +32,11 @@ describe('independent emergency password form', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Fixture authentication failure');
   });
 
+  it('does not render an empty alert region before any error occurs', () => {
+    render(<EmergencyLogin legacyAvailable={false} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('clears the legacy emergency password after a failed attempt', async () => {
     render(<EmergencyLogin legacyAvailable />);
     fireEvent.change(screen.getByLabelText('Emergency administrator email'), {

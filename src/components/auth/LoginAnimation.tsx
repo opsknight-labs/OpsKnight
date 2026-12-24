@@ -291,11 +291,42 @@ export default function LoginAnimation({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    let rafId = 0;
+    let cancelled = false;
+    let startTs = 0;
+    let spotlightId: string | null = null;
+    let nextSpotlightAt = 0;
+
+    const scheduleFrame = () => {
+      if (cancelled || prefersReducedMotion || rafId || boxW <= 0 || document.hidden) return;
+      rafId = requestAnimationFrame(frame);
+    };
+
     let boxW = globe.clientWidth;
     const resizeObserver = new ResizeObserver(() => {
-      boxW = globe.clientWidth;
+      const nextW = globe.clientWidth;
+      boxW = nextW;
+      if (nextW > 0) {
+        if (prefersReducedMotion) {
+          if (!cancelled && !rafId) rafId = requestAnimationFrame(frame);
+        } else {
+          scheduleFrame();
+        }
+      }
     });
     resizeObserver.observe(globe);
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        scheduleFrame();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Each texture strip is one tile wider than the globe and starts shifted a
     // full tile to the left, so translating right by up to TILE_W always keeps
@@ -306,16 +337,11 @@ export default function LoginAnimation({
       el.style.transform = `translate3d(${offset % TILE_W}px, 0, 0)`;
     };
 
-    let rafId = 0;
-    let startTs = 0;
-    let spotlightId: string | null = null;
-    let nextSpotlightAt = 0;
-
     const frame = (now: number) => {
-      // Hidden (e.g. the desktop panel while on a phone) — nothing to lay out,
-      // and dividing by a zero-width box would produce NaN positions.
-      if (boxW <= 0) {
-        if (!prefersReducedMotion) rafId = requestAnimationFrame(frame);
+      rafId = 0;
+      // Hidden (e.g. the desktop panel while on a phone) — stop looping until
+      // ResizeObserver or visibilitychange wakes it back up.
+      if (cancelled || boxW <= 0) {
         return;
       }
 
@@ -451,7 +477,13 @@ export default function LoginAnimation({
       const isWellPlaced = (id: string) => {
         const p = placements.get(id);
         return (
-          !!p && p.alpha >= 1 && p.bx > boxW * 0.18 && p.bx < boxW * 0.82 && p.phase !== 'idle'
+          !!p &&
+          p.alpha >= 1 &&
+          p.bx > boxW * 0.28 &&
+          p.bx < boxW * 0.72 &&
+          p.by > boxW * 0.22 &&
+          Math.hypot(p.bx - centreX, p.by - centreY) < radius * 0.62 &&
+          p.phase !== 'idle'
         );
       };
 
@@ -528,13 +560,19 @@ export default function LoginAnimation({
         }
       }
 
-      if (!prefersReducedMotion) rafId = requestAnimationFrame(frame);
+      if (!prefersReducedMotion) scheduleFrame();
     };
 
-    rafId = requestAnimationFrame(frame);
+    if (prefersReducedMotion) {
+      rafId = requestAnimationFrame(frame);
+    } else {
+      scheduleFrame();
+    }
     return () => {
-      cancelAnimationFrame(rafId);
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 
@@ -558,57 +596,77 @@ export default function LoginAnimation({
           />
         ))}
 
-        {/* Shooting stars — more frequent, varied trajectories */}
-        <span
-          className="absolute h-px w-28 rounded-full bg-linear-to-r from-white to-transparent opacity-0"
-          style={{
+        {/* Shooting stars — each wrapper rotates the trajectory so the streak
+            keyframe travels cleanly head-first along its diagonal. */}
+        {[
+          {
             top: '14%',
-            left: '72%',
-            transform: 'rotate(28deg)',
-            animation: 'shooting-star 10s linear infinite',
-            animationDelay: '-1s',
-          }}
-        />
-        <span
-          className="absolute h-px w-20 rounded-full bg-linear-to-r from-white to-transparent opacity-0"
-          style={{
+            left: '64%',
+            angle: 28,
+            width: 'w-28',
+            color: 'to-white',
+            duration: '10s',
+            delay: '-1s',
+          },
+          {
             top: '36%',
-            left: '18%',
-            transform: 'rotate(24deg)',
-            animation: 'shooting-star 13s linear infinite',
-            animationDelay: '-7s',
-          }}
-        />
-        <span
-          className="absolute h-px w-32 rounded-full bg-linear-to-r from-white/80 to-transparent opacity-0"
-          style={{
+            left: '12%',
+            angle: 24,
+            width: 'w-20',
+            color: 'to-white',
+            duration: '13s',
+            delay: '-7s',
+          },
+          {
             top: '8%',
-            left: '45%',
-            transform: 'rotate(32deg)',
-            animation: 'shooting-star 16s linear infinite',
-            animationDelay: '-4s',
-          }}
-        />
-        <span
-          className="absolute h-px w-16 rounded-full bg-linear-to-r from-white to-transparent opacity-0"
-          style={{
+            left: '38%',
+            angle: 32,
+            width: 'w-32',
+            color: 'to-white/80',
+            duration: '16s',
+            delay: '-4s',
+          },
+          {
             top: '55%',
-            left: '60%',
-            transform: 'rotate(20deg)',
-            animation: 'shooting-star 11s linear infinite',
-            animationDelay: '-9s',
-          }}
-        />
-        <span
-          className="absolute h-px w-24 rounded-full bg-linear-to-r from-blue-100 to-transparent opacity-0"
-          style={{
+            left: '52%',
+            angle: 20,
+            width: 'w-16',
+            color: 'to-white',
+            duration: '11s',
+            delay: '-9s',
+          },
+          {
             top: '25%',
-            left: '10%',
-            transform: 'rotate(30deg)',
-            animation: 'shooting-star 17s linear infinite',
-            animationDelay: '-14s',
-          }}
-        />
+            left: '4%',
+            angle: 30,
+            width: 'w-24',
+            color: 'to-blue-100',
+            duration: '17s',
+            delay: '-14s',
+          },
+        ].map((star, index) => (
+          <span
+            key={index}
+            className={cn('absolute pointer-events-none', isBanner && index > 1 && 'hidden')}
+            style={{
+              top: star.top,
+              left: star.left,
+              transform: `rotate(${star.angle}deg)`,
+            }}
+          >
+            <span
+              className={cn(
+                'block h-px origin-left rounded-full bg-linear-to-r from-transparent opacity-0',
+                star.width,
+                star.color
+              )}
+              style={{
+                animation: `shooting-star ${star.duration} linear infinite`,
+                animationDelay: star.delay,
+              }}
+            />
+          </span>
+        ))}
       </div>
 
       {/* Soft depth vignette */}
@@ -638,8 +696,10 @@ export default function LoginAnimation({
           // reading as half a planet rather than a horizon. Deriving the offset
           // from the same expression that sizes the globe keeps the visible arc
           // at a constant ~53% of the panel height on every screen.
-          bottom: isBanner ? '-150%' : `calc(53vh - ${PANEL_GLOBE_WIDTH})`,
-          width: isBanner ? 'min(1400px, 190vw)' : PANEL_GLOBE_WIDTH,
+          // In banner mode keep the glowing northern rim visible across ~68% of
+          // the strip height (top of the sphere sits cleanly below the stars).
+          bottom: isBanner ? 'calc(68% - min(1100px, 145vw))' : `calc(53vh - ${PANEL_GLOBE_WIDTH})`,
+          width: isBanner ? 'min(1100px, 145vw)' : PANEL_GLOBE_WIDTH,
           aspectRatio: '1 / 1',
           transform: 'translateX(-50%)',
         }}

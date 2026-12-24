@@ -126,23 +126,23 @@ textarea:focus-visible {
    the same clock that rotates the globe, so a ticket can never disagree with
    the marker it points at. */
 
-/* Login page — shooting stars streak across the starfield */
+/* Login page — shooting stars streak along their wrapper's rotated axis */
 @keyframes shooting-star {
   0%,
   88% {
-    transform: translate(0, 0) scaleX(0.3);
+    transform: translate3d(0, 0, 0) scaleX(0.25);
     opacity: 0;
   }
   90% {
-    transform: translate(0, 0) scaleX(1);
+    transform: translate3d(0, 0, 0) scaleX(1);
     opacity: 0.9;
   }
   98% {
-    transform: translate(-260px, 155px) scaleX(1);
+    transform: translate3d(320px, 0, 0) scaleX(1);
     opacity: 0;
   }
   100% {
-    transform: translate(-260px, 155px) scaleX(0.3);
+    transform: translate3d(320px, 0, 0) scaleX(0.25);
     opacity: 0;
   }
 }
@@ -201,8 +201,10 @@ textarea:focus-visible {
 }
 
 body {
+  min-height: 100dvh;
   font-family: var(--font-family-sans);
   background-color: var(--bg-primary);
+  background-attachment: fixed;
   color: var(--text-primary);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -233,6 +235,15 @@ select.ui-select {
   box-sizing: border-box !important;
   vertical-align: middle !important;
   min-height: calc(1.5em + 1rem) !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+select.ui-select::-ms-expand,
+select.ui-select::picker-icon {
+  display: none !important;
 }
 
 /* Ensure dropdown options have proper spacing */

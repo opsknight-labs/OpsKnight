@@ -36,7 +36,7 @@ function InviteActivation() {
         </div>
         <Link
           href="/login"
-          className="flex w-full items-center justify-center rounded-xl border border-border py-3 text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex h-11 min-h-11 2xl:h-12 w-full items-center justify-center rounded-xl border border-border px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           Back to sign in
         </Link>
@@ -52,8 +52,10 @@ export default function SetPasswordPage() {
     <AuthLayout>
       <AuthCard>
         <div className="mb-8 text-center">
-          <AuthBrand className="mb-6" />
-          <h1 className="font-display text-2xl font-bold text-foreground">
+          <div className="mb-5 flex justify-center lg:hidden">
+            <AuthBrand />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             Complete your invitation
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">

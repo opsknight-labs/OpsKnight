@@ -60,8 +60,10 @@ export default function ForgotPasswordPage() {
     <AuthLayout isSuccess={isSent}>
       <AuthCard>
         <div className="mb-8 text-center">
-          <AuthBrand className="mb-6" />
-          <h1 className="font-display text-2xl font-bold text-foreground">
+          <div className="mb-5 flex justify-center lg:hidden">
+            <AuthBrand />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
             {isSent ? 'Check your inbox' : 'Account recovery'}
           </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
@@ -78,7 +80,7 @@ export default function ForgotPasswordPage() {
             </div>
             <Link
               href={loginHref}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="flex h-11 min-h-11 2xl:h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <ArrowLeft className="h-4 w-4" />
               Back to sign in
@@ -90,7 +92,7 @@ export default function ForgotPasswordPage() {
               <div
                 role="alert"
                 aria-live="assertive"
-                className="mb-5 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs shadow-2xs transition-all"
+                className="mb-5 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs shadow-2xs transition-all"
               >
                 <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive mt-0.5">
                   <AlertCircle className="h-3.5 w-3.5" />
@@ -135,7 +137,7 @@ export default function ForgotPasswordPage() {
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? 'email-error' : 'email-help'}
                     className={cn(
-                      'h-11 min-h-11 2xl:h-12 pl-10 pr-4 rounded-xl bg-card text-sm shadow-2xs hover:border-ring/50 transition-colors',
+                      'h-11 min-h-11 2xl:h-12 pl-11 pr-4 rounded-xl bg-card text-base sm:text-sm 2xl:text-base shadow-2xs hover:border-ring/50 transition-colors',
                       error && 'border-destructive'
                     )}
                     autoFocus
@@ -149,7 +151,7 @@ export default function ForgotPasswordPage() {
                 type="submit"
                 disabled={isSubmitting || !email}
                 aria-busy={isSubmitting || undefined}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="flex h-11 min-h-11 2xl:h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 {isSubmitting ? (
                   <>
@@ -164,9 +166,9 @@ export default function ForgotPasswordPage() {
               <div className="text-center">
                 <Link
                   href={loginHref}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  className="inline-flex min-h-11 sm:min-h-8 items-center gap-1.5 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
-                  <ArrowLeft className="h-3 w-3" />
+                  <ArrowLeft className="h-3 w-3" aria-hidden="true" />
                   Back to sign in
                 </Link>
               </div>

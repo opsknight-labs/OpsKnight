@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { signIn } from 'next-auth/react';
 
 vi.mock('next-auth/react', () => ({ signIn: vi.fn() }));
 vi.mock('next/image', () => ({
@@ -167,5 +168,59 @@ describe('desktop login authentication methods', () => {
       modifierCapsLock: false,
     });
     expect(screen.queryByText('Caps Lock is ON')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(passwordInput, { modifierCapsLock: true });
+    expect(screen.getByText('Caps Lock is ON')).toBeInTheDocument();
+    fireEvent.blur(passwordInput);
+    expect(screen.queryByText('Caps Lock is ON')).not.toBeInTheDocument();
+  });
+
+  it('shows inline validation errors when submitting empty credentials', () => {
+    renderLogin({ ssoEnabled: false, localAuthEnabled: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(screen.getByText('Enter your email address')).toBeInTheDocument();
+    expect(screen.getByText('Enter your password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('renders a high-contrast unchecked remember me checkbox border', () => {
+    renderLogin({ ssoEnabled: false, localAuthEnabled: true });
+
+    const checkbox = screen.getByRole('checkbox', { name: /remember me/i });
+    const box = checkbox.querySelector('span');
+    expect(box?.className).toContain('border-foreground/35');
+  });
+
+  it('keeps SSO button in a green redirecting success state while waiting for the provider', async () => {
+    vi.mocked(signIn).mockResolvedValueOnce(undefined);
+    renderLogin({ ssoEnabled: true, localAuthEnabled: true });
+
+    const ssoButton = screen.getByRole('button', { name: 'Continue with Company SSO' });
+    fireEvent.click(ssoButton);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Redirecting to Company SSO' })).toBeDisabled();
+    });
+    const successButton = screen.getByRole('button', { name: 'Redirecting to Company SSO' });
+    expect(successButton).toHaveTextContent('Redirecting to Company SSO...');
+    expect(successButton.className).toContain('bg-status-ok');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+  });
+
+  it('resets SSO button and shows an error when SSO initiation fails', async () => {
+    vi.mocked(signIn).mockRejectedValueOnce(new Error('SSO sign-in timed out. Please try again.'));
+    renderLogin({ ssoEnabled: true, localAuthEnabled: false });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Company SSO' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'SSO sign-in timed out. Please try again.'
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Continue with Company SSO' })).toBeEnabled();
   });
 });
