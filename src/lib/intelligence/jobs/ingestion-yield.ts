@@ -30,6 +30,7 @@ export interface IngestionYieldOptions {
   exitLoad: number;
   holdMs: number;
   duty: number;
+  /** Hard limit even during bursts. Ordinary pauses also stop at one second. */
   maxPauseMs: number;
   pollMs: number;
   sampleMs: number;
@@ -37,13 +38,15 @@ export interface IngestionYieldOptions {
   backoffFloorMs: number;
 }
 
+export const HIGH_INGESTION_PRESSURE = 12;
+
 export const INGESTION_YIELD_DEFAULTS: IngestionYieldOptions = {
   enterLoad: 1,
   enterInFlight: 2,
   exitLoad: 0.25,
   holdMs: 1_000,
   duty: 0.2,
-  maxPauseMs: 1_000,
+  maxPauseMs: 2_000,
   pollMs: 25,
   sampleMs: 50,
   backoffFloorMs: 100,
@@ -127,7 +130,15 @@ export class IngestionYield {
   async pause(workMs: number, signal?: AbortSignal, minMs = 0): Promise<number> {
     if (!this.isYielding()) return 0;
     const { duty, maxPauseMs, pollMs } = this.options;
-    const target = Math.min(maxPauseMs, Math.max(minMs, Math.max(0, workMs) * ((1 - duty) / duty)));
+    // Busy cycles can hit the ordinary one-second cap before the lower duty
+    // takes effect. Allow longer pauses only during sustained or concurrent bursts.
+    const pressure = Math.max(this.source().inFlight, this.load);
+    const burst = pressure >= HIGH_INGESTION_PRESSURE;
+    const share = burst ? duty / 8 : duty;
+    const target = Math.min(
+      burst ? maxPauseMs : Math.min(1_000, maxPauseMs),
+      Math.max(minMs, Math.max(0, workMs) * ((1 - share) / share))
+    );
     let waited = 0;
     while (waited < target && !signal?.aborted) {
       const step = Math.min(pollMs, target - waited);

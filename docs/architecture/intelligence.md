@@ -96,8 +96,9 @@ create a match by themselves, and the match percentage is a ranking signal, **no
   abortable budgets, generation fencing, quarantine, kind breaker, backpressure). Its whole Prisma
   client is the lane's pool (`application_name` `opsknight-intelligence-lane`, size
   `INTELLIGENCE_LANE_DATABASE_POOL_SIZE`, default 10), so the lane never takes an ingestion connection.
-  `processEvent`'s activity count is sent to the process over IPC (at once when a burst starts,
-  otherwise coalesced to at most one message per 10 ms; epoch clock), so it yields to ingestion as
+  On Linux the host requests a nice value of at least 10 for the child to give ingestion CPU priority.
+  The host sends the `processEvent` activity count over IPC immediately at 2 and 12 concurrent events.
+  It coalesces other updates to one per 50 ms sampling window, so the child yields to ingestion as
   below, and the host sends the ingestion pool's waiting-query count once a second while a lane process
   exists, so the pool-pressure pause still protects that pool. The process reports its status and metrics at most once a second (`getIntelligenceLaneStatus()` and `/metrics`
   are unchanged; the status gains a `thread` block). A thread that exits unexpectedly is restarted
@@ -144,8 +145,10 @@ create a match by themselves, and the match percentage is a ranking signal, **no
   The immediate trigger exists because the averaged signal alone engaged only after the first sample
   window that covered the burst, so a cycle that started with the burst ran at full concurrency through
   its first ~200 ms, which is where the remaining p99 cost of the lane thread sat. While yielding, the
-  lane runs one item per cycle and pauses after each item and cycle so it is active for at most 20% of
-  wall time (pauses capped at 1 s). It returns to full speed only after the load has stayed below 0.25
+  lane runs one item per cycle and targets 20% active time with pauses capped at 1 s. When either
+  the current or average number of events in flight reaches 12, it targets 2.5% active time with
+  pauses capped at 2 s. Long jobs can exceed these targets. The lane checks for quiet every 25 ms
+  during pauses. It returns to full speed only after the load has stayed below 0.25
   for one second. It never stops completely, and it holds no claim, transaction or connection while
   paused (claims it already holds are renewed before they run). Nothing is ingested in a dedicated
   `intelligence-worker`, so it never yields there. `getIntelligenceLaneStatus().yieldingToIngestion`

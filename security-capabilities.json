@@ -1,6 +1,6 @@
 {
   "$schema": "./docs/compliance/security-capabilities.schema.json",
-  "reviewedAt": "2026-09-13",
+  "reviewedAt": "2026-12-24",
   "scope": "repository capabilities; deployment operation must be verified separately",
   "encryption": {
     "newSecretWrites": "AES-256-GCM-v3-envelope",
@@ -13,7 +13,7 @@
   "identity": {
     "oidc": true,
     "scimUsers": true,
-    "scimGroups": false,
+    "scimGroups": true,
     "nativeServerVerifiedMfa": false,
     "identityProviderMfaSupported": true
   },

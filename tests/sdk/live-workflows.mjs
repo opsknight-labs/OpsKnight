@@ -525,13 +525,21 @@ try {
         },
         stdio: 'ignore',
       });
+  const starter = await prisma.user.create({
+    data: {
+      name: 'SDK runbook starter',
+      email: `sdk-starter-${randomUUID()}@example.com`,
+      role: 'RESPONDER',
+      status: 'ACTIVE',
+    },
+  });
   async function interventionFixture(status = 'WAITING_APPROVAL') {
     return prisma.runbookExecution.create({
       data: {
         runbookId: created.data.id,
         runbookVersionId: published.data.id,
         definitionChecksum: published.data.checksum,
-        triggeredByUserId: user.id,
+        triggeredByUserId: status === 'WAITING_APPROVAL' ? starter.id : user.id,
         status,
         deadlineAt: new Date(Date.now() + 10 * 60_000),
         ...(status === 'WAITING_APPROVAL'

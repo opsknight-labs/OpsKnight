@@ -786,15 +786,25 @@ suite('PR 864 review regression contracts', () => {
     expect(await testPrisma.runbookStepAttempt.count()).toBe(0);
   }, 60000);
   it('permits one watchdog leader across three database sessions', async () => {
+    // Keep all three sessions open until each has attempted the lock. A timed
+    // sleep lets a late connection win a second election after the first commits.
+    let arrived = 0;
+    let release!: () => void;
+    const attempted = new Promise<void>(resolve => {
+      release = resolve;
+    });
     const attempts = await Promise.all(
       Array.from({ length: 3 }, () =>
-        testPrisma.$transaction(async tx => {
-          const [lock] = await tx.$queryRaw<
-            Array<{ acquired: boolean }>
-          >`SELECT pg_try_advisory_xact_lock(864, 1) AS acquired`;
-          if (lock.acquired) await tx.$queryRaw`SELECT 1 FROM pg_sleep(0.2)`;
-          return lock.acquired;
-        })
+        testPrisma
+          .$transaction(async tx => {
+            const [lock] = await tx.$queryRaw<
+              Array<{ acquired: boolean }>
+            >`SELECT pg_try_advisory_xact_lock(864, 1) AS acquired`;
+            if (++arrived === 3) release();
+            await attempted;
+            return lock.acquired;
+          })
+          .finally(release)
       )
     );
     expect(attempts.filter(Boolean)).toHaveLength(1);

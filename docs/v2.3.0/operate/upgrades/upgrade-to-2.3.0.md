@@ -334,6 +334,35 @@ The hashing cost stays at 12, and the password policy keeps its 72-byte UTF-8 li
 - The previous image digest and its full configuration.
 - A maintenance window: the application is stopped while migrations run.
 
+## Check saved dashboards and conversation retention
+
+Before upgrading, record dashboard owners and pause any external jobs that distribute reports.
+After upgrading, open each saved dashboard and review metrics before sharing it again.
+MTTA and MTTR now use medians. A widget marked **Metric needs review** shows its old metric key
+because the catalog has no equivalent measure. Choose a replacement with the correct population
+and units. For example, the open incident count includes assigned incidents and cannot represent
+a count of unassigned incidents. API clients must replace retired keys before writing widgets.
+
+To list affected dashboards on the database, run this read-only query.
+
+```sql
+SELECT "dashboardId", count(*) AS widgets_to_review
+FROM "DashboardWidget"
+WHERE "metricKey" = 'note' AND title = 'Metric needs review'
+GROUP BY "dashboardId";
+```
+
+For a 2.2.x upgrade, the migration keeps the original widget definitions, filters and layout in
+`DashboardMigrationSnapshot`, keyed by dashboard ID. Deleting the dashboard deletes its snapshot.
+Restrict access to this data as you would to the original dashboard. A development build that
+already applied `20261216100000_report_catalog_widgets` has already translated the old keys.
+Recover their definitions from a pre-upgrade backup in a separate database.
+
+Saved Squire conversations start **off** for new installations. Check the saved conversation
+setting and retention period under **Settings → Intelligence** before enabling access.
+The upgrade preserves existing settings. Turning off saved conversations deletes stored chats in
+batches. Turning off the model provider alone leaves the history setting in effect for basic mode.
+
 ## Check database connections before upgrading
 
 Run the new image with your **existing** configuration. It connects every configured database URL

@@ -160,6 +160,27 @@ describe('lane yield to ingestion', () => {
     expect(await gate.pause(0, undefined, 5_000)).toBe(1_000); // the cap still holds
   });
 
+  it('reserves database headroom at high concurrency while bounding the pause', async () => {
+    const activity = fakeActivity();
+    const gate = new IngestionYield(activity.source, {}, async ms => activity.run(ms, 16));
+    activity.run(100, 16);
+    expect(await gate.pause(20)).toBeCloseTo(780);
+    expect(await gate.pause(60)).toBe(2_000);
+    const capped = new IngestionYield(activity.source, { maxPauseMs: 40 }, async ms =>
+      activity.run(ms, 16)
+    );
+    expect(await capped.pause(60)).toBe(40);
+  });
+
+  it('restores the ordinary pause cap after burst pressure subsides', async () => {
+    const activity = fakeActivity();
+    const gate = new IngestionYield(activity.source, {}, async ms => activity.run(ms, 4));
+    activity.run(100, 16);
+    expect(await gate.pause(100)).toBe(2_000);
+    expect(await gate.pause(500)).toBe(1_000);
+    expect(await gate.pause(20)).toBe(80);
+  });
+
   it('ends a pause when the lane is aborted', async () => {
     const activity = fakeActivity();
     const controller = new AbortController();

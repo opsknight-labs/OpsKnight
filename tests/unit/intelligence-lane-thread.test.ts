@@ -10,6 +10,7 @@ import {
   type IngestionActivityValues,
 } from '@/lib/ingestion/activity';
 import {
+  ACTIVITY_SEND_MS,
   LANE_THREAD_BUNDLE,
   laneThreadAppRoots,
   laneThreadMode,
@@ -275,7 +276,7 @@ describe('lane thread host', () => {
 
     const end = beginIngestionActivity();
     try {
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await new Promise(resolve => setTimeout(resolve, ACTIVITY_SEND_MS + 10));
       laneThreadWorker()!.send({ type: 'probe' });
       await until(() => probes.length > 0);
     } finally {
@@ -298,7 +299,18 @@ describe('lane thread host', () => {
       .map(([message]) => message as { type: string; values?: IngestionActivityValues })
       .filter(message => message.type === 'activity');
     expect(activity.at(-1)?.values?.[0]).toBe(2);
+    for (let count = 3; count <= 16; count++) ends.push(beginIngestionActivity());
+    const updates = sent.mock.calls
+      .map(([message]) => message as { type: string; values?: IngestionActivityValues })
+      .filter(message => message.type === 'activity');
+    expect(updates.at(-1)?.values?.[0]).toBe(12);
     ends.forEach(endEvent => endEvent());
+    await until(() =>
+      sent.mock.calls.some(([message]) => {
+        const update = message as { type: string; values?: IngestionActivityValues };
+        return update.type === 'activity' && update.values?.[0] === 0;
+      })
+    );
     sent.mockRestore();
 
     await stopIntelligenceLaneThread();

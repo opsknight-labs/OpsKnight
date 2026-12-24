@@ -53,9 +53,9 @@ test.beforeAll(async () => {
   incidentId = incident.id;
 });
 test.afterAll(async () => prisma.$disconnect());
-async function login(page: Page) {
+async function login(page: Page, email = EMAIL) {
   await page.goto('/login');
-  await page.locator('input[type="email"]').fill(EMAIL);
+  await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();
   await expect(page).not.toHaveURL(/\/login/);
@@ -220,12 +220,15 @@ test('library, ordered builder, typed inputs and publish confirmation', async ({
 
 test('Agent enrollment, pool membership, scoped secret grants and rotation', async ({ page }) => {
   await login(page);
-  await page.goto('/runbooks/agents');
+  await page.goto('/runbooks/agents', { waitUntil: 'domcontentloaded' });
   const suffix = Date.now();
   const agentName = `UI Agent ${suffix}`;
   const poolName = `UI Pool ${suffix}`;
   const secretName = `ui-secret-${suffix}`;
-  await page.getByRole('button', { name: 'Enroll agent', exact: true }).click();
+  const enroll = page.getByRole('button', { name: 'Enroll agent', exact: true });
+  await expect(enroll).toBeVisible();
+  await enroll.scrollIntoViewIfNeeded();
+  await enroll.click();
   await page.getByLabel('Agent name', { exact: true }).fill(agentName);
   await page.getByLabel('Hostname hint (optional)').fill('ui-fixture.invalid');
   await page.getByRole('button', { name: 'Create enrollment', exact: true }).click();
@@ -310,7 +313,9 @@ test('Agent enrollment, pool membership, scoped secret grants and rotation', asy
   // top-right action can keep its overlapping success stack alive indefinitely.
   await page.mouse.move(0, 0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Enroll agent', exact: true }).click();
+  await expect(enroll).toBeVisible();
+  await enroll.scrollIntoViewIfNeeded();
+  await enroll.click();
   const cancelledName = `UI cancelled enrollment ${Date.now()}`;
   await page.getByLabel('Agent name', { exact: true }).fill(cancelledName);
   await page.getByRole('button', { name: 'Create enrollment', exact: true }).click();
@@ -569,7 +574,19 @@ test('publish, attach, target, trigger, incident suggestion, exact approval and 
     where: { id: execution.id },
     data: { status: 'WAITING_APPROVAL' },
   });
-  await page.reload();
+  // The operator who requested the execution cannot authorize their own step.
+  const reviewer = await prisma.user.create({
+    data: {
+      email: `runbook-reviewer-${crypto.randomUUID()}@example.invalid`,
+      name: 'Runbook UI Reviewer',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      passwordHash: await bcrypt.hash(PASSWORD, 12),
+    },
+  });
+  await page.context().clearCookies();
+  await login(page, reviewer.email);
+  await page.goto(`/incidents/${incident.id}`);
   await page.getByRole('tab', { name: /^Runbooks/ }).click();
   await expect(
     page.getByText('ui-fixture.service', { exact: true }).filter({ visible: true }).first()
@@ -587,6 +604,9 @@ test('publish, attach, target, trigger, incident suggestion, exact approval and 
           .approvedPlanDigest
     )
     .not.toBeNull();
+  expect(
+    (await prisma.runbookExecutionStep.findUniqueOrThrow({ where: { id: step.id } })).approvedById
+  ).toBe(reviewer.id);
   await expect(page.getByRole('alertdialog')).not.toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Approve exact plan', exact: true })
@@ -719,7 +739,10 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
   await page.getByRole('option', { name: 'Pinned', exact: true }).click();
   await page.getByRole('combobox', { name: 'Pinned version', exact: true }).click();
   await page.getByRole('option', { name: 'v1 · PUBLISHED', exact: true }).click();
-  await page.getByLabel('Rule name', { exact: true }).fill(ruleName);
+  const nameField = page.getByLabel('Rule name', { exact: true });
+  await nameField.fill(ruleName);
+  await nameField.blur();
+  await expect(nameField).toHaveValue(ruleName);
   await page.getByRole('button', { name: 'Continue to target and inputs', exact: true }).click();
   await page.getByRole('textbox', { name: /Legacy input/ }).fill('selected-old-schema');
   await expect(page.getByLabel('Service unit', { exact: false })).not.toBeVisible();

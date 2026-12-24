@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Upgrade notes for 2.3.0
+
+- Take a verified database backup before upgrading. During the upgrade from 2.2, OpsKnight keeps the original layout, filters and widget definitions in `DashboardMigrationSnapshot` until the dashboard is deleted. Widgets with no equivalent in the new catalog become review notes. Replace them before resuming scheduled distribution. The dashboard API rejects retired metric keys. Installations already running the earlier development migration need their pre-upgrade backup to recover the original keys.
+- New installations start with saved Squire conversations off. Administrators can opt in and select a retention period. The upgrade keeps existing stored preferences. Check them before enabling Squire for users.
+- Webhook retries now use conflict-aware delivery claims. Under heavy ingestion the integrated intelligence worker gives more time to paging.
+
 ### Added
 
 - **Business services: status pages, stakeholders, setup and import**: business services on a status page behave like component groups: rename, hide, hide their services, and pin a public status until an end time (max 30 days, swept and audited); affected rows show "since" and re-open on live refresh; incident updates and announcements can name affected business services, and public incident cards list them. The **Stakeholder** role can be assigned (status dashboard, business services, own subscriptions; never incidents, never paged, never an escalation or on-call target). Teams can subscribe to a business service, or every user at once, and responders can **Notify stakeholders** from the incident (templated email + in-app, rate limited, audited, never a page). A setup wizard at `/services/business/setup` and CSV/YAML/Backstage import with a dry-run diff. REST v2: business-service `supporting`, `import?dryRun`, status-page business-service `override`, incident `stakeholder-notify` (MCP: approval-gated).

@@ -59,7 +59,7 @@ export const AI_SETTINGS_DEFAULTS = {
   requestTimeoutMs: 30_000,
   allowedDataRegions: [] as string[],
   embeddingsEnabled: false,
-  squireHistoryEnabled: true,
+  squireHistoryEnabled: false,
   squireHistoryRetentionDays: 90,
   squireExtendedActions: false,
   squireChatOpsEnabled: false,
@@ -159,7 +159,7 @@ export const aiSettingsInputSchema = z
       .default([])
       .transform(regions => [...new Set(regions)]),
     embeddingsEnabled: z.boolean().default(false),
-    squireHistoryEnabled: z.boolean().default(true),
+    squireHistoryEnabled: z.boolean().default(false),
     squireHistoryRetentionDays: z.number().int().min(1).max(365).default(90),
     // Optional: older clients that do not send it keep the saved value (see updateAiSettings).
     squireExtendedActions: z.boolean().optional(),

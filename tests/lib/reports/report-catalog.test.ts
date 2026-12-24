@@ -57,7 +57,15 @@ describe('report metric catalog', () => {
     for (const key of Object.keys(LEGACY_METRIC_KEYS)) {
       expect(resolveMetricKey(key), key).not.toBeNull();
     }
-    expect(resolveMetricKey('mttd')?.entry.id).toBe('mttaP50');
+    for (const key of [
+      'unassignedActive',
+      'mttd',
+      'mtbfMs',
+      'coverageGapDays',
+      'statusMix',
+      'ackBreaches',
+    ])
+      expect(resolveMetricKey(key), key).toBeNull();
     expect(resolveMetricKey('ackCompliance')?.viz).toBe('gauge');
     expect(resolveMetricKey('trendSeries', { chartType: 'mttaVsMttr' })?.entry.id).toBe(
       'responseTimes'

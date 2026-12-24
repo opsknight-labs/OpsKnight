@@ -85,6 +85,7 @@ jobs:
           ON CONFLICT (id) DO UPDATE SET "signatureSecret" = EXCLUDED."signatureSecret";
           SQL
       - name: Retry-storm and SLO gate
+        id: storm
         run: |
           docker run --rm --network host -e BASE_URL=http://127.0.0.1:3300 -e RATE=100 -e DURATION=90s -v "$PWD/scripts/load:/scripts:ro" grafana/k6:0.54.0 run /scripts/integration-control-plane.js &
           load_pid=$!
@@ -95,10 +96,12 @@ jobs:
           docker compose -f tests/certification/docker-compose.yml up -d --scale worker=3 --wait worker
           wait "$load_pid"
       - name: Assert retry-storm idempotency invariant
+        if: always() && !cancelled() && (steps.storm.outcome == 'success' || steps.storm.outcome == 'failure')
         run: |
           count=$(docker compose -f tests/certification/docker-compose.yml exec -T db psql -U opsknight -d opsknight -Atc "SELECT count(*) FROM \"Incident\" WHERE \"dedupKey\" = 'cert-github:github-opsknight-labs-opsknight-certification-main'")
           test "$count" = "1"
       - name: Database interruption and recovery
+        if: always() && !cancelled() && (steps.storm.outcome == 'success' || steps.storm.outcome == 'failure')
         run: |
           docker compose -f tests/certification/docker-compose.yml stop db
           sleep 10

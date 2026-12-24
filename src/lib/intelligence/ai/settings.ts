@@ -161,6 +161,22 @@ export async function updateAiSettings(
     const savedValues = {
       ...values,
       backgroundEmbeddingBudgetPercent: allocation,
+      // An omitted flag is not consent to store messages or a request to purge
+      // existing history. Only an explicit edit may change the saved policy.
+      squireHistoryEnabled:
+        typeof input === 'object' &&
+        input !== null &&
+        'squireHistoryEnabled' in input &&
+        input.squireHistoryEnabled !== undefined
+          ? values.squireHistoryEnabled
+          : previous.squireHistoryEnabled,
+      squireHistoryRetentionDays:
+        typeof input === 'object' &&
+        input !== null &&
+        'squireHistoryRetentionDays' in input &&
+        input.squireHistoryRetentionDays !== undefined
+          ? values.squireHistoryRetentionDays
+          : previous.squireHistoryRetentionDays,
       // Same for the extended-actions switch: omitted means "keep what is saved".
       squireExtendedActions: values.squireExtendedActions ?? previous.squireExtendedActions,
       // Clients that predate the surface switches do not send them; keep what was saved.

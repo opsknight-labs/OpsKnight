@@ -6,7 +6,6 @@ import { createV2Credential, invokeV2 } from '../helpers/api-v2';
 import {
   resetDatabase,
   testPrisma as db,
-  createTestUser,
   createTestTeam,
   createTestService,
 } from '../helpers/test-db';
@@ -84,6 +83,39 @@ async function fixture() {
     path: `/runbooks/executions/${execution.id}`,
   };
 }
+async function reviewedFixture() {
+  const f = await fixture();
+  const credential = await createV2Credential(scopes, 'RESPONDER');
+  const team = await createTestTeam('Runbook reviewers');
+  const service = await createTestService('Reviewed service', team.id);
+  const execution = await db.runbookExecution.update({
+    where: { id: f.execution.id },
+    data: { serviceId: service.id },
+  });
+  await db.teamMember.create({ data: { teamId: team.id, userId: credential.user.id } });
+  return { ...f, execution, credential };
+}
+
+it('denies the execution starter approval even with the correct scope and plan', async () => {
+  const f = await fixture();
+  const response = await invokeV2(
+    approve,
+    f.credential.token,
+    'POST',
+    `${f.path}/steps/${f.step.id}/approve`,
+    f.params,
+    { planDigest: f.planDigest },
+    { 'Idempotency-Key': 'self-review' }
+  );
+  expect(response.status).toBe(403);
+  expect(
+    await db.runbookExecutionStep.findUniqueOrThrow({ where: { id: f.step.id } })
+  ).toMatchObject({
+    status: 'WAITING_APPROVAL',
+    approvedById: null,
+  });
+});
+
 it('exposes a redacted review only to explicitly scoped approvers', async () => {
   const f = await fixture();
   const response = await invokeV2(steps, f.credential.token, 'GET', `${f.path}/steps`, {
@@ -109,7 +141,7 @@ it('exposes a redacted review only to explicitly scoped approvers', async () => 
     ).toBe(200);
 });
 it('approves once, binds retry to the plan and attributes the canonical audit', async () => {
-  const f = await fixture();
+  const f = await reviewedFixture();
   const headers = { 'Idempotency-Key': 'review-once' };
   const call = (planDigest = f.planDigest) =>
     invokeV2(
@@ -163,7 +195,7 @@ it('rejects the reviewed step and queues parent cancellation without approving i
   );
 });
 it('denies ordinary executor scopes, foreign step IDs and changed plans before side effects', async () => {
-  const f = await fixture();
+  const f = await reviewedFixture();
   const executor = await createV2Credential(['runbooks:read', 'runbooks:execute'], 'RESPONDER');
   const path = `${f.path}/steps/${f.step.id}/approve`;
   expect(
@@ -205,7 +237,7 @@ it('denies ordinary executor scopes, foreign step IDs and changed plans before s
   expect(await db.auditLog.count({ where: { action: 'runbook.execution.step.approved' } })).toBe(0);
 });
 it('reauthorizes cached decisions after ownership changes', async () => {
-  const f = await fixture();
+  const f = await reviewedFixture();
   const request = () =>
     invokeV2(
       approve,
@@ -217,10 +249,10 @@ it('reauthorizes cached decisions after ownership changes', async () => {
       { 'Idempotency-Key': 'ownership-replay' }
     );
   expect((await request()).status).toBe(202);
-  const other = await createTestUser({ role: 'RESPONDER' });
-  await db.runbookExecution.update({
-    where: { id: f.execution.id },
-    data: { triggeredByUserId: other.id },
+  const team = await createTestTeam('New service owners');
+  await db.service.update({
+    where: { id: f.execution.serviceId! },
+    data: { teamId: team.id },
   });
   expect((await request()).status).toBe(404);
 });
@@ -297,7 +329,7 @@ it.each(['USER', 'AUDITOR'] as const)(
   }
 );
 it('permits only one of concurrent approve and reject decisions for the same waiting step', async () => {
-  const f = await fixture();
+  const f = await reviewedFixture();
   const results = await Promise.all([
     invokeV2(
       approve,
@@ -385,7 +417,7 @@ it('rolls back rejection, cancellation, queued work and retry receipt if the can
   expect((await call()).status).toBe(202);
 });
 it('requires retry keys and rechecks revoked approval scope before cached success', async () => {
-  const f = await fixture();
+  const f = await reviewedFixture();
   const path = `${f.path}/steps/${f.step.id}/approve`;
   expect(
     (
@@ -499,7 +531,7 @@ it('redacts credential evidence, bounds response output and never exposes leases
 });
 
 it('rejects a formerly reviewed digest when execution inputs change', async () => {
-  const f = await fixture();
+  const f = await reviewedFixture();
   await db.runbookExecution.update({
     where: { id: f.execution.id },
     data: { inputValues: { environment: 'changed' } },

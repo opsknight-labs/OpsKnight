@@ -60,7 +60,7 @@ const touchDraft = async (s: State) => {
   });
 };
 
-/** An execution waiting on one approval step, started by the MCP requester. */
+/** An execution waiting on one approval step, started by the MCP requester unless another owner is specified. */
 async function waitingExecution(f: Fixture, triggeredByUserId = f.user.id) {
   const r = await publishedRunbook(f);
   const version = await db.runbookVersion.findUniqueOrThrow({ where: { id: r.versionId } });
@@ -95,6 +95,11 @@ async function waitingExecution(f: Fixture, triggeredByUserId = f.user.id) {
     planDigest: resolvedPlanDigest(step, execution),
   };
 }
+async function independentlyStartedExecution(f: Fixture) {
+  const owner = await createTestUser({ role: 'RESPONDER' });
+  return waitingExecution(f, owner.id);
+}
+
 const execution = (s: State) =>
   db.runbookExecution.findUniqueOrThrow({ where: { id: s.executionId } });
 const step = (s: State) => db.runbookExecutionStep.findUniqueOrThrow({ where: { id: s.stepId } });
@@ -186,7 +191,7 @@ const scenarios: Scenario[] = [
   {
     name: 'approve runbook execution step',
     operationId: 'approveRunbookExecutionStep',
-    setup: async f => waitingExecution(f),
+    setup: independentlyStartedExecution,
     input: async (_f, s) => ({
       args: { path: { id: s.executionId, stepId: s.stepId }, body: { planDigest: s.planDigest } },
     }),
@@ -411,7 +416,7 @@ describe('runbook approval batch-wide', () => {
     '%s: binds the reviewed plan digest and refuses a changed plan',
     async operationId => {
       const f = await fixture();
-      const s = await waitingExecution(f);
+      const s = await independentlyStartedExecution(f);
       const prepared = await approved(f, operationId, {
         path: { id: s.executionId, stepId: s.stepId },
         body: {
@@ -500,9 +505,21 @@ describe('step decisions keep native separation and control rules', () => {
     expect(await step(s)).toMatchObject({ status: 'WAITING_APPROVAL', approvedAt: null });
   });
 
+  it('refuses native self-approval even after an independent MCP review', async () => {
+    const f = await fixture();
+    const s = await waitingExecution(f, f.user.id);
+    const prepared = await approved(f, 'approveRunbookExecutionStep', {
+      path: { id: s.executionId, stepId: s.stepId },
+      body: { planDigest: s.planDigest },
+    });
+    await expect(commit(f, prepared)).rejects.toThrow('MCP_DOMAIN_REJECTED');
+    expect(await step(s)).toMatchObject({ status: 'WAITING_APPROVAL', approvedAt: null });
+    expect((await execution(s)).status).toBe('WAITING_APPROVAL');
+  });
+
   it('attributes the native step approval to the requester, not the MCP reviewer', async () => {
     const f = await fixture();
-    const s = await waitingExecution(f);
+    const s = await independentlyStartedExecution(f);
     const prepared = await approved(f, 'approveRunbookExecutionStep', {
       path: { id: s.executionId, stepId: s.stepId },
       body: { planDigest: s.planDigest },

@@ -123,9 +123,12 @@ test('enterprise console and independent hardware recovery work in a real browse
       .first()
       .click();
     await page.getByRole('textbox', { name: 'Emergency identity name', exact: true }).fill(name);
-    await page
-      .getByRole('checkbox', { name: /custody independent of the other emergency identity/ })
-      .check();
+    const custody = page.getByRole('checkbox', {
+      name: /custody independent of the other emergency identity/,
+    });
+    await expect(custody).toBeEnabled();
+    await custody.press('Space');
+    await expect(custody).toBeChecked();
     await page
       .getByRole('combobox', { name: 'Recovery method', exact: true })
       .selectOption('WEBAUTHN');
@@ -484,9 +487,12 @@ test('independent password recovery, one-time secret and rotation work across br
     await page
       .getByRole('combobox', { name: 'Recovery method', exact: true })
       .selectOption('PASSWORD');
-    await page
-      .getByRole('checkbox', { name: /custody independent of the other emergency identity/ })
-      .check();
+    const custody = page.getByRole('checkbox', {
+      name: /custody independent of the other emergency identity/,
+    });
+    await expect(custody).toBeEnabled();
+    await custody.press('Space');
+    await expect(custody).toBeChecked();
     const createdResponse = page.waitForResponse(
       response =>
         response.url().endsWith('/api/auth/control') && response.request().method() === 'POST'
