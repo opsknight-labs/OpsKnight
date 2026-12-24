@@ -106,12 +106,13 @@ function getJiraWebhookDeliveryId(
  * 4. ?token=<token> query parameter
  */
 export function extractWebhookProvidedSecret(request: NextRequest): string | null {
-  return (
+  const headerSecret =
     request.headers.get('x-jira-webhook-secret') ??
-    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ??
-    request.nextUrl.searchParams.get('secret') ??
-    request.nextUrl.searchParams.get('token') ??
-    null
+    request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (headerSecret) return headerSecret;
+  if (process.env.DISABLE_QUERY_PARAM_CREDENTIALS === 'true') return null;
+  return (
+    request.nextUrl.searchParams.get('secret') ?? request.nextUrl.searchParams.get('token') ?? null
   );
 }
 

@@ -181,5 +181,15 @@ describe('Signature Verification', () => {
       const result = verifyWebhookSignature('generic', testPayload, headers, testSecret);
       expect(result.valid).toBe(true);
     });
+
+    it('should reject stale timestamp headers when supplied on signed webhooks', () => {
+      const signature = generateHmacSignature(testPayload, testSecret);
+      headers['x-signature'] = signature;
+      headers['x-opsknight-timestamp'] = String(Math.floor(Date.now() / 1000) - 600);
+
+      const result = verifyWebhookSignature('generic', testPayload, headers, testSecret);
+      expect(result.valid).toBe(false);
+      expect(result.error).toBe('EXPIRED_TIMESTAMP');
+    });
   });
 });

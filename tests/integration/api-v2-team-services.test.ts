@@ -23,7 +23,7 @@ async function fixture() {
   const team = await db.team.create({
     data: { name: 'Destination', members: { create: { userId: owner.user.id, role: 'OWNER' } } },
   });
-  const service = await db.service.create({ data: { name: 'Managed service' } });
+  const service = await db.service.create({ data: { name: 'Managed service', teamId: team.id } });
   return { admin, owner, team, service };
 }
 const send = (token: string, teamId: string, serviceId: string, revision: number, key: string) =>
@@ -37,9 +37,10 @@ const send = (token: string, teamId: string, serviceId: string, revision: number
     { 'If-Match': `"${revision}"`, 'Idempotency-Key': key }
   );
 it('concurrent same-key assignment writes once and preserves canonical audit attribution', async () => {
-  const { owner, team, service } = await fixture();
+  const { admin, team } = await fixture();
+  const service = await db.service.create({ data: { name: 'Unassigned managed service' } });
   const responses = await Promise.all(
-    [1, 2, 3].map(() => send(owner.token, team.id, service.id, service.revision, 'claim'))
+    [1, 2, 3].map(() => send(admin.token, team.id, service.id, service.revision, 'claim'))
   );
   expect(responses.map(response => response.status)).toEqual([200, 200, 200]);
   const current = await db.service.findUniqueOrThrow({ where: { id: service.id } });
@@ -48,10 +49,10 @@ it('concurrent same-key assignment writes once and preserves canonical audit att
   expect(audits).toHaveLength(1);
   expect(audits[0]).toMatchObject({
     entityId: team.id,
-    actorId: owner.user.id,
+    actorId: admin.user.id,
     details: expect.objectContaining({
       source: 'API',
-      metadata: expect.objectContaining({ apiClientId: owner.key.id }),
+      metadata: expect.objectContaining({ apiClientId: admin.key.id }),
     }),
   });
 });
@@ -90,29 +91,25 @@ it('an administrator by access grant can move a service from another team', asyn
     teamId: team.id,
   });
 });
-it('conflicting owners cannot both claim an unassigned service', async () => {
-  const { owner, team, service } = await fixture();
-  const second = await createV2Credential(['teams:write'], 'USER');
-  const other = await db.team.create({
-    data: {
-      name: 'Concurrent destination',
-      members: { create: { userId: second.user.id, role: 'OWNER' } },
-    },
-  });
-  const responses = await Promise.all([
-    send(owner.token, team.id, service.id, service.revision, 'first'),
-    send(second.token, other.id, service.id, service.revision, 'second'),
-  ]);
-  expect(responses.filter(response => response.status === 200)).toHaveLength(1);
-  expect(responses.filter(response => [403, 412].includes(response.status))).toHaveLength(1);
-  expect(await db.auditLog.count({ where: { action: 'team.services_assigned' } })).toBe(1);
-  expect([team.id, other.id]).toContain(
-    (await db.service.findUniqueOrThrow({ where: { id: service.id } })).teamId
-  );
+it('non-admin team owners cannot claim an unassigned service', async () => {
+  const { owner, admin, team } = await fixture();
+  const unassigned = await db.service.create({ data: { name: 'Unassigned service' } });
+  expect(
+    (await send(owner.token, team.id, unassigned.id, unassigned.revision, 'claim-unassigned'))
+      .status
+  ).toBe(403);
+  await expect(
+    assignTeamServices(team.id, { serviceIds: [unassigned.id] }, owner.user)
+  ).rejects.toMatchObject({ code: 'AUTHORIZATION_DENIED' });
+  expect((await db.service.findUniqueOrThrow({ where: { id: unassigned.id } })).teamId).toBeNull();
+  expect(
+    (await send(admin.token, team.id, unassigned.id, unassigned.revision, 'admin-assign')).status
+  ).toBe(200);
 });
 it('no-op assignments preserve revisions; stale Service revisions and wildcard preconditions are rejected', async () => {
-  const { owner, team, service } = await fixture();
-  const first = await send(owner.token, team.id, service.id, service.revision, 'first');
+  const { admin, owner, team } = await fixture();
+  const service = await db.service.create({ data: { name: 'Revision check service' } });
+  const first = await send(admin.token, team.id, service.id, service.revision, 'first');
   expect(first.status).toBe(200);
   const body = (await first.json()).data;
   const noOp = await send(owner.token, team.id, service.id, body.revision, 'no-op');
@@ -148,11 +145,12 @@ it('replay fails after a service moves outside the team owner authority', async 
   );
 });
 it('UI bulk assignment is atomic, bounded and uses the same canonical service command', async () => {
-  const { owner, team, service } = await fixture();
-  identity.id = owner.user.id;
+  const { admin, owner, team } = await fixture();
+  identity.id = admin.user.id;
+  const first = await db.service.create({ data: { name: 'First unassigned service' } });
   const second = await db.service.create({ data: { name: 'Second service' } });
-  expect(await assignServicesToTeam(team.id, [service.id, second.id])).toEqual({ success: true });
-  expect(await db.service.count({ where: { teamId: team.id } })).toBe(2);
+  expect(await assignServicesToTeam(team.id, [first.id, second.id])).toEqual({ success: true });
+  expect(await db.service.count({ where: { teamId: team.id } })).toBe(3);
   expect(await db.auditLog.count({ where: { action: 'team.services_assigned' } })).toBe(1);
   const unassigned = await db.service.create({ data: { name: 'Rollback service' } });
   const other = await db.team.create({ data: { name: 'Foreign team' } });
@@ -160,13 +158,13 @@ it('UI bulk assignment is atomic, bounded and uses the same canonical service co
   expect(await assignServicesToTeam(team.id, [unassigned.id, foreign.id])).toHaveProperty('error');
   expect((await db.service.findUniqueOrThrow({ where: { id: unassigned.id } })).teamId).toBeNull();
   await expect(
-    assignTeamServices(team.id, { serviceIds: Array(101).fill(service.id) }, owner.user)
+    assignTeamServices(team.id, { serviceIds: Array(101).fill(first.id) }, owner.user)
   ).rejects.toThrow();
 });
 it('service lists are bounded, team-authorized and reject another team cursor', async () => {
-  const { owner, admin, team, service } = await fixture();
-  const second = await db.service.create({ data: { name: 'Second page' } });
-  await assignTeamServices(team.id, { serviceIds: [service.id, second.id] }, owner.user);
+  const { owner, admin, team } = await fixture();
+  const second = await db.service.create({ data: { name: 'Second page', teamId: team.id } });
+  expect(second.teamId).toBe(team.id);
   const response = await invokeV2(list, owner.token, 'GET', `/teams/${team.id}/services?limit=1`, {
     id: team.id,
   });
@@ -193,11 +191,12 @@ it('service lists are bounded, team-authorized and reject another team cursor', 
   ).toBe(400);
 });
 it('assignment rolls back with an outer transaction', async () => {
-  const { owner, team, service } = await fixture();
+  const { admin, team } = await fixture();
+  const service = await db.service.create({ data: { name: 'Rollback unassigned' } });
   await expect(
     db.$transaction(
       async tx => {
-        await assignTeamServices(team.id, { serviceIds: [service.id] }, owner.user, { client: tx });
+        await assignTeamServices(team.id, { serviceIds: [service.id] }, admin.user, { client: tx });
         throw new Error('rollback');
       },
       { isolationLevel: 'Serializable' }

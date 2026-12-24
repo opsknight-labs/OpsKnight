@@ -217,6 +217,16 @@ describe('validateProductionEnv', () => {
     );
   });
 
+  it('rejects the Docker Swarm example NEXTAUTH_SECRET placeholder', () => {
+    Object.assign(process.env, validProductionEnv, {
+      NEXTAUTH_SECRET: 'change_this_to_a_random_secret_in_production_min_32_chars',
+    });
+
+    expect(() => validateProductionEnv()).toThrow(
+      /NEXTAUTH_SECRET uses a known default placeholder/
+    );
+  });
+
   it('rejects the API_KEY_SECRET placeholder shipped in env.example', () => {
     Object.assign(process.env, validProductionEnv, {
       API_KEY_SECRET: 'changeme_to_a_different_secure_random_string',

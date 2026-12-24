@@ -27,7 +27,7 @@
 
 ## 2. Tech Stack & Architecture
 
-- **Framework**: Next.js 15 with App Router (`src/app/`).
+- **Framework**: Next.js 16 with App Router (`src/app/`).
   - Use React Server Components (RSC) by default for data fetching and layout composition.
   - Mark client-interactive components explicitly with `'use client';`.
   - Use Server Actions (`'use server';`) in dedicated `actions.ts` files for state-mutating operations.

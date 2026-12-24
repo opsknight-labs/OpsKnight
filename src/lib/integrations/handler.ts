@@ -180,7 +180,24 @@ export function createIntegrationHandler<T>(
         'x-vercel-signature': req.headers.get('x-vercel-signature'),
         'x-signature': req.headers.get('x-signature'),
         'x-webhook-signature': req.headers.get('x-webhook-signature'),
+        'x-opsknight-timestamp': req.headers.get('x-opsknight-timestamp'),
+        'x-webhook-timestamp': req.headers.get('x-webhook-timestamp'),
+        'x-signature-timestamp': req.headers.get('x-signature-timestamp'),
       };
+
+      const requireSignatures = process.env.INTEGRATION_REQUIRE_SIGNATURES === 'true';
+      if (
+        VERIFY_SIGNATURES &&
+        !options.skipSignatureVerification &&
+        requireSignatures &&
+        !integration.signatureSecret
+      ) {
+        logger.warn('integration.signature_secret_required', {
+          integrationId,
+          provider: options.signatureProvider || 'generic',
+        });
+        throw IntegrationErrors.missingSignature('Webhook signature verification is required');
+      }
 
       if (VERIFY_SIGNATURES && !options.skipSignatureVerification && integration.signatureSecret) {
         const provider = options.signatureProvider || 'generic';

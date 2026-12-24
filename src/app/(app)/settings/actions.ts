@@ -892,6 +892,13 @@ export async function issueServiceAccountTokenAction(
     if (scopes.length === 0) {
       return { error: 'At least one scope must be selected.' };
     }
+    // Service account tokens outlive temporary admin grants, so only permanent admins may mint them.
+    if (user.baseRole !== 'ADMIN') {
+      return {
+        error:
+          'Only an assigned administrator can issue service account tokens. Temporary admin access cannot do this.',
+      };
+    }
     // A token for an ADMIN service account is an admin credential: same rule as creating the account.
     const account = await prisma.user.findUnique({
       where: { id: serviceAccountId },

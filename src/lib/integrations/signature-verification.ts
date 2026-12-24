@@ -232,6 +232,15 @@ export type SignatureVerificationResult = {
   error?: 'MISSING_SIGNATURE' | 'INVALID_SIGNATURE' | 'EXPIRED_TIMESTAMP' | 'MISSING_SECRET';
 };
 
+function hasValidOptionalTimestamp(headers: Record<string, string | null>): boolean {
+  const timestamp =
+    headers['x-opsknight-timestamp'] ||
+    headers['x-webhook-timestamp'] ||
+    headers['x-signature-timestamp'];
+  if (!timestamp) return true;
+  return isTimestampValid(timestamp);
+}
+
 /**
  * Unified signature verification for any provider
  */
@@ -249,6 +258,7 @@ export function verifyWebhookSignature(
     case 'github': {
       const sig = headers['x-hub-signature-256'];
       if (!sig) return { valid: false, error: 'MISSING_SIGNATURE' };
+      if (!hasValidOptionalTimestamp(headers)) return { valid: false, error: 'EXPIRED_TIMESTAMP' };
       return { valid: verifyGitHubSignature(payload, sig, secret) };
     }
 
@@ -261,6 +271,7 @@ export function verifyWebhookSignature(
     case 'sentry': {
       const sig = headers['sentry-hook-signature'];
       if (!sig) return { valid: false, error: 'MISSING_SIGNATURE' };
+      if (!hasValidOptionalTimestamp(headers)) return { valid: false, error: 'EXPIRED_TIMESTAMP' };
       return { valid: verifySentrySignature(payload, sig, secret) };
     }
 
@@ -277,12 +288,14 @@ export function verifyWebhookSignature(
     case 'grafana': {
       const sig = headers['x-grafana-signature'];
       if (!sig) return { valid: false, error: 'MISSING_SIGNATURE' };
+      if (!hasValidOptionalTimestamp(headers)) return { valid: false, error: 'EXPIRED_TIMESTAMP' };
       return { valid: verifyGrafanaSignature(payload, sig, secret) };
     }
 
     case 'vercel': {
       const sig = headers['x-vercel-signature'];
       if (!sig) return { valid: false, error: 'MISSING_SIGNATURE' };
+      if (!hasValidOptionalTimestamp(headers)) return { valid: false, error: 'EXPIRED_TIMESTAMP' };
       return { valid: verifyVercelSignature(payload, sig, secret) };
     }
 
@@ -292,8 +305,14 @@ export function verifyWebhookSignature(
       const sig = headers['x-signature'] || headers['x-webhook-signature'];
       // Bitbucket Cloud signs with X-Hub-Signature: sha256=<hex HMAC-SHA256>.
       const hubSig = headers['x-hub-signature'];
-      if (!sig && hubSig) return { valid: verifyGitHubSignature(payload, hubSig, secret) };
+      if (!sig && hubSig) {
+        if (!hasValidOptionalTimestamp(headers)) {
+          return { valid: false, error: 'EXPIRED_TIMESTAMP' };
+        }
+        return { valid: verifyGitHubSignature(payload, hubSig, secret) };
+      }
       if (!sig) return { valid: false, error: 'MISSING_SIGNATURE' };
+      if (!hasValidOptionalTimestamp(headers)) return { valid: false, error: 'EXPIRED_TIMESTAMP' };
       return { valid: verifyHmacSignature(payload, sig, secret) };
     }
   }

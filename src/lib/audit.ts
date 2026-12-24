@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import type { AuditEntityType, Prisma } from '@prisma/client';
 import prisma from './prisma';
 import { sanitizeAuditContext } from './logger';
@@ -59,6 +60,18 @@ function jsonValue(value: AuditDetails | null | undefined): Prisma.InputJsonValu
     : (sanitizeAuditContext(value) as Prisma.InputJsonValue);
 }
 
+function auditIntegrityHash(payload: Record<string, unknown>): string {
+  const canonical = JSON.stringify(payload, (_key, value: unknown) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))
+      );
+    }
+    return value;
+  });
+  return crypto.createHash('sha256').update(canonical).digest('hex');
+}
+
 /** Writes one versioned audit event through the supplied transaction or Prisma client. */
 export async function emitAuditEvent(
   input: AuditEventInput,
@@ -81,6 +94,25 @@ export async function emitAuditEvent(
   const targetEmail = input.targetEmail?.toLowerCase().trim() || null;
   const ip = input.ip || null;
 
+  const detailsBase = {
+    contractVersion: 1,
+    source: input.source,
+    requestId: correlationId,
+    occurredAt: occurredAt.toISOString(),
+    actor: {
+      type: input.actor?.type ?? 'SYSTEM',
+      id: input.actor?.id ?? null,
+      email: resolvedEmail,
+      name: resolvedName,
+    },
+    target: { type: input.target.type, id: input.target.id ?? null },
+    oldValue: jsonValue(input.oldValue),
+    newValue: jsonValue(input.newValue),
+    metadata: jsonValue(input.metadata),
+    ...(targetEmail ? { targetEmail } : {}),
+    ...(ip ? { ip } : {}),
+  };
+
   await client.auditLog.create({
     data: {
       action: input.action,
@@ -93,22 +125,8 @@ export async function emitAuditEvent(
       ip,
       channel: internalV2Channel() ?? null,
       details: {
-        contractVersion: 1,
-        source: input.source,
-        requestId: correlationId,
-        occurredAt: occurredAt.toISOString(),
-        actor: {
-          type: input.actor?.type ?? 'SYSTEM',
-          id: input.actor?.id ?? null,
-          email: resolvedEmail,
-          name: resolvedName,
-        },
-        target: { type: input.target.type, id: input.target.id ?? null },
-        oldValue: jsonValue(input.oldValue),
-        newValue: jsonValue(input.newValue),
-        metadata: jsonValue(input.metadata),
-        ...(targetEmail ? { targetEmail } : {}),
-        ...(ip ? { ip } : {}),
+        ...detailsBase,
+        integrityHash: auditIntegrityHash({ action: input.action, ...detailsBase }),
       },
     },
   });
@@ -126,6 +144,19 @@ export async function emitSystemAuditEvents(
     if (!Number.isFinite(occurredAt.getTime())) throw new RangeError('Invalid audit timestamp.');
     const targetEmail = input.targetEmail?.toLowerCase().trim() || null;
     const ip = input.ip || null;
+    const detailsBase = {
+      contractVersion: 1,
+      source: input.source,
+      requestId: resolveRequestId(input.requestId),
+      occurredAt: occurredAt.toISOString(),
+      actor: { type: 'SYSTEM', id: null, email: null, name: null },
+      target: { type: input.target.type, id: input.target.id ?? null },
+      oldValue: jsonValue(input.oldValue),
+      newValue: jsonValue(input.newValue),
+      metadata: jsonValue(input.metadata),
+      ...(targetEmail ? { targetEmail } : {}),
+      ...(ip ? { ip } : {}),
+    };
     return {
       action: input.action,
       entityType: input.target.type,
@@ -136,17 +167,8 @@ export async function emitSystemAuditEvents(
       targetEmail,
       ip,
       details: {
-        contractVersion: 1,
-        source: input.source,
-        requestId: resolveRequestId(input.requestId),
-        occurredAt: occurredAt.toISOString(),
-        actor: { type: 'SYSTEM', id: null, email: null, name: null },
-        target: { type: input.target.type, id: input.target.id ?? null },
-        oldValue: jsonValue(input.oldValue),
-        newValue: jsonValue(input.newValue),
-        metadata: jsonValue(input.metadata),
-        ...(targetEmail ? { targetEmail } : {}),
-        ...(ip ? { ip } : {}),
+        ...detailsBase,
+        integrityHash: auditIntegrityHash({ action: input.action, ...detailsBase }),
       },
     };
   });

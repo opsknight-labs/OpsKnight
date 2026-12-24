@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import prisma from '@/lib/prisma';
 import { APP_VERSION, DEPLOYMENT_ID } from '@/lib/version';
 import { getJobWorkerStatus } from '@/lib/job-worker';
@@ -17,6 +18,44 @@ import v8 from 'v8';
 // deciding whether the application build changed across an HA replica set.
 const SERVER_INSTANCE_ID = Date.now().toString();
 
+type CachedReadinessPayload = {
+  expiresAt: number;
+  checks: Record<
+    string,
+    {
+      status: 'healthy' | 'unhealthy' | 'disabled' | 'degraded';
+      latency?: number;
+      error?: string;
+      expected?: boolean;
+    }
+  >;
+  overallStatus: 'healthy' | 'degraded' | 'unhealthy';
+  statusCode: number;
+};
+
+let readinessCache: CachedReadinessPayload | null = null;
+
+function isAuthorizedDiagnosticsCaller(request: NextRequest): boolean {
+  const configuredToken = process.env.PROMETHEUS_SCRAPE_TOKEN?.trim();
+  if (!configuredToken) return false;
+  const authHeader = request.headers.get('authorization')?.trim() ?? '';
+  if (!/^Bearer\s+/i.test(authHeader)) return false;
+  const provided = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(configuredToken, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function getReadinessCacheTtlMs(): number {
+  const raw = process.env.HEALTH_READINESS_CACHE_MS;
+  if (raw !== undefined && raw.trim() !== '') {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+  }
+  return process.env.NODE_ENV === 'test' ? 0 : 3_000;
+}
+
 /**
  * Health check endpoint
  * Returns the health status of the application and its dependencies
@@ -25,6 +64,39 @@ const SERVER_INSTANCE_ID = Date.now().toString();
  */
 export async function GET(request: NextRequest) {
   const mode = request.nextUrl.searchParams.get('mode') || 'liveness';
+  const showDiagnostics = isAuthorizedDiagnosticsCaller(request);
+  const cacheTtlMs = mode === 'readiness' ? getReadinessCacheTtlMs() : 0;
+
+  if (
+    mode === 'readiness' &&
+    cacheTtlMs > 0 &&
+    readinessCache &&
+    Date.now() < readinessCache.expiresAt
+  ) {
+    const cachedBody = {
+      status: readinessCache.overallStatus,
+      mode,
+      timestamp: new Date().toISOString(),
+      checks: readinessCache.checks,
+      ...(showDiagnostics
+        ? {
+            uptime: Math.round(process.uptime()),
+            version: APP_VERSION,
+            deploymentId: DEPLOYMENT_ID,
+            environment: process.env.NODE_ENV || 'development',
+            instanceId: SERVER_INSTANCE_ID,
+          }
+        : {}),
+    };
+    const cachedHeaders = new Headers();
+    cachedHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    cachedHeaders.set('Pragma', 'no-cache');
+    cachedHeaders.set('Expires', '0');
+    return NextResponse.json(cachedBody, {
+      status: readinessCache.statusCode,
+      headers: cachedHeaders,
+    });
+  }
   const responsibilities =
     mode === 'readiness' ? getRuntimeResponsibilities(getOpsKnightProcessRole()) : null;
   const ingestionRequired = shouldRunIngestionConsumer(getOpsKnightProcessRole());
@@ -235,18 +307,6 @@ export async function GET(request: NextRequest) {
         ? 'healthy'
         : 'degraded';
 
-  const response = {
-    status: overallStatus,
-    mode,
-    timestamp: new Date().toISOString(),
-    checks,
-    uptime: Math.round(process.uptime()),
-    version: APP_VERSION,
-    deploymentId: DEPLOYMENT_ID,
-    environment: process.env.NODE_ENV || 'development',
-    instanceId: SERVER_INSTANCE_ID,
-  };
-
   const statusCode =
     mode === 'readiness'
       ? overallStatus === 'healthy'
@@ -255,6 +315,31 @@ export async function GET(request: NextRequest) {
           ? 200
           : 503
       : 200;
+
+  if (mode === 'readiness' && cacheTtlMs > 0) {
+    readinessCache = {
+      expiresAt: Date.now() + cacheTtlMs,
+      checks,
+      overallStatus,
+      statusCode,
+    };
+  }
+
+  const response = {
+    status: overallStatus,
+    mode,
+    timestamp: new Date().toISOString(),
+    checks,
+    ...(showDiagnostics
+      ? {
+          uptime: Math.round(process.uptime()),
+          version: APP_VERSION,
+          deploymentId: DEPLOYMENT_ID,
+          environment: process.env.NODE_ENV || 'development',
+          instanceId: SERVER_INSTANCE_ID,
+        }
+      : {}),
+  };
 
   const headers = new Headers();
   headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
