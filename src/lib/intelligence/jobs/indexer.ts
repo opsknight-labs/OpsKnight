@@ -85,20 +85,6 @@ export async function indexIncident(
     return 'indexed';
   }
 
-  // Establish the derived parent before writing alert fingerprints. Everything is in the same
-  // transaction, so neither a partial alert index nor this placeholder survives a failed pass.
-  if (!previous)
-    await tx.incidentFingerprint.create({
-      data: {
-        incidentId,
-        serviceId: incident.serviceId,
-        incidentCreatedAt: incident.createdAt,
-        template: '',
-        tokens: [],
-        labels: {},
-        engineVersion: INTELLIGENCE_ENGINE_VERSION,
-      },
-    });
   const alertInputs = await indexAlertInputs(tx, incident, previous, { force: options.force });
   if (alertInputs.partial) {
     // Save the bootstrap progress and the title-derived text, but no analysis hash: nothing is chained
