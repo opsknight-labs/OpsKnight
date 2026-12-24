@@ -53,9 +53,9 @@ test.beforeAll(async () => {
   incidentId = incident.id;
 });
 test.afterAll(async () => prisma.$disconnect());
-async function login(page: Page) {
+async function login(page: Page, email = EMAIL) {
   await page.goto('/login');
-  await page.locator('input[type="email"]').fill(EMAIL);
+  await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();
   await expect(page).not.toHaveURL(/\/login/);
@@ -574,7 +574,19 @@ test('publish, attach, target, trigger, incident suggestion, exact approval and 
     where: { id: execution.id },
     data: { status: 'WAITING_APPROVAL' },
   });
-  await page.reload();
+  // The operator who requested the execution cannot authorize their own step.
+  const reviewer = await prisma.user.create({
+    data: {
+      email: `runbook-reviewer-${crypto.randomUUID()}@example.invalid`,
+      name: 'Runbook UI Reviewer',
+      role: 'ADMIN',
+      status: 'ACTIVE',
+      passwordHash: await bcrypt.hash(PASSWORD, 12),
+    },
+  });
+  await page.context().clearCookies();
+  await login(page, reviewer.email);
+  await page.goto(`/incidents/${incident.id}`);
   await page.getByRole('tab', { name: /^Runbooks/ }).click();
   await expect(
     page.getByText('ui-fixture.service', { exact: true }).filter({ visible: true }).first()
@@ -592,6 +604,9 @@ test('publish, attach, target, trigger, incident suggestion, exact approval and 
           .approvedPlanDigest
     )
     .not.toBeNull();
+  expect(
+    (await prisma.runbookExecutionStep.findUniqueOrThrow({ where: { id: step.id } })).approvedById
+  ).toBe(reviewer.id);
   await expect(page.getByRole('alertdialog')).not.toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Approve exact plan', exact: true })

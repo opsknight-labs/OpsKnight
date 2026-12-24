@@ -93,6 +93,7 @@ test('UI and REST share team membership, lead, revision and session-revocation o
     const roleButton = row().getByRole('button', { name: /^admin$/i });
     const notificationSwitch = row().getByRole('switch');
     await expect(roleButton).toBeVisible();
+    await notificationSwitch.evaluate(element => element.scrollIntoView({ block: 'center' }));
     await notificationSwitch.click();
     await expect.poll(async () => (await membership())?.receiveTeamNotifications).toBe(false);
     await expect(notificationSwitch).not.toBeChecked();
