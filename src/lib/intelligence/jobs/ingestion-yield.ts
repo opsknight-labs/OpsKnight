@@ -38,6 +38,8 @@ export interface IngestionYieldOptions {
   backoffFloorMs: number;
 }
 
+export const HIGH_INGESTION_PRESSURE = 12;
+
 export const INGESTION_YIELD_DEFAULTS: IngestionYieldOptions = {
   enterLoad: 1,
   enterInFlight: 2,
@@ -131,7 +133,7 @@ export class IngestionYield {
     // Busy cycles can hit the ordinary one-second cap before the lower duty
     // takes effect. Allow longer pauses only during sustained or concurrent bursts.
     const pressure = Math.max(this.source().inFlight, this.load);
-    const burst = pressure >= 12;
+    const burst = pressure >= HIGH_INGESTION_PRESSURE;
     const share = burst ? duty / 8 : duty;
     const target = Math.min(
       burst ? maxPauseMs : Math.min(1_000, maxPauseMs),

@@ -1,4 +1,5 @@
 import 'server-only';
+import { getPriority, setPriority } from 'node:os';
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fork, type ChildProcess } from 'node:child_process';
@@ -14,7 +15,7 @@ import {
   isNextDevelopment,
 } from '@/lib/prisma-datasource';
 import { getPrismaPoolWaitCount } from '@/lib/prisma-pool-pressure';
-import { INGESTION_YIELD_DEFAULTS } from './ingestion-yield';
+import { HIGH_INGESTION_PRESSURE, INGESTION_YIELD_DEFAULTS } from './ingestion-yield';
 import { type LaneThreadCommand, type LaneThreadReport } from './lane-thread-channel';
 import type { LaneStatus, LaneThreadStatus, LaneTotals } from './runner';
 
@@ -67,7 +68,7 @@ const RESTART_RESET_AFTER_MS = 5 * 60_000;
 const DEFAULT_STOP_TIMEOUT_MS = 30_000;
 const POOL_SAMPLE_MS = 1_000;
 /** Activity updates are coalesced to at most one per this many milliseconds, except a burst start. */
-export const ACTIVITY_SEND_MS = 10;
+export const ACTIVITY_SEND_MS = INGESTION_YIELD_DEFAULTS.sampleMs;
 /** In-flight events at which the lane yields at once (see IngestionYield); reaching it is sent at once. */
 const BURST_IN_FLIGHT = INGESTION_YIELD_DEFAULTS.enterInFlight;
 
@@ -326,7 +327,10 @@ interface ActivitySender {
 function forwardActivity(state: HostState, values: IngestionActivityValues) {
   const sender = state.activity;
   sender.pending = values;
-  if (values[0] >= BURST_IN_FLIGHT && sender.sentInFlight < BURST_IN_FLIGHT)
+  if (
+    (values[0] >= BURST_IN_FLIGHT && sender.sentInFlight < BURST_IN_FLIGHT) ||
+    (values[0] >= HIGH_INGESTION_PRESSURE && sender.sentInFlight < HIGH_INGESTION_PRESSURE)
+  )
     return flushActivity(state);
   if (sender.timer) return;
   const wait = sender.sentAt + ACTIVITY_SEND_MS - performance.now();
@@ -390,6 +394,16 @@ function spawn(state: HostState) {
   } catch (error) {
     failed(state, null, 'Lane thread could not be created', error);
     return;
+  }
+  // Give interactive work CPU priority over the integrated background process.
+  // Never change the parent (pid 0) or raise a lower priority inherited from the host.
+  if (worker.pid && process.platform === 'linux') {
+    try {
+      if (getPriority(worker.pid) < 10) setPriority(worker.pid, 10);
+    } catch {
+      // A restricted container or an already exited child must not prevent supervision.
+      logger.debug('[Intelligence] Could not lower lane process priority');
+    }
   }
   state.worker = worker;
   // A restarted thread keeps what the previous one last reported (its totals are already carried over),
