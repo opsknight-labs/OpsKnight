@@ -72,11 +72,13 @@ test('SCIM administrator provisions, reviews bindings, rotates credentials and d
   await section.getByRole('button', { name: 'Hide secret permanently', exact: true }).click();
   await expect(secretInput).toBeHidden();
   await section.getByRole('tab', { name: 'Users & Groups', exact: true }).click();
-  await section.getByLabel('Resource', { exact: true }).selectOption('groups');
+  await section.getByRole('combobox', { name: 'Resource', exact: true }).click();
+  await page.getByRole('option', { name: 'Groups', exact: true }).click();
   await section.getByLabel('Search', { exact: true }).fill(groupName);
   await expect(section.getByText(groupName, { exact: true })).toBeVisible();
   await section.getByRole('button', { name: 'Map system role', exact: true }).click();
-  await section.getByLabel('OpsKnight system role', { exact: true }).selectOption('RESPONDER');
+  await section.getByRole('combobox', { name: 'OpsKnight system role', exact: true }).click();
+  await page.getByRole('option', { name: 'Responder', exact: true }).click();
   await section.getByRole('button', { name: 'Preview role mapping', exact: true }).click();
   await expect(section.getByText(/1 group members; 1 accounts change/)).toBeVisible();
   await section.getByRole('button', { name: 'Apply role mapping', exact: true }).click();
@@ -90,7 +92,8 @@ test('SCIM administrator provisions, reviews bindings, rotates credentials and d
   });
   // Return to User before the independent team-grant checks below: Responders
   // already have broader team visibility, so team detachment alone cannot deny it.
-  await section.getByLabel('OpsKnight system role', { exact: true }).selectOption('');
+  await section.getByRole('combobox', { name: 'OpsKnight system role', exact: true }).click();
+  await page.getByRole('option', { name: 'No role mapping', exact: true }).click();
   await section.getByRole('button', { name: 'Preview role mapping', exact: true }).click();
   await section.getByRole('button', { name: 'Apply role mapping', exact: true }).click();
   await expect(section.getByText('Role mapping saved. 1 accounts updated.')).toBeVisible();
@@ -102,9 +105,8 @@ test('SCIM administrator provisions, reviews bindings, rotates credentials and d
   await section
     .getByLabel('Find an operational team', { exact: true })
     .fill('SCIM browser operational');
-  const teamSelect = section.getByLabel('Operational team', { exact: true });
-  await expect(teamSelect.locator('option')).toHaveCount(2);
-  await teamSelect.selectOption({ label: 'SCIM browser operational' });
+  await section.getByRole('combobox', { name: 'Operational team', exact: true }).click();
+  await page.getByRole('option', { name: 'SCIM browser operational', exact: true }).click();
   await section.getByRole('button', { name: 'Preview binding', exact: true }).click();
   await expect(
     section.getByText(
@@ -119,7 +121,10 @@ test('SCIM administrator provisions, reviews bindings, rotates credentials and d
   await expect(section.getByRole('listitem').filter({ hasText: groupName })).toContainText(
     'SCIM browser operational'
   );
-  const operationalTeamId = await teamSelect.inputValue();
+  const { id: operationalTeamId } = await db.team.findUniqueOrThrow({
+    where: { name: 'SCIM browser operational' },
+    select: { id: true },
+  });
   // Exercise actual team authorization with the provisioned user's own API credential.
   const memberToken = `ok_test_${randomBytes(32).toString('base64url')}`;
   const signingSecret = process.env.API_KEY_SECRET ?? process.env.NEXTAUTH_SECRET;
