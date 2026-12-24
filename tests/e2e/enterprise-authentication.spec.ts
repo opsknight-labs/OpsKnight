@@ -383,12 +383,15 @@ test('enterprise console supports desktop/mobile layout and keyboard navigation'
         // still be fully keyboard operable: open with Enter, choose the section with Enter.
         // The system settings page has its own section picker too; target the console's steps.
         const picker = page.getByRole('button', { name: /^Section: \d+ · / });
-        await picker.focus();
-        await page.keyboard.press('Enter');
+        // Keep the previous pointer position from changing menu focus during layout.
+        await page.mouse.move(0, 0);
+        await picker.press('Enter');
         const item = page.getByRole('menuitemradio', { name: /^1 · Connect provider/ });
         await expect(item).toBeVisible();
-        await item.focus();
-        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitemradio').and(page.locator(':focus'))).toHaveCount(1);
+        await page.keyboard.press('Home');
+        await expect(item).toBeFocused();
+        await item.press('Enter');
         await expect(item).toBeHidden();
         await expect(picker).toHaveAccessibleName(/^Section: 1 · Connect provider/);
       } else {
