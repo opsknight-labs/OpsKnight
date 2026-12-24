@@ -385,7 +385,25 @@ describe('organization role requests', () => {
 });
 
 describe('break-glass access', () => {
+  async function enableBreakGlass() {
+    await db.systemSettings.upsert({
+      where: { id: 'default' },
+      create: { id: 'default', accessBreakGlassEnabled: true },
+      update: { accessBreakGlassEnabled: true },
+    });
+    invalidateAccessControlSettings();
+  }
+
+  it('rejects emergency access by default without writing a grant', async () => {
+    const user = await createTestUser();
+    await expect(
+      activateBreakGlass({ userId: user.id, reason: 'Checkout is down right now', minutes: 30 })
+    ).rejects.toMatchObject({ code: 'ACCESS_FEATURE_DISABLED' });
+    expect(await db.accessGrant.count({ where: { userId: user.id } })).toBe(0);
+  });
+
   it('never grants less than the documented 15-minute minimum', async () => {
+    await enableBreakGlass();
     const user = await createTestUser();
     const before = Date.now();
     await activateBreakGlass({ userId: user.id, reason: 'Checkout is down right now', minutes: 5 });
@@ -395,6 +413,7 @@ describe('break-glass access', () => {
   });
 
   it('elevates for one incident, alerts admins, and is rate limited', async () => {
+    await enableBreakGlass();
     const admin = await createTestUser({ role: 'ADMIN' });
     const user = await createTestUser();
     const team = await db.team.create({ data: { name: 'Elsewhere' } });

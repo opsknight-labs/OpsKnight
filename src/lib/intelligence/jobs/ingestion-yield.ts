@@ -46,7 +46,7 @@ export const INGESTION_YIELD_DEFAULTS: IngestionYieldOptions = {
   exitLoad: 0.25,
   holdMs: 1_000,
   duty: 0.2,
-  maxPauseMs: 2_000,
+  maxPauseMs: 5_000,
   pollMs: 25,
   sampleMs: 50,
   backoffFloorMs: 100,
@@ -130,21 +130,20 @@ export class IngestionYield {
   async pause(workMs: number, signal?: AbortSignal, minMs = 0): Promise<number> {
     if (!this.isYielding()) return 0;
     const { duty, maxPauseMs, pollMs } = this.options;
-    // Busy cycles can hit the ordinary one-second cap before the lower duty
-    // takes effect. Allow longer pauses only during sustained or concurrent bursts.
-    const pressure = Math.max(this.source().inFlight, this.load);
-    const burst = pressure >= HIGH_INGESTION_PRESSURE;
-    const share = burst ? duty / 8 : duty;
-    const target = Math.min(
-      burst ? maxPauseMs : Math.min(1_000, maxPauseMs),
-      Math.max(minMs, Math.max(0, workMs) * ((1 - share) / share))
-    );
+    // Only extend the pause for measured sustained pressure. A single spike
+    // still gets the ordinary cap so short bursts cannot stall the worker.
+    const burst = this.load >= HIGH_INGESTION_PRESSURE;
+    const pauseFor = (share: number, cap: number) =>
+      Math.min(cap, Math.max(minMs, Math.max(0, workMs) * ((1 - share) / share)));
+    const ordinary = pauseFor(duty, Math.min(1_000, maxPauseMs));
+    let target = burst ? pauseFor(duty / 20, maxPauseMs) : ordinary;
     let waited = 0;
     while (waited < target && !signal?.aborted) {
       const step = Math.min(pollMs, target - waited);
       await this.sleep(step);
       waited += step;
       if (!this.isYielding()) break;
+      if (burst && this.load < HIGH_INGESTION_PRESSURE) target = ordinary;
     }
     this.pausedTotalMs += waited;
     return waited;
