@@ -144,8 +144,10 @@ create a match by themselves, and the match percentage is a ranking signal, **no
   The immediate trigger exists because the averaged signal alone engaged only after the first sample
   window that covered the burst, so a cycle that started with the burst ran at full concurrency through
   its first ~200 ms, which is where the remaining p99 cost of the lane thread sat. While yielding, the
-  lane runs one item per cycle and pauses after each item and cycle so it is active for at most 20% of
-  wall time (pauses capped at 1 s). It returns to full speed only after the load has stayed below 0.25
+  lane runs one item per cycle and targets 20% active time with pauses capped at 1 s. When either
+  the current or average number of events in flight reaches 12, it targets 2.5% active time with
+  pauses capped at 2 s. Long jobs can exceed these targets. The lane checks for quiet every 25 ms
+  during pauses. It returns to full speed only after the load has stayed below 0.25
   for one second. It never stops completely, and it holds no claim, transaction or connection while
   paused (claims it already holds are renewed before they run). Nothing is ingested in a dedicated
   `intelligence-worker`, so it never yields there. `getIntelligenceLaneStatus().yieldingToIngestion`

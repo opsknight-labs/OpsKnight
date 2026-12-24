@@ -164,8 +164,21 @@ describe('lane yield to ingestion', () => {
     const activity = fakeActivity();
     const gate = new IngestionYield(activity.source, {}, async ms => activity.run(ms, 16));
     activity.run(100, 16);
-    expect(await gate.pause(20)).toBeCloseTo(380);
-    expect(await gate.pause(100)).toBe(1000);
+    expect(await gate.pause(20)).toBeCloseTo(780);
+    expect(await gate.pause(60)).toBe(2_000);
+    const capped = new IngestionYield(activity.source, { maxPauseMs: 40 }, async ms =>
+      activity.run(ms, 16)
+    );
+    expect(await capped.pause(60)).toBe(40);
+  });
+
+  it('restores the ordinary pause cap after burst pressure subsides', async () => {
+    const activity = fakeActivity();
+    const gate = new IngestionYield(activity.source, {}, async ms => activity.run(ms, 4));
+    activity.run(100, 16);
+    expect(await gate.pause(100)).toBe(2_000);
+    expect(await gate.pause(500)).toBe(1_000);
+    expect(await gate.pause(20)).toBe(80);
   });
 
   it('ends a pause when the lane is aborted', async () => {
