@@ -29,7 +29,7 @@ export function AuthLayout({ children, showAnimation = true, isSuccess = false }
               // controls own the viewport. Tablet (sm-lg): a smaller banner.
               // Desktop (lg+): the full side animation above renders instead.
               'relative hidden w-full shrink-0 overflow-hidden border-b border-[hsl(var(--auth-panel-border))] sm:block lg:hidden',
-              'sm:h-[clamp(72px,12dvh,120px)]',
+              'sm:h-[clamp(124px,15dvh,160px)]',
               // Short viewports (phones in landscape, small tablets): drop the
               // banner before compressing the actual auth controls below it.
               '[@media(max-height:640px)]:hidden'

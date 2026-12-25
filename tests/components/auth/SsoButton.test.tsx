@@ -41,8 +41,17 @@ describe('SsoButton', () => {
   it('shows loading state', () => {
     render(<SsoButton loading={true} onClick={vi.fn()} />);
     expect(screen.getByTestId('spinner')).toBeInTheDocument();
-    expect(screen.getByText('Connecting...')).toBeInTheDocument();
+    expect(screen.getByText('Connecting to SSO...')).toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Connecting to SSO');
     expect(screen.getByRole('button')).toBeDisabled();
+  });
+
+  it('shows redirecting success state', () => {
+    render(<SsoButton success={true} providerType="azure" onClick={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Redirecting to Microsoft' });
+    expect(button).toHaveTextContent('Redirecting to Microsoft...');
+    expect(button.className).toContain('bg-status-ok');
+    expect(button).toBeDisabled();
   });
 
   it('handles click events', () => {

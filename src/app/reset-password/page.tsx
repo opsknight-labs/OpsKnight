@@ -15,7 +15,7 @@ import { fetchWithTimeout } from '@/lib/client-timeout';
 import { cn } from '@/lib/utils';
 
 const passwordFieldClass =
-  'h-11 min-h-11 2xl:h-12 pl-10 pr-10 rounded-xl bg-card text-sm shadow-2xs hover:border-ring/50 transition-colors';
+  'h-11 min-h-11 2xl:h-12 pl-11 pr-12 rounded-xl bg-card text-base sm:text-sm 2xl:text-base shadow-2xs hover:border-ring/50 transition-colors';
 
 function ResetPasswordForm() {
   const { token, ready: tokenReady, clearToken } = useCapabilityToken();
@@ -104,7 +104,7 @@ function ResetPasswordForm() {
         </div>
         <Link
           href="/login?password=1"
-          className="flex w-full items-center justify-center rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex h-11 min-h-11 2xl:h-12 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           Continue to sign in
         </Link>
@@ -169,9 +169,13 @@ function ResetPasswordForm() {
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}
               aria-controls="password"
-              className="absolute right-2.5 z-10 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-0 z-10 flex h-11 w-11 items-center justify-center rounded-r-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
             </button>
           </div>
           <PasswordStrengthMeter password={password} />
@@ -217,7 +221,7 @@ function ResetPasswordForm() {
               }
               aria-pressed={showConfirmPassword}
               aria-controls="confirm-password"
-              className="absolute right-2.5 z-10 p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-0 z-10 flex h-11 w-11 items-center justify-center rounded-r-xl text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               {showConfirmPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -244,7 +248,7 @@ function ResetPasswordForm() {
           type="submit"
           disabled={isSubmitting || !isPasswordStrong(password) || !passwordsMatch}
           aria-busy={isSubmitting || undefined}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex h-11 min-h-11 2xl:h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           {isSubmitting ? (
             <>
@@ -266,8 +270,12 @@ export default function ResetPasswordPage() {
     <AuthLayout>
       <AuthCard>
         <div className="mb-8 text-center">
-          <AuthBrand className="mb-6" />
-          <h1 className="font-display text-2xl font-bold text-foreground">Reset password</h1>
+          <div className="mb-5 flex justify-center lg:hidden">
+            <AuthBrand />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Reset password
+          </h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
             Secure your account with a new passphrase.
           </p>

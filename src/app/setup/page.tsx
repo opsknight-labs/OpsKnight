@@ -11,6 +11,15 @@ import { getAuthoritativeRequestOrigin } from '@/lib/request-host';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = {
+  title: 'Setup | OpsKnight',
+  description: 'Initialize your OpsKnight administrator account.',
+  robots: {
+    index: false,
+    follow: false,
+  },
+};
+
 const isNextRedirectError = (error: unknown) => {
   if (!error || typeof error !== 'object') return false;
   const digest = (error as { digest?: unknown }).digest;
@@ -41,7 +50,7 @@ export default async function SetupPage({
       <AuthLayout>
         <AuthCard>
           <div className="text-center mb-7">
-            <div className="flex items-center justify-center mb-3.5">
+            <div className="flex items-center justify-center mb-3.5 lg:hidden">
               <AuthBrand size="hero" />
             </div>
             <div className="mx-auto my-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
@@ -83,7 +92,7 @@ export default async function SetupPage({
       <AuthCard>
         {/* Brand Header matching Login Card */}
         <div className="text-center mb-7">
-          <div className="flex items-center justify-center mb-3.5">
+          <div className="flex items-center justify-center mb-3.5 lg:hidden">
             <AuthBrand size="hero" />
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-muted text-muted-foreground mb-2">

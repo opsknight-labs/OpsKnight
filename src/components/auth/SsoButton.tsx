@@ -1,5 +1,6 @@
 'use client';
 
+import { CheckCircle2 } from 'lucide-react';
 import Spinner from '@/components/ui/Spinner';
 import { cn } from '@/lib/utils';
 
@@ -10,6 +11,7 @@ type Props = {
   providerLabel?: string | null;
   onClick: () => void;
   loading?: boolean;
+  success?: boolean;
   disabled?: boolean;
 };
 
@@ -95,6 +97,7 @@ export default function SsoButton({
   providerLabel,
   onClick,
   loading,
+  success,
   disabled,
 }: Props) {
   const providerKey = providerType && providerConfigs.has(providerType) ? providerType : 'custom';
@@ -105,21 +108,35 @@ export default function SsoButton({
     <button
       type="button"
       onClick={onClick}
-      disabled={loading || disabled}
-      aria-label={`Continue with ${label}`}
+      disabled={loading || success || disabled}
+      aria-busy={loading || undefined}
+      aria-label={
+        success
+          ? `Redirecting to ${label}`
+          : loading
+            ? `Connecting to ${label}`
+            : `Continue with ${label}`
+      }
       className={cn(
-        'group relative w-full h-11 2xl:h-12 flex items-center justify-center gap-2.5 px-4',
-        'rounded-lg text-sm font-medium border select-none cursor-pointer',
+        'group relative w-full h-11 min-h-11 2xl:h-12 flex items-center justify-center gap-2.5 px-4',
+        'rounded-xl text-sm border select-none cursor-pointer',
         'transition-all duration-150 transform',
-        'active:scale-[0.995] disabled:opacity-50 disabled:cursor-not-allowed',
-        'border-input bg-card text-foreground shadow-2xs hover:bg-muted hover:shadow-xs',
+        'active:scale-[0.995] disabled:cursor-not-allowed',
+        success
+          ? 'bg-status-ok border-status-ok text-white font-semibold shadow-md disabled:opacity-100'
+          : 'font-medium border-input bg-card text-foreground shadow-2xs hover:bg-muted hover:border-foreground/25 hover:shadow-xs disabled:opacity-50',
         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'
       )}
     >
-      {loading ? (
+      {success ? (
+        <>
+          <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Redirecting to {label}...</span>
+        </>
+      ) : loading ? (
         <>
           <Spinner size="sm" />
-          <span>Connecting...</span>
+          <span>Connecting to {label}...</span>
         </>
       ) : (
         <>

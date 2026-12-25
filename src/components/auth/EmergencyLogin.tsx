@@ -1,12 +1,16 @@
 'use client';
 import { useHydrated } from '@/hooks/useHydrated';
 import { useState } from 'react';
+import { AlertCircle } from 'lucide-react';
 import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { authenticationRequest } from '@/components/settings/AuthenticationConsole';
 import { Button } from '@/components/ui/shadcn/button';
 import { Input } from '@/components/ui/shadcn/input';
 import { Label } from '@/components/ui/shadcn/label';
 import Select from '@/components/ui/Select';
+
+const emergencyFieldClass =
+  'h-11 min-h-11 rounded-xl bg-background text-base sm:text-sm shadow-2xs transition-colors hover:border-ring/50';
 
 export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: boolean }) {
   const [method, setMethod] = useState<'WEBAUTHN' | 'PASSWORD'>('WEBAUTHN');
@@ -36,7 +40,18 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
     ? ({ 'aria-invalid': true, 'aria-describedby': 'emergency-error' } as const)
     : {};
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {error && (
+        <div
+          id="emergency-error"
+          role="alert"
+          aria-live="assertive"
+          className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p className="min-w-0 flex-1 wrap-break-word leading-relaxed">{error}</p>
+        </div>
+      )}
       <form
         className="space-y-4"
         onSubmit={event => {
@@ -68,10 +83,13 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
         }}
       >
         <div className="space-y-1.5">
-          <Label htmlFor="emergency-method">Recovery method</Label>
+          <Label htmlFor="emergency-method" className="text-xs text-foreground">
+            Recovery method
+          </Label>
           <Select
             id="emergency-method"
             fullWidth
+            className={emergencyFieldClass}
             options={[
               { value: 'WEBAUTHN', label: 'Hardware security key' },
               { value: 'PASSWORD', label: 'Recovery password' },
@@ -85,7 +103,9 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="emergency-account">Emergency account identifier</Label>
+          <Label htmlFor="emergency-account" className="text-xs text-foreground">
+            Emergency account identifier
+          </Label>
           <Input
             id="emergency-account"
             {...errorProps}
@@ -95,11 +115,14 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
             autoComplete="username"
             maxLength={128}
             disabled={pending}
+            className={emergencyFieldClass}
           />
         </div>
         {method === 'PASSWORD' && (
           <div className="space-y-1.5">
-            <Label htmlFor="emergency-recovery-password">Recovery password</Label>
+            <Label htmlFor="emergency-recovery-password" className="text-xs text-foreground">
+              Recovery password
+            </Label>
             <Input
               id="emergency-recovery-password"
               {...errorProps}
@@ -110,10 +133,16 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
               onChange={event => setRecoveryPassword(event.target.value)}
               disabled={pending}
               maxLength={256}
+              className={emergencyFieldClass}
             />
           </div>
         )}
-        <Button disabled={pending || !accountId} type="submit" aria-busy={busy || undefined}>
+        <Button
+          disabled={pending || !accountId}
+          type="submit"
+          aria-busy={busy || undefined}
+          className="h-11 min-h-11 w-full rounded-xl font-semibold"
+        >
           {busy
             ? 'Signing in…'
             : method === 'PASSWORD'
@@ -122,8 +151,8 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
         </Button>
       </form>
       {legacyAvailable && (
-        <details>
-          <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+        <details className="rounded-xl border border-border/80 bg-muted/25 p-3.5">
+          <summary className="cursor-pointer rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             Imported legacy emergency password
           </summary>
           <form
@@ -143,12 +172,14 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
               });
             }}
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               This compatibility credential opens only the recovery console. Enroll two independent
               identities and retire it after successful drills.
             </p>
             <div className="space-y-1.5">
-              <Label htmlFor="emergency-legacy-email">Emergency administrator email</Label>
+              <Label htmlFor="emergency-legacy-email" className="text-xs text-foreground">
+                Emergency administrator email
+              </Label>
               <Input
                 id="emergency-legacy-email"
                 {...errorProps}
@@ -158,10 +189,13 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
                 onChange={event => setEmail(event.target.value)}
                 required
                 disabled={pending}
+                className={emergencyFieldClass}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="emergency-legacy-password">Emergency password</Label>
+              <Label htmlFor="emergency-legacy-password" className="text-xs text-foreground">
+                Emergency password
+              </Label>
               <Input
                 id="emergency-legacy-password"
                 {...errorProps}
@@ -171,17 +205,20 @@ export default function EmergencyLogin({ legacyAvailable }: { legacyAvailable: b
                 onChange={event => setPassword(event.target.value)}
                 required
                 disabled={pending}
+                className={emergencyFieldClass}
               />
             </div>
-            <Button disabled={pending} type="submit" aria-busy={busy || undefined}>
+            <Button
+              disabled={pending}
+              type="submit"
+              aria-busy={busy || undefined}
+              className="h-11 min-h-11 w-full rounded-xl font-semibold"
+            >
               {busy ? 'Signing in…' : 'Sign in to recovery'}
             </Button>
           </form>
         </details>
       )}
-      <p id="emergency-error" role="alert" className="wrap-break-word text-sm text-destructive">
-        {error}
-      </p>
     </div>
   );
 }
