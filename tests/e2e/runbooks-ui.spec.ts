@@ -227,8 +227,8 @@ test('Agent enrollment, pool membership, scoped secret grants and rotation', asy
   const secretName = `ui-secret-${suffix}`;
   const enroll = page.getByRole('button', { name: 'Enroll agent', exact: true });
   await expect(enroll).toBeVisible();
-  await enroll.scrollIntoViewIfNeeded();
-  await enroll.click();
+  await expect(enroll).toBeEnabled();
+  await enroll.press('Enter');
   await page.getByLabel('Agent name', { exact: true }).fill(agentName);
   await page.getByLabel('Hostname hint (optional)').fill('ui-fixture.invalid');
   await page.getByRole('button', { name: 'Create enrollment', exact: true }).click();
@@ -314,8 +314,8 @@ test('Agent enrollment, pool membership, scoped secret grants and rotation', asy
   await page.mouse.move(0, 0);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
   await expect(enroll).toBeVisible();
-  await enroll.scrollIntoViewIfNeeded();
-  await enroll.click();
+  await expect(enroll).toBeEnabled();
+  await enroll.press('Enter');
   const cancelledName = `UI cancelled enrollment ${Date.now()}`;
   await page.getByLabel('Agent name', { exact: true }).fill(cancelledName);
   await page.getByRole('button', { name: 'Create enrollment', exact: true }).click();
@@ -737,8 +737,12 @@ test('independent rule wizard, paused duplicate and rule evidence stay truthful 
     .click();
   await page.getByRole('combobox', { name: 'Version strategy', exact: true }).click();
   await page.getByRole('option', { name: 'Pinned', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Pinned version', exact: true }).click();
+  const pinnedVersion = page.getByRole('combobox', { name: 'Pinned version', exact: true });
+  await pinnedVersion.click();
   await page.getByRole('option', { name: 'v1 · PUBLISHED', exact: true }).click();
+  // Wait for the select to restore focus before typing into the adjacent field.
+  await expect(pinnedVersion).toHaveText('v1 · PUBLISHED');
+  await expect(pinnedVersion).toBeFocused();
   const nameField = page.getByLabel('Rule name', { exact: true });
   await nameField.fill(ruleName);
   await nameField.blur();

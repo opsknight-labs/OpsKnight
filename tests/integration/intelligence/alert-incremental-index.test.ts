@@ -14,6 +14,27 @@ beforeEach(async () => {
   await resetDatabase();
 });
 
+it('indexes an empty incident and picks up its first alert on the next pass', async () => {
+  const service = await createTestService('Empty incident');
+  const incident = await createTestIncident('Pool exhausted', service.id);
+  const index = () => db.$transaction(tx => indexIncident(incident.id, tx));
+  const where = { incidentId: incident.id };
+  expect(await index()).toBe('indexed');
+  const empty = await db.incidentFingerprint.findUniqueOrThrow({ where });
+  expect(empty.indexedAlertCount).toBe(0);
+  expect(empty.lastIndexedAlertId).toBeNull();
+  expect(await index()).toBe('unchanged');
+  const alert = await db.alert.create({
+    data: { ...where, serviceId: service.id, payload: { summary: 'Pool exhausted' } },
+  });
+  expect(await index()).toBe('indexed');
+  const updated = await db.incidentFingerprint.findUniqueOrThrow({ where });
+  expect(updated.indexedAlertCount).toBe(1);
+  expect(updated.lastIndexedAlertId).toBe(alert.id);
+  expect(updated.alertInputDigest).not.toBe(empty.alertInputDigest);
+  expect(await db.alertFingerprint.count({ where })).toBe(1);
+});
+
 it('reads only new/edited payloads in a 5k-alert incident and repairs labels, ordering and deletion', async () => {
   const service = await createTestService('Incremental indexing');
   const incident = await createTestIncident('Pool exhausted', service.id);

@@ -55,7 +55,7 @@ export interface AlertInputs {
  */
 export async function indexAlertInputs(
   tx: Tx,
-  incident: { id: string; serviceId: string; title: string },
+  incident: { id: string; serviceId: string; title: string; createdAt: Date },
   previous: IncidentFingerprint | null,
   options: { force?: boolean; depth?: number } = {}
 ): Promise<AlertInputs> {
@@ -80,12 +80,26 @@ export async function indexAlertInputs(
       previous.indexedAlertCount === null
     );
   const fresh = reset && !resume;
-  const count = await tx.alert.count({ where: { incidentId: incident.id } });
+  const count = reset ? null : await tx.alert.count({ where: { incidentId: incident.id } });
   const tail = await tx.alert.findFirst({
     where: { incidentId: incident.id },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     select: { id: true, createdAt: true },
   });
+  // Establish the derived parent before writing alert fingerprints. Everything is in the same
+  // transaction, so neither a partial alert index nor this placeholder survives a failed pass.
+  if (!previous && tail)
+    await tx.incidentFingerprint.create({
+      data: {
+        incidentId: incident.id,
+        serviceId: incident.serviceId,
+        incidentCreatedAt: incident.createdAt,
+        template: '',
+        tokens: [],
+        labels: {},
+        engineVersion: INTELLIGENCE_ENGINE_VERSION,
+      },
+    });
   let digest = fresh ? EMPTY_DIGEST : previous!.alertInputDigest!;
   const labels = new Map<string, string>(
     fresh ? [] : Object.entries(canonicalizeLabels(previous!.labels))
@@ -250,14 +264,17 @@ export async function indexAlertInputs(
     };
   }
   if (!reset && previous!.indexedAlertCount! + added !== count) rebuildMetadata = true;
-  if (reset || rebuildMetadata)
+  // No prior parent means the cascading foreign key rules out stale children.
+  // With no alerts either, the final incident upsert is the only write needed.
+  if (previous && (reset || rebuildMetadata))
     await tx.alertFingerprint.deleteMany({
       where: {
         incidentId: incident.id,
         alert: { OR: [{ incidentId: null }, { incidentId: { not: incident.id } }] },
       },
     });
-  const indexedCount = await tx.alertFingerprint.count({ where: { incidentId: incident.id } });
+  const indexedCount =
+    !previous && !tail ? 0 : await tx.alertFingerprint.count({ where: { incidentId: incident.id } });
   // Count drift means rows were deleted or inserted out of band: rebuild once from source, never recursively.
   if (!reset && indexedCount !== count && (options.depth ?? 0) === 0)
     return indexAlertInputs(tx, incident, previous, { force: true, depth: 1 });

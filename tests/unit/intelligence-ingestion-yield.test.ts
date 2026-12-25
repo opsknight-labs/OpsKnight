@@ -164,8 +164,9 @@ describe('lane yield to ingestion', () => {
     const activity = fakeActivity();
     const gate = new IngestionYield(activity.source, {}, async ms => activity.run(ms, 16));
     activity.run(100, 16);
-    expect(await gate.pause(20)).toBeCloseTo(780);
-    expect(await gate.pause(60)).toBe(2_000);
+    expect(await gate.pause(20)).toBe(80); // first spike, before a full sample
+    expect(await gate.pause(20)).toBeCloseTo(1_980);
+    expect(await gate.pause(60)).toBe(5_000);
     const capped = new IngestionYield(activity.source, { maxPauseMs: 40 }, async ms =>
       activity.run(ms, 16)
     );
@@ -176,7 +177,9 @@ describe('lane yield to ingestion', () => {
     const activity = fakeActivity();
     const gate = new IngestionYield(activity.source, {}, async ms => activity.run(ms, 4));
     activity.run(100, 16);
-    expect(await gate.pause(100)).toBe(2_000);
+    expect(gate.isYielding()).toBe(true);
+    activity.run(100, 16);
+    expect(await gate.pause(100)).toBe(400);
     expect(await gate.pause(500)).toBe(1_000);
     expect(await gate.pause(20)).toBe(80);
   });
