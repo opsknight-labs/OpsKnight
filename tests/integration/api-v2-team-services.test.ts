@@ -155,8 +155,19 @@ it('UI bulk assignment is atomic, bounded and uses the same canonical service co
   const unassigned = await db.service.create({ data: { name: 'Rollback service' } });
   const other = await db.team.create({ data: { name: 'Foreign team' } });
   const foreign = await db.service.create({ data: { name: 'Foreign service', teamId: other.id } });
+  // The team owner cannot take another team's service. An organization admin can.
+  identity.id = owner.user.id;
   expect(await assignServicesToTeam(team.id, [unassigned.id, foreign.id])).toHaveProperty('error');
+  expect((await db.service.findUniqueOrThrow({ where: { id: foreign.id } })).teamId).toBe(other.id);
+  identity.id = admin.user.id;
+  expect(
+    await assignServicesToTeam(team.id, [unassigned.id, 'cmissingservice00000000000'])
+  ).toHaveProperty('error');
   expect((await db.service.findUniqueOrThrow({ where: { id: unassigned.id } })).teamId).toBeNull();
+  expect(await assignServicesToTeam(team.id, [unassigned.id, foreign.id])).toEqual({
+    success: true,
+  });
+  expect(await db.service.count({ where: { teamId: team.id } })).toBe(5);
   await expect(
     assignTeamServices(team.id, { serviceIds: Array(101).fill(first.id) }, owner.user)
   ).rejects.toThrow();

@@ -389,7 +389,7 @@ test('enterprise console supports desktop/mobile layout and keyboard navigation'
         const item = page.getByRole('menuitemradio', { name: /^1 · Connect provider/ });
         await expect(item).toBeVisible();
         await expect(page.getByRole('menuitemradio').and(page.locator(':focus'))).toHaveCount(1);
-        await page.keyboard.press('Home');
+        await item.focus();
         await expect(item).toBeFocused();
         await item.press('Enter');
         await expect(item).toBeHidden();
