@@ -1567,6 +1567,11 @@ test('detached-rule suggestions stay visible with disabled execution and can be 
     .getByPlaceholder('Search rules by name, runbook, or target agent…')
     .filter({ visible: true })
     .fill('Detached response');
+  // The archived result can already be visible before the debounced search
+  // navigates. Let it commit so it cannot replace the evidence page.
+  await expect(history).toHaveURL(
+    url => url.searchParams.get('rulesSearch') === 'Detached response'
+  );
   await expect(
     history
       .getByText(/Rule detached · Archived (?:execution )?history(?: retained)?/)
@@ -1576,6 +1581,7 @@ test('detached-rule suggestions stay visible with disabled execution and can be 
     history.getByRole('button', { name: 'Duplicate paused rule', exact: true })
   ).not.toBeVisible();
   await history.getByRole('link', { name: /view archived (?:rule )?evidence/i }).click();
+  await expect(history).toHaveURL(url => url.pathname === `/services/${service.id}/automations/${rule.id}`);
   await expect(history.getByRole('list', { name: 'Rule lifecycle' })).toBeVisible();
   await expect(
     history.getByText('Detached; activation unavailable', { exact: true }).filter({ visible: true })
