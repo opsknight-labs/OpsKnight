@@ -73,7 +73,11 @@ jobs:
   runbook-ui:
     needs: changes
     if: needs.changes.outputs.runbooks == 'true'
-    name: Runbook authoring and browser matrix
+    name: Runbook authoring (${{ matrix.browser }})
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -105,17 +109,17 @@ jobs:
       - name: Apply migrations to isolated UI database
         run: npx prisma migrate deploy
       - name: Install browser
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Production build
         env:
           NODE_OPTIONS: --max-old-space-size=8192
         run: npm run build
       - name: Authoring, execution preview and responsive browser checks
-        run: npx playwright test --config playwright.runbooks.config.ts
+        run: npx playwright test --config playwright.runbooks.config.ts --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: runbook-ui-results
+          name: runbook-ui-results-${{ matrix.browser }}
           path: test-results/
           retention-days: 7
 
