@@ -94,7 +94,14 @@ test('UI and REST share team membership, lead, revision and session-revocation o
     const notificationSwitch = row().getByRole('switch');
     await expect(roleButton).toBeVisible();
     await notificationSwitch.evaluate(element => element.scrollIntoView({ block: 'center' }));
+    // A Squire note can arrive over the switch and stay open while hovered.
+    // Limit Escape to this interaction so it never closes a menu or dialog.
+    const openNote = page.locator('.sqbar-scroll[aria-hidden="false"]');
+    await page.addLocatorHandler(openNote, async () => {
+      await page.keyboard.press('Escape');
+    });
     await notificationSwitch.click();
+    await page.removeLocatorHandler(openNote);
     await expect.poll(async () => (await membership())?.receiveTeamNotifications).toBe(false);
     await expect(notificationSwitch).not.toBeChecked();
     await roleButton.click();
