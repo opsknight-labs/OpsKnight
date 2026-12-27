@@ -90,15 +90,9 @@ const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
         <select
           ref={ref}
           id={selectId}
-          style={{
-            WebkitAppearance: 'none',
-            MozAppearance: 'none',
-            appearance: 'none',
-            backgroundImage: 'none',
-            ...style,
-          }}
+          style={{ WebkitAppearance: 'none', appearance: 'none', ...style }}
           className={cn(
-            'ui-select block w-full cursor-pointer appearance-none bg-none rounded-md border border-input bg-card text-foreground ring-offset-background transition-colors duration-150',
+            'ui-select flex w-full cursor-pointer appearance-none rounded-md border border-input bg-card text-foreground ring-offset-background transition-colors duration-150',
             'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             'disabled:cursor-not-allowed disabled:opacity-50',
             `ui-select-${size} ui-select-${variant}`,
