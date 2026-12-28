@@ -52,13 +52,9 @@ export default async function LoginPage({
     redirect('/setup');
   }
 
-  const [session, ssoCapability, localAuthPolicy, awaitedSearchParams, appUrl] = await Promise.all([
-    getAuthOptions().then(options => getServerSession(options)),
-    getOidcRuntimeCapability(),
-    getDatabaseLocalAuthPolicy(),
-    searchParams,
-    getAppUrl(),
-  ]);
+  const session = await getServerSession(await getAuthOptions());
+  const ssoCapability = await getOidcRuntimeCapability();
+  const localAuthPolicy = await getDatabaseLocalAuthPolicy();
   const ssoEnabled = ssoCapability.runtimeReady && localAuthPolicy.oidcLoginEnabled;
   // Provider validation detail is for administrators (logged and shown in the console);
   // people signing in only need to know single sign-on is unavailable.
@@ -71,6 +67,7 @@ export default async function LoginPage({
   const ssoError =
     localAuthPolicy.oidcLoginEnabled && ssoCapability.error ? 'SSO_NOT_AVAILABLE' : null;
 
+  const awaitedSearchParams = await searchParams;
   const rawCallbackUrl =
     typeof awaitedSearchParams?.callbackUrl === 'string' ? awaitedSearchParams.callbackUrl : null;
   // One callback policy for middleware, server-rendered login, credentials login,
@@ -79,7 +76,7 @@ export default async function LoginPage({
   // reaches a client-side navigation API.
   const fallback = defaultCallbackUrl || '/';
   const callbackUrl = safeInternalCallbackUrl(
-    relativeToAppOrigin(rawCallbackUrl, appUrl),
+    relativeToAppOrigin(rawCallbackUrl, await getAppUrl()),
     fallback
   );
 

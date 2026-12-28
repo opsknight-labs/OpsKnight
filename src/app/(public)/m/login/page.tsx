@@ -2,15 +2,6 @@ import LoginPage from '@/app/login/page';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Sign In | OpsKnight',
-  description: 'Sign in to OpsKnight mobile incident operations.',
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
-
 type SearchParams = {
   callbackUrl?: string;
   error?: string;
