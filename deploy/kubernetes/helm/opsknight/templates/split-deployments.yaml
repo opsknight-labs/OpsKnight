@@ -14,7 +14,10 @@
 {{- if .Values.pgbouncer.enabled -}}
 {{- $webConnections = mul .Values.pgbouncer.replicas (add .Values.pgbouncer.defaultPoolSize .Values.pgbouncer.reservePoolSize) -}}
 {{- end -}}
+{{- /* Match prePagingLookupPoolSize() in prisma-datasource.ts. SHADOW and ON warm a direct pool per web pod. */ -}}
+{{- $lookupPool := default (min 8 (max 2 (div (add .Values.web.database.poolSize 3) 4))) .Values.web.prePagingLookupPoolSize -}}
 {{- $estimatedConnections := add
+  (mul $webReplicas $lookupPool)
   $webConnections
   (mul .Values.scheduler.replicaCount .Values.scheduler.database.poolSize)
   (mul .Values.generalWorker.replicaCount .Values.generalWorker.database.poolSize)
@@ -112,6 +115,10 @@ spec:
             {{- if eq $role.name "scheduler" }}
             - name: OPSKNIGHT_SCHEDULER_PROFILE
               value: {{ $role.values.profile | quote }}
+            {{- end }}
+            {{- if eq $role.name "web" }}
+            - name: PREPAGING_LOOKUP_POOL_SIZE
+              value: {{ $lookupPool | quote }}
             {{- end }}
             - name: {{ $role.poolEnv }}
               value: {{ $role.values.database.poolSize | quote }}

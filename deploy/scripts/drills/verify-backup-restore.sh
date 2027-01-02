@@ -22,7 +22,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16-alpine}"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-pgvector/pgvector:pg16}"
 
 docker run -d --name "$container_name" \
   -e POSTGRES_DB="$database_name" \

@@ -5,6 +5,10 @@ metadata:
   labels:
     {{- include "opsknight.labels" . | nindent 4 }}
 data:
+  PREPAGING_DEADLINE_MS: {{ .Values.web.prePagingDeadlineMs | quote }}
+  {{- if and (ne .Values.runtime.mode "split") .Values.web.prePagingLookupPoolSize }}
+  PREPAGING_LOOKUP_POOL_SIZE: {{ .Values.web.prePagingLookupPoolSize | quote }}
+  {{- end }}
   NODE_ENV: {{ .Values.config.nodeEnv | quote }}
   AUTH_RECOVERY_ORIGIN: {{ .Values.config.authRecoveryOrigin | default "" | quote }}
   NEXTAUTH_URL: {{ .Values.config.nextauthUrl | quote }}

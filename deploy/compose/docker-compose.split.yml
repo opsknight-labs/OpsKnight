@@ -48,6 +48,8 @@ services:
     environment:
       NODE_ENV: production
       OPSKNIGHT_PROCESS_ROLE: web
+      PREPAGING_DEADLINE_MS: ${PREPAGING_DEADLINE_MS:-5}
+      PREPAGING_LOOKUP_POOL_SIZE: ${PREPAGING_LOOKUP_POOL_SIZE:-}
       DATABASE_POOL_SIZE_WEB: ${DATABASE_POOL_SIZE_WEB:-10}
       OPSKNIGHT_SKIP_MIGRATIONS: 'true'
       DATABASE_URL: ${WEB_DATABASE_URL:-${DIRECT_DATABASE_URL:-${OPSKNIGHT_DATABASE_URL:-postgresql://${POSTGRES_USER:-opsknight}:${POSTGRES_PASSWORD:-opsknight_secure_password_change_me}@opsknight-db:5432/${POSTGRES_DB:-opsknight_db}?sslmode=prefer&connection_limit=40&pool_timeout=30}}}
