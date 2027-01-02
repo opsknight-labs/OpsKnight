@@ -26,6 +26,7 @@ export async function GET() {
     }
 
     const actor = await getCurrentAuthorizationActor();
+    if (actor.role === 'STAKEHOLDER') return jsonError('Forbidden', 403);
     const [my, health] = await Promise.all([getMyIncidentCounts(actor), getWorkspaceHealth(actor)]);
     return jsonOk({ my, health }, 200, {
       'Cache-Control': 'private, max-age=10, stale-while-revalidate=30',

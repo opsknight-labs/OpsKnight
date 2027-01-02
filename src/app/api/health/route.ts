@@ -97,6 +97,22 @@ export async function GET(request: NextRequest) {
       headers: cachedHeaders,
     });
   }
+  // All readiness probes share one budget below the 5-second Helm timeout.
+  // Do not start further database calls when a probe has exhausted the budget.
+  const deadline = Date.now() + 4_000;
+  async function probe<T>(run: () => PromiseLike<T>): Promise<T> {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error('Readiness deadline exceeded');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Readiness deadline exceeded')), remaining);
+      });
+      return await Promise.race([run(), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const responsibilities =
     mode === 'readiness' ? getRuntimeResponsibilities(getOpsKnightProcessRole()) : null;
   const ingestionRequired = shouldRunIngestionConsumer(getOpsKnightProcessRole());
@@ -113,16 +129,7 @@ export async function GET(request: NextRequest) {
   if (mode === 'readiness') {
     try {
       const dbStartTime = Date.now();
-      let timerId: NodeJS.Timeout | undefined;
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timerId = setTimeout(() => reject(new Error('Database connection timeout')), 5000);
-      });
-
-      try {
-        await Promise.race([prisma.$queryRaw`SELECT 1`, timeoutPromise]);
-      } finally {
-        if (timerId) clearTimeout(timerId);
-      }
+      await probe(() => prisma.$queryRaw`SELECT 1`);
       const dbLatency = Date.now() - dbStartTime;
 
       checks.database = {
@@ -136,29 +143,35 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    try {
-      const certStartTime = Date.now();
-      const { certifyNotificationControlPlane } = await import('@/lib/provider-admission');
-      await certifyNotificationControlPlane();
-      checks.notificationControlPlane = {
-        status: 'healthy',
-        latency: Date.now() - certStartTime,
-      };
-    } catch (certError) {
-      logger.error('health.notification_control_plane_unhealthy', {
-        error: certError instanceof Error ? certError.message : String(certError),
-      });
-      checks.notificationControlPlane = {
-        status: 'unhealthy',
-        error: 'Notification control plane unavailable',
-      };
-    }
+    if (checks.database.status !== 'healthy') {
+      checks.notificationControlPlane = { status: 'unhealthy', error: 'Database unavailable' };
+    } else
+      try {
+        const certStartTime = Date.now();
+        await probe(() =>
+          import('@/lib/provider-admission').then(m => m.certifyNotificationControlPlane())
+        );
+        checks.notificationControlPlane = {
+          status: 'healthy',
+          latency: Date.now() - certStartTime,
+        };
+      } catch (certError) {
+        logger.error('health.notification_control_plane_unhealthy', {
+          error: certError instanceof Error ? certError.message : String(certError),
+        });
+        checks.notificationControlPlane = {
+          status: 'unhealthy',
+          error: 'Notification control plane unavailable',
+        };
+      }
 
     const schedulerExpected = Boolean(
       responsibilities?.startScheduler && process.env.ENABLE_INTERNAL_CRON !== 'false'
     );
     if (!schedulerExpected) {
       checks.scheduler = { status: 'disabled', expected: false };
+    } else if (checks.database.status !== 'healthy') {
+      checks.scheduler = { status: 'unhealthy', error: 'Database unavailable' };
     } else {
       try {
         const schedulerStartTime = Date.now();
@@ -166,14 +179,14 @@ export async function GET(request: NextRequest) {
           30,
           Number(process.env.SCHEDULER_HEALTH_MAX_INTERVAL_SECONDS ?? 120)
         );
-        const [schedulerState] = await prisma.$queryRaw<
-          Array<{ secondsSinceSuccess: number | null }>
-        >`
+        const [schedulerState] = await probe(
+          () => prisma.$queryRaw<Array<{ secondsSinceSuccess: number | null }>>`
           SELECT EXTRACT(EPOCH FROM (NOW() - "lastSuccessAt"))::double precision AS "secondsSinceSuccess"
           FROM "cron_scheduler_state"
           WHERE "id" = 'singleton'
           LIMIT 1
-        `;
+        `
+        );
         const stale =
           !schedulerState ||
           schedulerState.secondsSinceSuccess === null ||
@@ -237,7 +250,9 @@ export async function GET(request: NextRequest) {
   if (mode === 'readiness') {
     // Advisory subsystem: reported as healthy, degraded or disabled, never unhealthy.
     try {
-      const { getIntelligenceHealthCheck } = await import('@/lib/intelligence/metrics');
+      const { getIntelligenceHealthCheck } = await probe(
+        () => import('@/lib/intelligence/metrics')
+      );
       checks.intelligence = getIntelligenceHealthCheck();
     } catch {
       checks.intelligence = { status: 'degraded', error: 'Intelligence status unavailable' };

@@ -574,6 +574,8 @@
         "database": { "$ref": "#/definitions/poolSize" },
         "resources": { "$ref": "#/definitions/resources" },
         "autoscaling": { "$ref": "#/definitions/webAutoscaling" },
+        "prePagingLookupPoolSize": { "type": "integer", "minimum": 0, "maximum": 32 },
+        "prePagingDeadlineMs": { "type": "integer", "minimum": 1, "maximum": 50 },
         "podDisruptionBudget": { "$ref": "#/definitions/pdb" },
         "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 }
       }

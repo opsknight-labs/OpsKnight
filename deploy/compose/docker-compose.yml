@@ -32,6 +32,8 @@ services:
     ports:
       - '${APP_PORT:-3000}:3000'
     environment:
+      PREPAGING_DEADLINE_MS: ${PREPAGING_DEADLINE_MS:-5}
+      PREPAGING_LOOKUP_POOL_SIZE: ${PREPAGING_LOOKUP_POOL_SIZE:-}
       NODE_ENV: production
       # Set OPSKNIGHT_DATABASE_URL for managed PostgreSQL, TLS/PgBouncer options,
       # or URI-encoded credentials. The fallback targets the bundled database.

@@ -37,7 +37,7 @@ docker compose -f deploy/compose/docker-compose.yml up -d
 
 ```bash
 export OPSKNIGHT_IMAGE=ghcr.io/opsknight-labs/opsknight:2.3.0
-node deploy/scripts/validate-runtime-capacity.cjs
+node deploy/scripts/validate-runtime-capacity.cjs -f deploy/compose/docker-compose.split.yml
 docker compose \
   -f deploy/compose/docker-compose.yml \
   -f deploy/compose/docker-compose.split.yml \
@@ -49,7 +49,7 @@ docker compose \
 ```bash
 export OPSKNIGHT_IMAGE=ghcr.io/opsknight-labs/opsknight:2.3.0
 export PGBOUNCER_ENABLED=true
-node deploy/scripts/validate-runtime-capacity.cjs
+node deploy/scripts/validate-runtime-capacity.cjs -f deploy/compose/docker-compose.split.yml
 docker compose \
   -f deploy/compose/docker-compose.yml \
   -f deploy/compose/docker-compose.split.yml \
@@ -68,7 +68,7 @@ export OPSKNIGHT_DATABASE_URL="postgresql://user:pass@db.example.com:5432/opskni
 export EXTERNAL_DB_HOST="db.example.com"
 export EXTERNAL_DB_PASSWORD="pass"
 export PGBOUNCER_ENABLED=true
-node deploy/scripts/validate-runtime-capacity.cjs
+node deploy/scripts/validate-runtime-capacity.cjs -f deploy/compose/docker-compose.split.yml
 docker compose \
   -f deploy/compose/docker-compose.yml \
   -f deploy/compose/docker-compose.split.yml \

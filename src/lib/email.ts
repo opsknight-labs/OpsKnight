@@ -340,11 +340,29 @@ async function sendWithSingleProvider(
         code?: string;
         message?: string;
         command?: string;
+        timeoutType?: string;
         response?: string;
         responseCode?: number;
       };
       if (value.code === 'MODULE_NOT_FOUND' || value.code === 'ERR_MODULE_NOT_FOUND')
         return { success: false, error: 'Nodemailer package not installed' };
+      // CONN also covers ambiguous in-flight socket timeouts. Only explicit
+      // transport setup phases prove that the envelope was never submitted.
+      if (
+        value.code === 'ETIMEDOUT' &&
+        value.command === 'CONN' &&
+        value.responseCode == null &&
+        !value.response &&
+        (value.timeoutType === 'CONNECT_TIMEOUT' ||
+          value.timeoutType === 'GREETING_TIMEOUT' ||
+          value.timeoutType === 'UPGRADE_TIMEOUT')
+      ) {
+        return {
+          success: false,
+          error: 'SMTP setup expired before submission (' + value.timeoutType.split('_')[0] + ')',
+          errorCode: 'SMTP_SETUP_EXPIRED',
+        };
+      }
       // responseCode is an SMTP reply code, not HTTP. Any reply means the server
       // definitively refused the message: 4xx is transient (retry later), 5xx is a
       // rejection. Map onto the HTTP semantics the delivery engine classifies by.
@@ -429,6 +447,7 @@ export function isSafeEmailFailoverCondition(result: EmailDeliveryResult): boole
   // Pre-submission pinned provider unavailable (e.g. secret unreadable or provider disabled)
   // Even though it uses statusCode: 409, no request was dispatched to provider, so failover is safe.
   if (
+    result.errorCode === 'SMTP_SETUP_EXPIRED' ||
     result.errorCode === 'PINNED_PROVIDER_UNAVAILABLE' ||
     errorText.includes('pinned_provider_unavailable') ||
     errorText.includes('pinned email provider')

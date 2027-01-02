@@ -8,8 +8,13 @@ export interface CapacityEnv {
   DIRECT_DATABASE_URL?: string;
   MCP_DATABASE_URL?: string;
   MCP_DATABASE_POOL_SIZE?: string;
+  PREPAGING_LOOKUP_POOL_SIZE?: string;
   WEB_REPLICAS?: string;
   DATABASE_POOL_SIZE_WEB?: string;
+  DATABASE_POOL_SIZE_INTEGRATED?: string;
+  INTELLIGENCE_LANE_DATABASE_POOL_SIZE?: string;
+  DATABASE_POOL_SIZE?: string;
+  OPSKNIGHT_DATABASE_URL?: string;
   PGBOUNCER_REPLICAS?: string;
   PGBOUNCER_DEFAULT_POOL_SIZE?: string;
   PGBOUNCER_RESERVE_POOL_SIZE?: string;
@@ -42,12 +47,14 @@ export interface CapacityAnalysisResult {
   webConnections: number;
   directWorkerConnections: number;
   mcpConnections: number;
+  lookupConnections: number;
   totalDemand: number;
   connectionReserve: number;
   maxConnections: number;
   safe: boolean;
   headroom: number;
   breakdown: {
+    lookup: { replicas: number; pool: number; total: number };
     mcp: { replicas: number; pool: number; total: number };
     intelligence: { replicas: number; pool: number; total: number };
     ingestionWorker: { replicas: number; pool: number; total: number };

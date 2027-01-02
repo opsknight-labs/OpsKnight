@@ -7,6 +7,8 @@ import {
   IngestionUnavailableError,
 } from './contract';
 
+import { isDatabaseUnavailableError } from '@/lib/db/errors';
+
 /** Common wire contract for every provider and Events API. */
 export function ingestionErrorResponse(error: unknown): Response | null {
   if (error instanceof IngestionRateLimitError) {
@@ -42,7 +44,7 @@ export function ingestionErrorResponse(error: unknown): Response | null {
   if (error instanceof IngestionConflictError) return jsonError('Delivery key conflict', 409);
   if (error instanceof IngestionPayloadError)
     return jsonError('Ingestion envelope exceeds 2 MiB', 413);
-  if (error instanceof IngestionUnavailableError) {
+  if (error instanceof IngestionUnavailableError || isDatabaseUnavailableError(error)) {
     return jsonError('Ingestion temporarily unavailable', 503, undefined, { 'Retry-After': '5' });
   }
   return null;

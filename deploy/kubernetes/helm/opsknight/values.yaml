@@ -141,6 +141,9 @@ readinessProbe:
 # count affects database and provider concurrency, so only the web tier has an
 # HPA only when explicitly capacity-planned.
 web:
+  # 0 derives the direct lookup pool from the main pool, even with PgBouncer.
+  prePagingLookupPoolSize: 0
+  prePagingDeadlineMs: 5
   replicaCount: 2
   database:
     poolSize: 10

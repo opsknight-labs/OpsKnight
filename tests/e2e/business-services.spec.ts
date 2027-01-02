@@ -117,6 +117,7 @@ test.describe.serial('business services', () => {
       adminEmail,
       `/services/business?q=${encodeURIComponent(prefix)}`
     );
+    expect((await page.request.get('/api/status-bar')).status()).toBe(200);
     const row = page.getByRole('row', { name: `${prefix}Checkout` });
     await expect(row).toContainText(/outage|Degraded/, { timeout: 30_000 });
     await expect(row).toContainText('Tier 0');
@@ -151,6 +152,7 @@ test.describe.serial('business services', () => {
 
   test('stakeholder: dashboard and overview without incident details', async ({ browser }) => {
     const page = await signIn(browser, stakeholderEmail, '/status-dashboard');
+    expect((await page.request.get('/api/status-bar')).status()).toBe(403);
     await expect(page.getByRole('link', { name: `${prefix}Checkout:` })).toBeVisible();
     await expect(page.getByText(incidentTitle)).toHaveCount(0);
     await page.goto(`/services/business/${businessServiceId}`);

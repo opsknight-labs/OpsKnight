@@ -102,6 +102,20 @@ describe('public readiness response', () => {
     expect(response.status).toBe(200);
   });
 
+  it('bounds a stalled database and skips dependent checks', async () => {
+    vi.useFakeTimers();
+    try {
+      queryRaw.mockReturnValueOnce(new Promise(() => {}));
+      const response = GET(new NextRequest('http://localhost/api/health?mode=readiness'));
+      await vi.advanceTimersByTimeAsync(4000);
+      expect((await response).status).toBe(503);
+      expect(controlPlane).not.toHaveBeenCalled();
+      expect(queryRaw).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not expose database connection errors', async () => {
     queryRaw.mockRejectedValue(
       new Error('connect failed for postgresql://secret-user:secret-password@internal-db')

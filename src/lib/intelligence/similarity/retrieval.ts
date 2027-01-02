@@ -83,6 +83,17 @@ export type StoredFingerprint = {
   resolvedAt: Date | null;
 };
 
+// Avoid transferring alert cursors, resolution summaries and indexing state for every candidate.
+const scoringFields = {
+  incidentId: true,
+  serviceId: true,
+  template: true,
+  tokens: true,
+  labels: true,
+  incidentCreatedAt: true,
+  resolvedAt: true,
+} satisfies Record<keyof StoredFingerprint, true>;
+
 export function toFingerprint(row: StoredFingerprint): SimilarityFingerprint {
   const labels =
     row.labels && typeof row.labels === 'object' && !Array.isArray(row.labels) ? row.labels : {};
@@ -113,9 +124,12 @@ export async function findSimilarIncidents(
   const [capabilities, frequencies] = await Promise.all([detectCapabilities(), termFrequencies()]);
 
   const lexical = await withDbBudget({ maxDbMs: options.maxDbMs }, async tx => {
-    const source = await tx.incidentFingerprint.findUnique({ where: { incidentId } });
+    const source = await tx.incidentFingerprint.findUnique({
+      where: { incidentId },
+      select: scoringFields,
+    });
     if (!source) return null;
-    const query = toFingerprint({ ...source, incidentId });
+    const query = toFingerprint(source);
     const cap = options.candidateCap;
     const candidateIds = new Set<string>();
     const collect = (rows: Array<{ incidentId: string }>) => {
@@ -198,39 +212,41 @@ export async function findSimilarIncidents(
   if (candidateIds.size === 0) {
     return { tier: capabilities.similarityTier, candidatesEvaluated: 0, results: [] };
   }
-  return withDbBudget({ maxDbMs: options.maxDbMs }, async tx => {
-    const candidates = await tx.incidentFingerprint.findMany({
+  // Return the connection before CPU-bound scoring and sorting.
+  const candidates = await withDbBudget({ maxDbMs: options.maxDbMs }, tx =>
+    tx.incidentFingerprint.findMany({
       where: { incidentId: { in: [...candidateIds] } },
-    });
+      select: scoringFields,
+    })
+  );
 
-    const results = candidates
-      .map(candidate => ({
-        incidentId: candidate.incidentId,
-        createdAt: candidate.incidentCreatedAt,
-        ...scoreSimilarity(
-          query,
-          toFingerprint(candidate),
-          now,
-          cosines.get(candidate.incidentId),
-          idf,
-          options.weights
-        ),
-      }))
-      .filter(result => result.score >= options.minScore)
-      .sort(
-        (a, b) =>
-          b.score - a.score ||
-          b.createdAt.getTime() - a.createdAt.getTime() ||
-          (a.incidentId < b.incidentId ? -1 : 1)
-      )
-      .slice(0, options.limit)
-      .map(({ incidentId: id, score, components, matchedTokenCount }) => ({
-        incidentId: id,
-        score,
-        components,
-        matchedTokenCount,
-      }));
+  const results = candidates
+    .map(candidate => ({
+      incidentId: candidate.incidentId,
+      createdAt: candidate.incidentCreatedAt,
+      ...scoreSimilarity(
+        query,
+        toFingerprint(candidate),
+        now,
+        cosines.get(candidate.incidentId),
+        idf,
+        options.weights
+      ),
+    }))
+    .filter(result => result.score >= options.minScore)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.createdAt.getTime() - a.createdAt.getTime() ||
+        (a.incidentId < b.incidentId ? -1 : 1)
+    )
+    .slice(0, options.limit)
+    .map(({ incidentId: id, score, components, matchedTokenCount }) => ({
+      incidentId: id,
+      score,
+      components,
+      matchedTokenCount,
+    }));
 
-    return { tier: capabilities.similarityTier, candidatesEvaluated: candidates.length, results };
-  });
+  return { tier: capabilities.similarityTier, candidatesEvaluated: candidates.length, results };
 }

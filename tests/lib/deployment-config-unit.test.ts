@@ -1056,10 +1056,12 @@ describe('deployment configuration invariants', () => {
     expect(result.directWorkerConnections).toBe(43);
     // The isolated MCP pool is real database demand and is budgeted next to ingestion.
     expect(result.mcpConnections).toBe(2);
-    expect(result.totalDemand).toBe(result.webConnections + 43 + result.mcpConnections + 10);
-    expect(result.totalDemand).toBe(70);
+    expect(result.totalDemand).toBe(
+      result.webConnections + 43 + result.mcpConnections + result.lookupConnections + 10
+    );
+    expect(result.totalDemand).toBe(73);
     expect(result.safe).toBe(false);
-    expect(result.headroom).toBe(-10);
+    expect(result.headroom).toBe(-13);
     expect(
       calculateRuntimeCapacity({
         INGESTION_WORKER_REPLICAS: '2',
@@ -1071,7 +1073,7 @@ describe('deployment configuration invariants', () => {
         OPSKNIGHT_RUNTIME_MODE: 'integrated',
         INGESTION_WORKER_REPLICAS: '2',
       }).totalDemand
-    ).toBe(33); // previous total plus the two isolated MCP connections
+    ).toBe(46); // includes the embedded lane, MCP and pre-paging pools
     expect(() => calculateRuntimeCapacity({ INGESTION_WORKER_REPLICAS: '-1' })).toThrow();
     expect(() => calculateRuntimeCapacity({ DATABASE_CONNECTION_RESERVE: 'oops' })).toThrow();
   });
@@ -1080,8 +1082,8 @@ describe('deployment configuration invariants', () => {
     // Default split capacity within budget
     const defaultSplit = calculateRuntimeCapacity({ OPSKNIGHT_RUNTIME_MODE: 'split' });
     expect(defaultSplit.safe).toBe(true);
-    expect(defaultSplit.totalDemand).toBe(35);
-    expect(defaultSplit.headroom).toBe(45);
+    expect(defaultSplit.totalDemand).toBe(38);
+    expect(defaultSplit.headroom).toBe(42);
     expect(defaultSplit.mcpConnections).toBe(2);
 
     // A dedicated intelligence worker is off by default and, when deployed, counts against the budget.
@@ -1096,8 +1098,16 @@ describe('deployment configuration invariants', () => {
     // Integrated mode accounts for webReplicas * webPool
     const singleIntegrated = calculateRuntimeCapacity({ OPSKNIGHT_RUNTIME_MODE: 'integrated' });
     expect(singleIntegrated.safe).toBe(true);
-    expect(singleIntegrated.totalDemand).toBe(13);
-    expect(singleIntegrated.headroom).toBe(67);
+    expect(singleIntegrated.totalDemand).toBe(26);
+    expect(singleIntegrated.headroom).toBe(54);
+
+    const shared = calculateRuntimeCapacity({
+      OPSKNIGHT_RUNTIME_MODE: 'integrated',
+      DATABASE_URL: 'postgresql://localhost/test?connection_limit=40',
+      INTELLIGENCE_LANE_DATABASE_POOL_SIZE: '0',
+    });
+    expect(shared.lookupConnections).toBe(8);
+    expect(shared.totalDemand).toBe(51);
 
     const multiIntegrated = calculateRuntimeCapacity({
       OPSKNIGHT_RUNTIME_MODE: 'integrated',
@@ -1105,8 +1115,8 @@ describe('deployment configuration invariants', () => {
       DATABASE_POOL_SIZE_WEB: '10',
     });
     expect(multiIntegrated.safe).toBe(true);
-    expect(multiIntegrated.totalDemand).toBe(39);
-    expect(multiIntegrated.headroom).toBe(41);
+    expect(multiIntegrated.totalDemand).toBe(78);
+    expect(multiIntegrated.headroom).toBe(2);
     expect(multiIntegrated.mcpConnections).toBe(6);
 
     // Overflow budget triggers failure
@@ -1115,7 +1125,7 @@ describe('deployment configuration invariants', () => {
       DATABASE_MAX_CONNECTIONS: '25',
     });
     expect(overflow.safe).toBe(false);
-    expect(overflow.headroom).toBe(-10);
+    expect(overflow.headroom).toBe(-13);
 
     // PgBouncer bounds web connection demand
     const pgbouncerBounded = calculateRuntimeCapacity({
@@ -1126,9 +1136,15 @@ describe('deployment configuration invariants', () => {
       PGBOUNCER_RESERVE_POOL_SIZE: '5',
       DATABASE_MAX_CONNECTIONS: '80',
     });
-    expect(pgbouncerBounded.safe).toBe(true);
+    expect(pgbouncerBounded.safe).toBe(false);
     expect(pgbouncerBounded.webConnections).toBe(15);
-    expect(pgbouncerBounded.totalDemand).toBe(62);
+    expect(pgbouncerBounded.totalDemand).toBe(98);
+    expect(pgbouncerBounded.lookupConnections).toBe(36);
+    expect(
+      calculateRuntimeCapacity({ WEB_REPLICAS: '2', PREPAGING_LOOKUP_POOL_SIZE: '6' })
+        .lookupConnections
+    ).toBe(12);
+    expect(() => calculateRuntimeCapacity({ PREPAGING_LOOKUP_POOL_SIZE: '33' })).toThrow();
     expect(pgbouncerBounded.mcpConnections).toBe(24);
     expect(() => calculateRuntimeCapacity({ MCP_DATABASE_POOL_SIZE: '5' })).toThrow();
     expect(() => calculateRuntimeCapacity({ MCP_DATABASE_POOL_SIZE: '' })).toThrow();
@@ -1189,8 +1205,8 @@ describe('deployment configuration invariants', () => {
       SWARM_REPLICAS_STATUS_PROJECTOR: '2',
     });
     expect(swarmHa.safe).toBe(true);
-    expect(swarmHa.totalDemand).toBe(70);
-    expect(swarmHa.headroom).toBe(10);
+    expect(swarmHa.totalDemand).toBe(76);
+    expect(swarmHa.headroom).toBe(4);
 
     // HA Swarm capacity preflight with PgBouncer (2 replicas each)
     const swarmHaPgBouncer = calculateRuntimeCapacity({
@@ -1205,9 +1221,9 @@ describe('deployment configuration invariants', () => {
       SWARM_REPLICAS_RUNBOOK_WORKER: '2',
       SWARM_REPLICAS_STATUS_PROJECTOR: '2',
     });
-    expect(swarmHaPgBouncer.safe).toBe(true);
-    expect(swarmHaPgBouncer.totalDemand).toBe(80);
-    expect(swarmHaPgBouncer.headroom).toBe(0);
+    expect(swarmHaPgBouncer.safe).toBe(false);
+    expect(swarmHaPgBouncer.totalDemand).toBe(86);
+    expect(swarmHaPgBouncer.headroom).toBe(-6);
 
     // Swarm deploy.sh enforces fail-closed split image contract
     const deployScript = read('deploy/swarm/scripts/deploy.sh');

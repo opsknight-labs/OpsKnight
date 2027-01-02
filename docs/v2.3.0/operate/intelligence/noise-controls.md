@@ -177,7 +177,16 @@ of its lookups, the Noise controls page says so; set `PREPAGING_DEADLINE_MS` (a 
 default 5) on the application to give them more time. Suppression rules, maintenance windows and
 orchestration are decided from the in-memory snapshot and do not depend on it. That snapshot refreshes about
 every 30 seconds while any policy is SHADOW or ON, so a rule or window you save reaches every process within
-that time. Local measurements (`plans/intelligence-engine/certification/perf/README.md`) meet
+that time.
+
+Start in SHADOW and measure lookup outcomes and ingestion p99 at peak concurrency before switching to ON.
+Compose and Swarm forward `PREPAGING_DEADLINE_MS` and `PREPAGING_LOOKUP_POOL_SIZE`. Helm uses
+`web.prePagingDeadlineMs` (1–50) and `web.prePagingLookupPoolSize` (1–32, or 0 for automatic sizing).
+The split chart reserves the extra direct connections for every web replica up to the autoscaling maximum,
+including when PgBouncer handles primary queries. A main pool of 10 adds three lookup connections per pod.
+Increasing the deadline can reduce missed lookups but may slow ingestion.
+
+Local measurements (`plans/intelligence-engine/certification/perf/README.md`) meet
 the ingestion latency contract for the controls alone but not yet with the intelligence lane busy in the
 same process or during a 10,000-event burst, so treat ON as opt-in per service and keep it to services
 where the noise justifies the cost.

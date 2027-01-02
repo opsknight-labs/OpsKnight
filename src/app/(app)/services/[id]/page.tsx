@@ -497,7 +497,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
     ]);
   const aiEnabled = Boolean(aiPublicStatus?.aiEnabled);
   // A stale ?tab=intelligence link would otherwise select Overview without loading its content.
-  if (activeTab === 'intelligence' && (!aiEnabled || !intelligenceAccess?.visible)) {
+  if (activeTab === 'intelligence' && !intelligenceAccess?.visible) {
     redirect(`/services/${id}`);
   }
 
@@ -2317,7 +2317,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
               </Badge>
             )}
 
-            {aiEnabled &&
+            {intelligenceAccess?.visible &&
               (serviceNoiseMode === 'ON' || serviceNoiseMode === 'SHADOW') &&
               (intelligenceAccess?.visible ? (
                 <Link
@@ -2370,7 +2370,7 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
       {/* Tabbed Workspace */}
       <ServiceDetailTabs
         defaultTab={
-          activeTab === 'intelligence' && (!aiEnabled || !intelligenceAccess?.visible)
+          activeTab === 'intelligence' && !intelligenceAccess?.visible
             ? 'overview'
             : activeTab === 'automation' && !canReadAutomation
               ? 'overview'
@@ -2382,9 +2382,9 @@ export default async function ServiceDetailPage({ params, searchParams }: Servic
             <AutomationShell serviceId={service.id} />
           ) : undefined
         }
-        showIntelligenceTab={aiEnabled && Boolean(intelligenceAccess?.visible)}
+        showIntelligenceTab={Boolean(intelligenceAccess?.visible)}
         intelligenceContent={
-          aiEnabled && intelligenceAccess?.visible && activeTab === 'intelligence' ? (
+          intelligenceAccess?.visible && activeTab === 'intelligence' ? (
             <Suspense fallback={<ServiceIntelligenceTabSkeleton />}>
               <ServiceIntelligenceTab access={intelligenceAccess} timeZone={userTimeZone} />
             </Suspense>

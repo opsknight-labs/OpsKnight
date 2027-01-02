@@ -109,7 +109,7 @@ At creation time:
 
 ## Run the repository restore drill
 
-The supplied drill accepts plain SQL, gzip-compressed SQL, or custom-format dumps and restores into an isolated PostgreSQL 15 container:
+The supplied drill accepts plain SQL, gzip-compressed SQL, or custom-format dumps and restores into an isolated PostgreSQL 16 container with pgvector. Set `POSTGRES_IMAGE` to an image compatible with the source major version and all extensions used in the dump. The default is `pgvector/pgvector:pg16`.
 
 ```bash
 deploy/scripts/drills/verify-backup-restore.sh \

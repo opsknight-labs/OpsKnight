@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../src/lib/db/create-client';
 import bcrypt from 'bcryptjs';
 
 /**
@@ -12,7 +12,7 @@ import bcrypt from 'bcryptjs';
  * selects:
  *   DATABASE_URL=postgresql://…/opsknight_test npx playwright test --project=service-graph
  */
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 const password = 'Service-Graph-E2E-4471!';
 const adminEmail = 'e2e-service-graph-admin@example.com';
 const prefix = 'e2e-graph-';
@@ -186,6 +186,8 @@ test.describe.serial('service graph', () => {
     await expect(edge).toBeAttached({ timeout: 30_000 });
     // The re-laid-out edge can sit outside the scrolled viewport; the click bubbles to the edge.
     await edge.locator('.react-flow__edge-interaction').dispatchEvent('click');
+    const details = page.getByRole('alertdialog', { name: 'Dependency', exact: true });
+    await details.getByRole('button', { name: 'Remove…' }).click();
     await expect(page.getByRole('alertdialog', { name: 'Remove dependency?' })).toBeVisible();
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(page.getByText('Dependency removed.')).toBeVisible();

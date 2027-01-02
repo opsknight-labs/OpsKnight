@@ -276,3 +276,39 @@ manualAssets:
     sha256: 06d21f3d6892f5db9b2d9efdafe2dd31bf61986536bbe556a0af90d74f7ca355
     provenance: Slack ChatOps captured on the OpsKnight staging workspace running develop b561f33 (#1078, #1082) on 2026-11-28, with a demo incident; names, emails and direct-message contacts are blurred.
     classification: manual-product-example
+  business-service-form.png:
+    sha256: 01ac391225ffe7607533d00bfa4c2192591ec341b46df14a85349decc43c3488
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  business-service-members.png:
+    sha256: a2fce3c324a5d4ddf8eb95e8fe63cd389444f260efc395536d658a51ec470d5f
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  business-service-overview.png:
+    sha256: c67e5b881d031daf68228ca41d5442a6f975fb24e36e85932480d74136927adb
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  business-service-status-pages.png:
+    sha256: 3cfc534de5f1ab37cf8eab38ddfc5d816e05b24e8e0dc90fb8ba345faef506c6
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  business-services-catalog.png:
+    sha256: c2be158e714ce55434aa20a50628f051f4f202a2bd5e08274cf5acd163f814c3
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  status-page-business-expanded.png:
+    sha256: fd4339e0fdf1d9992fb62434922c99691a9efb03099904a2c99ffa9ff1e527e3
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  status-page-business-groups.png:
+    sha256: acf1498e37bee32246ac456ef123e20c2efb87aa463ed92518fedb410349ed68
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  status-page-business-mobile.png:
+    sha256: 47575ae78daa04f23f3d279e9b193742b27ff4eb1eca9b4630ddce5996ca4970
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
+  status-page-business-settings.png:
+    sha256: ffaf201ec7a4716bde02553fb22a2b8152c556bf240549cc6b4157f4f48c7daf
+    provenance: Product screenshot added with the business service guides in PR 1084 (b561f3342220f74b3c1af42bdd403903f15cccba).
+    classification: manual-product-example
