@@ -27,13 +27,19 @@ const GREETINGS: Greeting[] = [
 const HOLD_MS = 2600;
 const FADE_MS = 420;
 
-export default function HelloGreeting({ className }: { className?: string }) {
+export default function HelloGreeting({
+  className,
+  paused = false,
+}: {
+  className?: string;
+  paused?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   const [shown, setShown] = useState(true);
 
   useEffect(() => {
-    // Respect reduced motion by simply staying on the first greeting.
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    // Respect reduced motion and pause while error alerts are active.
+    if (paused || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
 
     let fadeTimer: ReturnType<typeof setTimeout>;
     const rotate = setInterval(() => {
@@ -48,9 +54,9 @@ export default function HelloGreeting({ className }: { className?: string }) {
       clearInterval(rotate);
       clearTimeout(fadeTimer);
     };
-  }, []);
+  }, [paused]);
 
-  const greeting = GREETINGS.at(index) ?? FIRST;
+  const greeting = paused ? FIRST : (GREETINGS.at(index) ?? FIRST);
 
   return (
     <>
@@ -66,8 +72,8 @@ export default function HelloGreeting({ className }: { className?: string }) {
           className
         )}
         style={{
-          opacity: shown ? 1 : 0,
-          transform: shown ? 'translateY(0) scale(1)' : 'translateY(3px) scale(0.98)',
+          opacity: paused || shown ? 1 : 0,
+          transform: paused || shown ? 'translateY(0) scale(1)' : 'translateY(3px) scale(0.98)',
           transitionDuration: `${FADE_MS}ms`,
         }}
       >
