@@ -153,20 +153,21 @@ describe('desktop login authentication methods', () => {
     expect(alert).toHaveTextContent('Ask an administrator to approve your SSO access');
   });
 
-  it('renders an accessible h1 greeting heading and clears Caps Lock hint on keyup', () => {
+  it('renders an accessible h1 heading and clears Caps Lock on keyup and blur', () => {
     renderLogin({ ssoEnabled: false, localAuthEnabled: true });
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Welcome');
 
     const passwordInput = screen.getByPlaceholderText('Enter your password');
-    fireEvent.keyDown(passwordInput, {
-      modifierCapsLock: true,
-    });
+    fireEvent.keyDown(passwordInput, { modifierCapsLock: true });
     expect(screen.getByText('Caps Lock is ON')).toBeInTheDocument();
 
-    fireEvent.keyUp(passwordInput, {
-      modifierCapsLock: false,
-    });
+    fireEvent.keyUp(passwordInput, { modifierCapsLock: false });
+    expect(screen.queryByText('Caps Lock is ON')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(passwordInput, { modifierCapsLock: true });
+    expect(screen.getByText('Caps Lock is ON')).toBeInTheDocument();
+    fireEvent.blur(passwordInput);
     expect(screen.queryByText('Caps Lock is ON')).not.toBeInTheDocument();
   });
 
@@ -218,5 +219,23 @@ describe('desktop login authentication methods', () => {
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Continue with Company SSO' })).toBeEnabled();
     });
+  });
+
+  it('shows inline validation errors when submitting empty credentials', () => {
+    renderLogin({ ssoEnabled: false, localAuthEnabled: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(screen.getByText('Enter your email address')).toBeInTheDocument();
+    expect(screen.getByText('Enter your password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('uses a higher-contrast border for the unchecked remember me box', () => {
+    renderLogin({ ssoEnabled: false, localAuthEnabled: true });
+
+    const checkbox = screen.getByRole('checkbox', { name: /remember me/i });
+    expect(checkbox.querySelector('span')?.className).toContain('border-foreground/35');
   });
 });
