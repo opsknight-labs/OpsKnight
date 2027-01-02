@@ -41,7 +41,7 @@ import { dirname, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { monitorEventLoopDelay, performance, PerformanceObserver } from 'node:perf_hooks';
 import { evaluateCandidateNoiseEffectiveness } from './noise-load-gate';
-import prisma from '../../src/lib/prisma';
+import prisma, { disconnectPrisma } from '../../src/lib/prisma';
 import { poolWaitingCount } from '../../src/lib/db/create-client';
 import { processEvent, type EventPayload } from '../../src/lib/events';
 import {
@@ -1222,13 +1222,13 @@ async function main() {
   );
   for (const breach of breaches) console.log(`  breach: ${breach}`);
   await disconnectNoiseLookupClient();
-  await prisma.$disconnect();
+  await disconnectPrisma();
   // 1 = contract breached on a quiet host; 2 = the run cannot be judged and must be repeated.
   if (options.gate && !gate.passed) process.exitCode = gate.status === 'INVALID' ? 2 : 1;
 }
 
 main().catch(async error => {
   console.error(error);
-  await prisma.$disconnect();
+  await disconnectPrisma();
   process.exit(1);
 });

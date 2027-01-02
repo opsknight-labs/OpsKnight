@@ -26,7 +26,7 @@ import { cpus, loadavg } from 'node:os';
 import { dirname, resolve as resolvePath } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import prisma from '../../src/lib/prisma';
+import prisma, { disconnectPrisma } from '../../src/lib/prisma';
 import {
   DEFAULT_POLICY_DEFINITION,
   INTELLIGENCE_ENGINE_VERSION,
@@ -362,12 +362,12 @@ async function main() {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(report, null, 2) + '\n');
   console.log(JSON.stringify(report, null, 2));
-  await prisma.$disconnect();
+  await disconnectPrisma();
   if (options.gate && !gate.passed) process.exitCode = 1;
 }
 
 main().catch(async error => {
   console.error(error);
-  await prisma.$disconnect();
+  await disconnectPrisma();
   process.exit(1);
 });
