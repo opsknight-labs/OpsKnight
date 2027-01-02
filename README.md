@@ -22,7 +22,7 @@ No per-seat pricing. Your incident data stays in your own database.</p>
   <a href="https://github.com/sponsors/dushyant-rahangdale"><img src="https://img.shields.io/badge/sponsor-%E2%9D%A4-ea4aaa?style=flat&logo=githubsponsors&logoColor=white" alt="Sponsor"></a>
 </p>
 
-**[Website](https://opsknight.com/)** &nbsp;·&nbsp; **[Documentation](https://opsknight.com/docs/v2.2.0/)** &nbsp;·&nbsp; **[Quick start](#-quick-start)** &nbsp;·&nbsp; **[Watch product tour (3:34)](https://youtu.be/tE3Y1R4Hteg)** &nbsp;·&nbsp; **[What's new in 2.0](#-whats-new-in-20)** &nbsp;·&nbsp; **[Sponsor](https://github.com/sponsors/dushyant-rahangdale)**
+**[Website](https://opsknight.com/)** &nbsp;·&nbsp; **[Documentation](https://opsknight.com/docs/v2.2.0/)** &nbsp;·&nbsp; **[Quick start](#-quick-start)** &nbsp;·&nbsp; **[Watch product tour (3:34)](https://youtu.be/tE3Y1R4Hteg)** &nbsp;·&nbsp; **[What's new in 2.0](#-whats-new-in-20)** &nbsp;·&nbsp; **[Instagram](https://www.instagram.com/opsknight_oss/)** &nbsp;·&nbsp; **[Sponsor](https://github.com/sponsors/dushyant-rahangdale)**
 
 </div>
 
@@ -318,6 +318,7 @@ Bug reports, focused feature requests, documentation fixes and code contribution
   <a href="https://github.com/opsknight-labs/OpsKnight/issues"><img src="https://img.shields.io/badge/Issues-Report_a_bug-d73a49?style=for-the-badge&logo=github&logoColor=white" alt="Report a bug"></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/PRs-Welcome-22c55e?style=for-the-badge&logo=git&logoColor=white" alt="Contributing guide"></a>
   <a href="ROADMAP.md"><img src="https://img.shields.io/badge/Roadmap-View-6366f1?style=for-the-badge&logo=target&logoColor=white" alt="Roadmap"></a>
+  <a href="https://www.instagram.com/opsknight_oss/"><img src="https://img.shields.io/badge/Instagram-@opsknight__oss-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram @opsknight_oss"></a>
 </p>
 
 ### 💖 Sustain OpsKnight
