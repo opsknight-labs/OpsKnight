@@ -140,6 +140,12 @@ statusProjector:
 
 Keep migration and non-Web roles on direct PostgreSQL. Add [PgBouncer](./pgbouncer) only for Web.
 
+The chart reserves two direct MCP connections and an additional noise lookup pool per Web replica.
+It uses the autoscaling maximum when enabled. With the chart defaults, split mode needs a budget
+of 80 application connections, or 90 with the default PgBouncer settings. The values above use
+different pool sizes. Render the actual values and leave additional headroom for migration,
+monitoring and recovery. Reduce pool sizes or replica counts if the database cannot support them.
+
 ## Deploy split runtime
 
 Lint, render, and inspect the chart. The integrated Deployment must be absent.

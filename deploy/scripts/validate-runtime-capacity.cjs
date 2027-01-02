@@ -130,7 +130,18 @@ function calculateRuntimeCapacity(customEnv) {
       env.WEB_REPLICAS,
     1
   );
-  const webPool = parseStrictPositiveInt('DATABASE_POOL_SIZE_WEB', env.DATABASE_POOL_SIZE_WEB, 10);
+  let integratedLimit;
+  if (mode === 'integrated') {
+    try {
+      integratedLimit = new URL(env.OPSKNIGHT_DATABASE_URL || env.DATABASE_URL).searchParams.get('connection_limit');
+    } catch {
+      // Deployments using secret files supply the pool size independently.
+    }
+  }
+  const webPool = mode === 'integrated'
+    ? parseStrictPositiveInt('DATABASE_POOL_SIZE_INTEGRATED', env.DATABASE_POOL_SIZE_INTEGRATED ||
+        env.DATABASE_POOL_SIZE || integratedLimit || env.DATABASE_POOL_SIZE_WEB, 10)
+    : parseStrictPositiveInt('DATABASE_POOL_SIZE_WEB', env.DATABASE_POOL_SIZE_WEB, 10);
   if (env.MCP_DATABASE_POOL_SIZE !== undefined && !/^\d+$/.test(String(env.MCP_DATABASE_POOL_SIZE).trim())) {
     throw new Error('MCP_DATABASE_POOL_SIZE must be an integer between 1 and 4');
   }
@@ -140,6 +151,14 @@ function calculateRuntimeCapacity(customEnv) {
   // requests, and web PgBouncer does not bound these direct connections.
   const mcpReplicas = mode === 'integrated' ? integratedReplicas : webReplicas;
   const mcpConnections = mcpReplicas * mcpPool;
+  // Every HTTP process may warm a direct pool for SHADOW or ON policies.
+  const lookupPool = parseStrictPositiveInt(
+    'PREPAGING_LOOKUP_POOL_SIZE',
+    env.PREPAGING_LOOKUP_POOL_SIZE || undefined,
+    Math.min(8, Math.max(2, Math.ceil(webPool / 4)))
+  );
+  if (lookupPool > 32) throw new Error('PREPAGING_LOOKUP_POOL_SIZE must be between 1 and 32');
+  const lookupConnections = mcpReplicas * lookupPool;
 
   const pgbouncerReplicas = parseStrictPositiveInt(
     'PGBOUNCER_REPLICAS',
@@ -264,8 +283,8 @@ function calculateRuntimeCapacity(customEnv) {
     throw new Error('DATABASE_POOL_SIZE_INGESTION_WORKER must not exceed 100');
   const ingestionConnections = ingestionReplicas * ingestionPool;
 
-  // The optional dedicated intelligence lane (OPSKNIGHT_PROCESS_ROLE=intelligence-worker). Off by default:
-  // the lane otherwise runs inside the integrated and general worker processes and their pools.
+  // Dedicated lane replicas have their own pool and a LISTEN session. An integrated
+  // process instead runs the lane on a separate pool unless sharing is explicitly enabled.
   const intelligenceReplicaValue =
     env.SWARM_REPLICAS_INTELLIGENCE_WORKER ||
     env.SWARM_INTELLIGENCE_WORKER_REPLICAS ||
@@ -279,7 +298,12 @@ function calculateRuntimeCapacity(customEnv) {
     env.DATABASE_POOL_SIZE_INTELLIGENCE_WORKER,
     5
   );
-  const intelligenceConnections = intelligenceReplicas * (intelligencePool + 1);
+  const lanePool = env.INTELLIGENCE_LANE_DATABASE_POOL_SIZE === '0' ? 0 : Math.max(2,
+    parseStrictPositiveInt('INTELLIGENCE_LANE_DATABASE_POOL_SIZE', env.INTELLIGENCE_LANE_DATABASE_POOL_SIZE, 10));
+  if (lanePool > 16) throw new Error('INTELLIGENCE_LANE_DATABASE_POOL_SIZE must be between 0 and 16');
+  const integratedLaneConnections = mode === 'integrated' && !intelligenceReplicas
+    ? integratedReplicas * lanePool : 0;
+  const intelligenceConnections = intelligenceReplicas * (intelligencePool + 1) + integratedLaneConnections;
   const reserveValue = env.DATABASE_CONNECTION_RESERVE;
   const connectionReserve =
     reserveValue === '0'
@@ -311,7 +335,7 @@ function calculateRuntimeCapacity(customEnv) {
         projectorReplicas * projectorPool;
 
   const totalDemand =
-    webConnections + directWorkerConnections + mcpConnections + connectionReserve;
+    webConnections + directWorkerConnections + mcpConnections + lookupConnections + connectionReserve;
   const safe = totalDemand <= maxConnections;
   const headroom = maxConnections - totalDemand;
 
@@ -321,14 +345,20 @@ function calculateRuntimeCapacity(customEnv) {
     webConnections,
     directWorkerConnections,
     mcpConnections,
+    lookupConnections,
     totalDemand,
     connectionReserve,
     maxConnections,
     safe,
     headroom,
     breakdown: {
+      lookup: { replicas: mcpReplicas, pool: lookupPool, total: lookupConnections },
       mcp: { replicas: mcpReplicas, pool: mcpPool, total: mcpConnections },
-      intelligence: { replicas: intelligenceReplicas, pool: intelligencePool, total: intelligenceConnections },
+      intelligence: {
+        replicas: integratedLaneConnections ? integratedReplicas : intelligenceReplicas,
+        pool: integratedLaneConnections ? lanePool : intelligencePool,
+        total: intelligenceConnections,
+      },
       ingestionWorker: {
         replicas: ingestionReplicas,
         pool: ingestionPool,
@@ -404,6 +434,10 @@ function main() {
         const composePath = process.argv[i + 1];
         if (fs.existsSync(composePath)) {
           const content = fs.readFileSync(composePath, 'utf8');
+          if (content.includes('opsknight-intelligence-worker:')) {
+            process.env.INTELLIGENCE_WORKER_REPLICAS ??= '1';
+            process.env.DATABASE_POOL_SIZE_INTELLIGENCE_WORKER ||= '3';
+          }
           if (content.includes('opsknight-ingestion-worker:')) {
             process.env.INGESTION_WORKER_REPLICAS ??= '1';
             process.env.DATABASE_POOL_SIZE_INGESTION_WORKER ||= '5';
@@ -424,6 +458,7 @@ function main() {
     console.log(`Headroom / Safety Margin:   ${analysis.headroom} connections`);
     console.log(`\nBreakdown:`);
     console.log(`- Web Tier: ${JSON.stringify(analysis.breakdown.web)}`);
+    console.log(`- Pre-paging Direct Pool: ${JSON.stringify(analysis.breakdown.lookup)}`);
     console.log(`- MCP Direct Pool: ${JSON.stringify(analysis.breakdown.mcp)}`);
     if (analysis.breakdown.pgbouncer) {
       console.log(`- PgBouncer: ${JSON.stringify(analysis.breakdown.pgbouncer)}`);
