@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { signIn } from 'next-auth/react';
 
 vi.mock('next-auth/react', () => ({ signIn: vi.fn() }));
 vi.mock('next/image', () => ({
@@ -167,5 +168,55 @@ describe('desktop login authentication methods', () => {
       modifierCapsLock: false,
     });
     expect(screen.queryByText('Caps Lock is ON')).not.toBeInTheDocument();
+  });
+
+  it('shows green redirecting success state on the SSO button while waiting for the provider', async () => {
+    vi.mocked(signIn).mockResolvedValueOnce(undefined);
+    renderLogin({ ssoEnabled: true, localAuthEnabled: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Company SSO' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Redirecting to Company SSO' })).toBeDisabled();
+    });
+    const successButton = screen.getByRole('button', { name: 'Redirecting to Company SSO' });
+    expect(successButton).toHaveTextContent('Redirecting to Company SSO...');
+    expect(successButton.className).toContain('bg-status-ok');
+    expect(successButton.className).toContain('disabled:opacity-100');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled();
+  });
+
+  it('resets the SSO button and shows an error when SSO initiation fails', async () => {
+    vi.mocked(signIn).mockRejectedValueOnce(new Error('SSO sign-in timed out. Please try again.'));
+    renderLogin({ ssoEnabled: true, localAuthEnabled: false });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Company SSO' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'SSO sign-in timed out. Please try again.'
+      );
+    });
+    expect(screen.getByRole('button', { name: 'Continue with Company SSO' })).toBeEnabled();
+  });
+
+  it('resets the SSO button when restored from bfcache via pageshow', async () => {
+    vi.mocked(signIn).mockResolvedValueOnce(undefined);
+    renderLogin({ ssoEnabled: true, localAuthEnabled: false });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Company SSO' }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Redirecting to Company SSO' })).toBeDisabled();
+    });
+
+    const pageShowEvent = new Event('pageshow');
+    Object.defineProperty(pageShowEvent, 'persisted', { value: true });
+    act(() => {
+      window.dispatchEvent(pageShowEvent);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Continue with Company SSO' })).toBeEnabled();
+    });
   });
 });

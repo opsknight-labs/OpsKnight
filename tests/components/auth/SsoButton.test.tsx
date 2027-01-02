@@ -45,6 +45,17 @@ describe('SsoButton', () => {
     expect(screen.getByRole('button')).toBeDisabled();
   });
 
+  it('shows green success state when redirecting to SSO provider', () => {
+    render(<SsoButton success={true} providerType="azure" onClick={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Redirecting to Microsoft' });
+    expect(button).toHaveTextContent('Redirecting to Microsoft...');
+    expect(button.className).toContain('bg-status-ok');
+    expect(button.className).toContain('border-status-ok');
+    expect(button.className).toContain('text-white');
+    expect(button.className).toContain('disabled:opacity-100');
+    expect(button).toBeDisabled();
+  });
+
   it('handles click events', () => {
     const handleClick = vi.fn();
     render(<SsoButton onClick={handleClick} />);

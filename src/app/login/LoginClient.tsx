@@ -2,7 +2,7 @@
 
 import { useHydrated } from '@/hooks/useHydrated';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -98,7 +98,9 @@ export default function LoginClient({
   const endedNotice = sessionEndMessage(endedReason);
   const [showPassword, setShowPassword] = useState(false);
   const [isSSOLoading, setIsSSOLoading] = useState(false);
+  const [isSSOSuccess, setIsSSOSuccess] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const isBusy = isSubmitting || isSSOLoading || isSSOSuccess || isSuccess;
   const [showPasswordSet, setShowPasswordSet] = useState(() => Boolean(passwordSet));
   const [isShaking, setIsShaking] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
@@ -133,8 +135,22 @@ export default function LoginClient({
 
   const allowStoredFallback = Boolean(errorCode || endedReason || sessionRevoked);
 
+  // Reset button state if the user returns from the identity provider via bfcache.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setIsSSOLoading(false);
+        setIsSSOSuccess(false);
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
   const handleSSO = async () => {
+    dismissError();
     setIsSSOLoading(true);
+    setIsSSOSuccess(false);
     try {
       await promiseWithTimeout(purgeBrowserAuthCaches(), 5_000).catch(() => {});
       const safeSsoTarget = resolvePostLoginTarget(
@@ -148,12 +164,16 @@ export default function LoginClient({
         15_000,
         'SSO sign-in timed out. Please try again.'
       );
+      // NextAuth v4 OIDC signIn initiates window.location.href and resolves to
+      // undefined. Keep the green success state visible while waiting for the IdP.
+      setIsSSOLoading(false);
+      setIsSSOSuccess(true);
     } catch (err: unknown) {
+      setIsSSOLoading(false);
+      setIsSSOSuccess(false);
       setError(
         plainMessage(err instanceof Error && err.message ? err.message : 'Connection failed')
       );
-    } finally {
-      setIsSSOLoading(false);
     }
   };
 
@@ -215,8 +235,8 @@ export default function LoginClient({
   };
 
   return (
-    <AuthLayout isSuccess={isSuccess}>
-      <AuthCard isSuccess={isSuccess}>
+    <AuthLayout isSuccess={isSuccess || isSSOSuccess}>
+      <AuthCard isSuccess={isSuccess || isSSOSuccess}>
         {/* Brand Header */}
         <div className="text-center mb-7">
           <div className="flex items-center justify-center mb-3.5">
@@ -371,6 +391,7 @@ export default function LoginClient({
               providerLabel={ssoProviderLabel}
               onClick={handleSSO}
               loading={isSSOLoading}
+              success={isSSOSuccess}
               disabled={!hydrated || isSubmitting || isSuccess}
             />
             {localAuthEnabled && (
@@ -440,7 +461,7 @@ export default function LoginClient({
                   aria-describedby={emailInvalid ? 'login-email-error' : undefined}
                   className={cn(authFieldClass, 'pr-4', emailInvalid && 'border-destructive')}
                   placeholder="you@company.com"
-                  disabled={!hydrated || isSubmitting || isSuccess}
+                  disabled={!hydrated || isBusy}
                 />
                 {emailInvalid && (
                   <div className="absolute right-3 z-10 text-destructive" aria-hidden="true">
@@ -483,7 +504,7 @@ export default function LoginClient({
                   aria-describedby={capsLockOn ? 'login-password-capslock' : undefined}
                   className={cn(authFieldClass, 'pr-11')}
                   placeholder="Enter your password"
-                  disabled={!hydrated || isSubmitting || isSuccess}
+                  disabled={!hydrated || isBusy}
                 />
                 <button
                   type="button"
@@ -508,10 +529,8 @@ export default function LoginClient({
                     role="checkbox"
                     aria-checked={rememberMe}
                     aria-describedby={trustedPwa ? 'login-remember-help' : undefined}
-                    onClick={() =>
-                      !isSubmitting && !isSuccess && setRememberMeOverride(!rememberMe)
-                    }
-                    disabled={!hydrated || isSubmitting || isSuccess}
+                    onClick={() => !isBusy && setRememberMeOverride(!rememberMe)}
+                    disabled={!hydrated || isBusy}
                     className="flex items-center gap-2.5 cursor-pointer select-none group focus:outline-hidden disabled:opacity-50"
                   >
                     {/* Custom checkbox — focus ring shown on the box itself for keyboard users */}
@@ -579,7 +598,7 @@ export default function LoginClient({
             {/* Primary CTA Button */}
             <button
               type="submit"
-              disabled={isSubmitting || isSSOLoading || isSuccess}
+              disabled={isBusy}
               aria-busy={isSubmitting || undefined}
               className={cn(
                 'group relative w-full h-11 2xl:h-12 px-4 rounded-lg font-semibold text-sm 2xl:text-base transition-all duration-150 flex items-center justify-center gap-2 mt-3 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.995] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
