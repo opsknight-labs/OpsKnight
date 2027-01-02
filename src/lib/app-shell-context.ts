@@ -62,20 +62,28 @@ export async function getAppShellContext(
   const context = requestContext ?? (await getRequestActorContext());
   if (!context) return null;
 
+  let accessContext: AccessContext = {
+    mode: 'NONE',
+    canOperate: false,
+    teamCount: 0,
+    serviceCount: 0,
+    incidentCount: 0,
+  };
+  const stakeholder = context.actor.role === 'STAKEHOLDER';
   // Run shell dependencies independently with graceful degradation
   const [urgencyResult, statusPagesResult, accessContextResult] = await Promise.allSettled([
-    // Async so a viewer without incident access (STAKEHOLDER) degrades to "unavailable" counts
-    // instead of incidentReadWhere throwing synchronously and taking the whole shell down.
-    (async () =>
-      prisma.incident.groupBy({
-        by: ['urgency'],
-        where: {
-          AND: [incidentReadWhere(context.actor), { status: { in: activeIncidentStatuses() } }],
-        },
-        _count: { _all: true },
-      }))(),
+    stakeholder
+      ? []
+      : (async () =>
+          prisma.incident.groupBy({
+            by: ['urgency'],
+            where: {
+              AND: [incidentReadWhere(context.actor), { status: { in: activeIncidentStatuses() } }],
+            },
+            _count: { _all: true },
+          }))(),
     loadEnabledStatusPages(),
-    resolveAccessContext(context.actor),
+    stakeholder ? accessContext : resolveAccessContext(context.actor),
   ]);
 
   let statusPages: AppShellContext['statusPages'] = [];
@@ -87,13 +95,6 @@ export async function getAppShellContext(
     });
   }
 
-  let accessContext: AccessContext = {
-    mode: 'NONE',
-    canOperate: false,
-    teamCount: 0,
-    serviceCount: 0,
-    incidentCount: 0,
-  };
   let accessContextUnavailable = false;
   if (accessContextResult.status === 'fulfilled') {
     accessContext = accessContextResult.value;
@@ -136,7 +137,9 @@ export async function getAppShellContext(
   } else if (accessContext.mode === 'NONE') {
     systemStatus = 'neutral';
     statusLabel = 'No operational scope';
-    statusDetail = 'Join a team or receive an incident assignment to see operational status';
+    statusDetail = stakeholder
+      ? 'Incident information is restricted for stakeholders'
+      : 'Join a team or receive an incident assignment to see operational status';
   } else if (accessContext.mode === 'SCOPED') {
     statusLabel = 'Your scope is clear';
     statusDetail = 'No active incidents in your operational scope';

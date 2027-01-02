@@ -250,12 +250,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                               </main>
                             </div>
                           </div>
-                          <StatusBar
-                            shifts={statusBar.shifts}
-                            counts={statusBar.counts}
-                            health={statusBar.health}
-                            renderedAt={statusBar.renderedAt}
-                          />
+                          {userRole !== 'STAKEHOLDER' && (
+                            <StatusBar
+                              shifts={statusBar.shifts}
+                              counts={statusBar.counts}
+                              health={statusBar.health}
+                              renderedAt={statusBar.renderedAt}
+                            />
+                          )}
                         </div>
                         <CreateIncidentModal />
                         <Suspense fallback={null}>

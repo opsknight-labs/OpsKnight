@@ -10,7 +10,7 @@ vi.mock('@/lib/prisma', () => ({ default: db }));
 const plaintext = 'routing-key-plaintext-0123456789abcdef';
 let stored: string;
 
-const post = async (key: string) => {
+const request = async (key: string) => {
   const { POST } = await import('@/app/api/events/route');
   const res = await POST(
     new NextRequest('http://localhost/api/events', {
@@ -19,6 +19,10 @@ const post = async (key: string) => {
       body: '{}',
     })
   );
+  return res;
+};
+const post = async (key: string) => {
+  const res = await request(key);
   return (await res.json()) as { error?: { code?: string }; code?: string };
 };
 const code = (body: { error?: { code?: string }; code?: string }) =>
@@ -34,6 +38,20 @@ beforeEach(() => {
 });
 
 describe('/api/events routing-key authentication', () => {
+  it('returns a retryable response on database outage during authentication', async () => {
+    const { Prisma } = await import('@prisma/client');
+    db.integration.findFirst.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('private host', {
+        code: 'P1001',
+        clientVersion: 'test',
+      })
+    );
+    const res = await request(plaintext);
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('5');
+    expect(await res.text()).not.toContain('private host');
+  });
+
   it('finds encrypted keys by fingerprint and accepts the plaintext key', async () => {
     db.integration.findFirst.mockResolvedValue({
       id: 'i1',

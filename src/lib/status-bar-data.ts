@@ -291,6 +291,14 @@ export type StatusBarData = {
 /** Initial status bar data for the app layout. Never rejects: a failed read hides its item. */
 export async function getStatusBarData(actor: AuthorizationActor): Promise<StatusBarData> {
   const now = new Date();
+  if (actor.role === 'STAKEHOLDER') {
+    return {
+      counts: { assigned: 0, unacked: 0 },
+      shifts: [],
+      health: { ...EMPTY_HEALTH, asOf: now.getTime() },
+      renderedAt: now.getTime(),
+    };
+  }
   const [counts, shifts, health] = await Promise.allSettled([
     getMyIncidentCounts(actor),
     getStatusBarShifts(actor, now),

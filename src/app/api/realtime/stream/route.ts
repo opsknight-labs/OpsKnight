@@ -60,7 +60,9 @@ export async function GET(req: NextRequest) {
       return new Response('Unauthorized', { status: 401 });
     }
     let streamAuthorization: StreamAuthorization = initialAuthorization;
-    const signalOnly = req.nextUrl.searchParams.get('mode') === 'signal';
+    const signalOnly =
+      initialAuthorization.role === 'STAKEHOLDER' ||
+      req.nextUrl.searchParams.get('mode') === 'signal';
 
     let cleanup: () => void = () => {};
 

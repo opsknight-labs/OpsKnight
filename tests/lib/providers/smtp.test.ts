@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { sendEmail } from '@/lib/email';
+import { sendEmail, isSafeEmailFailoverCondition } from '@/lib/email';
 import type { EmailConfig } from '@/lib/notification-providers';
 
 const mockSendMail = vi.fn();
@@ -146,6 +146,43 @@ describe('SMTP Provider Transport Contract', () => {
     expect(result.statusCode).toBe(429);
     expect(result.retryAfterMs).toBe(60_000);
   });
+  it.each(['CONNECT_TIMEOUT', 'GREETING_TIMEOUT', 'UPGRADE_TIMEOUT'])(
+    'allows retry before SMTP submission at %s',
+    async timeoutType => {
+      mockSendMail.mockRejectedValueOnce({
+        message: 'Timeout',
+        code: 'ETIMEDOUT',
+        command: 'CONN',
+        timeoutType,
+      });
+      const result = await sendEmail(
+        { to: 'admin@internal.corp', subject: 'x', html: '<p>x</p>' },
+        validConfig
+      );
+      expect(result.errorCode).toBe('SMTP_SETUP_EXPIRED');
+      expect(isSafeEmailFailoverCondition(result)).toBe(true);
+    }
+  );
+
+  it.each([
+    ['CONN', 'SOCKET_TIMEOUT'],
+    ['CONN', undefined],
+    ['DATA', 'CONNECT_TIMEOUT'],
+  ])('keeps ambiguous SMTP failures fenced at %s / %s', async (command, timeoutType) => {
+    mockSendMail.mockRejectedValueOnce({
+      message: 'Timeout',
+      code: 'ETIMEDOUT',
+      command,
+      timeoutType,
+    });
+    const result = await sendEmail(
+      { to: 'admin@internal.corp', subject: 'x', html: '<p>x</p>' },
+      validConfig
+    );
+    expect(result.errorCode).toBe('ETIMEDOUT');
+    expect(isSafeEmailFailoverCondition(result)).toBe(false);
+  });
+
   it('maps SMTP reply codes onto HTTP semantics (5xx rejection, 4xx transient)', async () => {
     mockSendMail.mockRejectedValueOnce({
       message: "Can't send mail - all recipients were rejected: 550 5.1.1 User unknown",

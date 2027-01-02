@@ -169,14 +169,18 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
             oldestPendingAgeSeconds: number | null;
           }>
         >`
-        SELECT "type"::text, "status"::text, COUNT(*)::bigint AS count,
-          CASE WHEN "status" = 'PENDING'
+        SELECT "type"::text, phase AS "status", COUNT(*)::bigint AS count,
+          CASE WHEN phase = 'PENDING'
             THEN EXTRACT(EPOCH FROM (NOW() - MIN("scheduledAt")))::double precision
             ELSE NULL
           END AS "oldestPendingAgeSeconds"
-        FROM "BackgroundJob"
-        WHERE "status" IN ('PENDING', 'PROCESSING')
-        GROUP BY "type", "status"
+        FROM (
+          SELECT "type", "scheduledAt", CASE WHEN "status" IN ('PENDING', 'PENDING_V2')
+            THEN 'PENDING' ELSE 'PROCESSING' END AS phase
+          FROM "BackgroundJob"
+          WHERE "status" IN ('PENDING', 'PROCESSING', 'PENDING_V2', 'PROCESSING_V2')
+        ) AS active_jobs
+        GROUP BY "type", phase
       `
       ),
       collectWithTimeout('incidents', DB_COLLECTOR_TIMEOUT_MS, () =>
@@ -328,7 +332,7 @@ async function collectMetricsCached(): Promise<MetricsSnapshot> {
           COALESCE(GREATEST(0, EXTRACT(EPOCH FROM NOW() - MIN("createdAt") FILTER (WHERE payload->>'task' = 'AUTOMATION_OBSERVE'))), 0)::double precision AS "oldestAge",
           COALESCE(GREATEST(0, EXTRACT(EPOCH FROM NOW() - MIN("createdAt") FILTER (WHERE payload->>'task' = 'AUTOMATION_OBSERVE' AND payload ? 'shadow'))), 0)::double precision AS "rollupLag",
           COUNT(*) FILTER (WHERE payload->>'task' = 'AUTOMATION_RETENTION')::bigint AS retention
-        FROM "BackgroundJob" WHERE type = 'SCHEDULED_TASK' AND status IN ('PENDING', 'PROCESSING')
+        FROM "BackgroundJob" WHERE type = 'SCHEDULED_TASK' AND status IN ('PENDING', 'PROCESSING', 'PENDING_V2', 'PROCESSING_V2')
       `
       ),
       resolveIngestionMode(process.env.OPSKNIGHT_INGESTION_MODE) === 'postgres'
@@ -540,7 +544,8 @@ export function tokensMatch(actual: string | null, expected: string) {
  */
 export async function authorizeOperationalRead(req: Request): Promise<boolean> {
   const prometheusToken = process.env.PROMETHEUS_SCRAPE_TOKEN;
-  if (prometheusToken && tokensMatch(req.headers.get('authorization'), prometheusToken)) return true;
+  if (prometheusToken && tokensMatch(req.headers.get('authorization'), prometheusToken))
+    return true;
   try {
     const user = await assertAdmin();
     const session = await getServerSession(await getAuthOptions());

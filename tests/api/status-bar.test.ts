@@ -66,6 +66,20 @@ describe('API Route - Status Bar', () => {
     expect(status).toBe(401);
   });
 
+  it('denies stakeholders before querying incident data', async () => {
+    vi.mocked(getServerSession).mockResolvedValue({ user: { email: 'viewer@example.com' } });
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'viewer',
+      email: 'viewer@example.com',
+      role: 'STAKEHOLDER',
+      status: 'ACTIVE',
+      teamMemberships: [],
+    } as never);
+    expect((await GET()).status).toBe(403);
+    expect(prisma.incident.groupBy).not.toHaveBeenCalled();
+    expect(prisma.incident.count).not.toHaveBeenCalled();
+  });
+
   it('reports active maintenance and awaiting-ack counts', async () => {
     vi.mocked(getServerSession).mockResolvedValue({ user: { email: 'admin@example.com' } });
     vi.mocked(prisma.user.findUnique).mockResolvedValue({

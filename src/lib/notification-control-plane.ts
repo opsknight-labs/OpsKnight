@@ -1032,6 +1032,7 @@ function providerFailureAffectsCircuit(result: DeliveryResult): boolean {
       'ECONNREFUSED',
       'ECONNABORTED',
       'ETIMEDOUT',
+      'SMTP_SETUP_EXPIRED',
       'ESOCKETTIMEDOUT',
       'EAI_AGAIN',
       'ENOTFOUND',
@@ -1719,6 +1720,7 @@ function isSafeEmailFailoverCondition(result: DeliveryResult): boolean {
   // Pre-submission pinned provider unavailable (e.g. secret unreadable or provider disabled)
   // Even though it uses statusCode: 409, no request was dispatched to provider, so failover is safe.
   if (
+    result.errorCode === 'SMTP_SETUP_EXPIRED' ||
     result.errorCode === 'PINNED_PROVIDER_UNAVAILABLE' ||
     errorText.includes('pinned_provider_unavailable') ||
     errorText.includes('pinned email provider')
